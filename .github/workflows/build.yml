@@ -1,0 +1,47 @@
+name: Build & Release
+
+# Jeder Push auf main baut die Windows-.exe und veröffentlicht sie als GitHub-Release.
+# Der Bot-Vergleich läuft über den Commit-SHA: lib/build-info.js (eingebettet beim Build)
+# vs. neuestes Release → Windows-User bekommen bei Änderungen automatisch die neue Version.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Abhängigkeiten installieren
+        run: npm install --no-audit --no-fund
+
+      - name: Build-Info schreiben + Exe bauen
+        run: |
+          node scripts/build-info.js
+          npx pkg . --targets node22-win-x64 --output NEBULA-KOMMANDO.exe
+
+      - name: GitHub-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          TAG="build-$SHA"
+          BETREFF=$(git log -1 --pretty=%s)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" NEBULA-KOMMANDO.exe \
+            --title "NEBULA-KOMMANDO $SHA" \
+            --notes "Automatischer Build von Commit \`$SHA\` — $BETREFF.
+
+Einfach **NEBULA-KOMMANDO.exe** herunterladen und starten (Windows 10/11, keine Installation nötig). Der Bot hält sich selbst aktuell (Einstellungen → Bot-Update)." \
+            --latest
