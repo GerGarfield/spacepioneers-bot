@@ -39,9 +39,4 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release delete "$TAG" --yes --cleanup-tag
           fi
-          gh release create "$TAG" NEBULA-KOMMANDO.exe \
-            --title "NEBULA-KOMMANDO $SHA" \
-            --notes "Automatischer Build von Commit \`$SHA\` — $BETREFF.
-
-Einfach **NEBULA-KOMMANDO.exe** herunterladen und starten (Windows 10/11, keine Installation nötig). Der Bot hält sich selbst aktuell (Einstellungen → Bot-Update)." \
-            --latest
+          gh release create "$TAG" NEBULA-KOMMANDO.exe --title "NEBULA-KOMMANDO $SHA" --notes "Automatischer Build von Commit $SHA ($BETREFF). NEBULA-KOMMANDO.exe einfach herunterladen und starten — Windows 10/11, keine Installation nötig. Der Bot hält sich selbst aktuell (Einstellungen → Bot-Update)." --latest
