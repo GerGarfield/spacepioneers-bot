@@ -19,6 +19,7 @@ screenshots/
 
 # --- Update-Mechanik (lokal/generated) ---
 update.json
+bot-lief.json
 lib/build-info.js
 NEBULA-KOMMANDO.exe.neu
 NEBULA-KOMMANDO.exe.alt

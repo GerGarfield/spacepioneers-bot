@@ -1147,12 +1147,38 @@ server.listen(PORT, HOST, async () => {
         }
       }
     }
+    /* Nach einem Selbst-Update: Bots, die vorher liefen, automatisch fortsetzen */
+    fortsetzeNachUpdate();
   } catch (e) {
     log.fehler('game-data Init fehlgeschlagen: ' + e.message);
   }
 });
 
 /* ---------- Auto-Update: alle 30 Min auf neuen GitHub-Build prüfen ---------- */
+/* Vor jedem Neustart (Update) merken, welche Bots liefen — danach automatisch fortsetzen */
+const BOT_FLAG = path.join(process.pkg ? path.dirname(process.execPath) : __dirname, 'bot-lief.json');
+updater.setzeHook(() => {
+  try {
+    const aktiv = Object.values(konten).filter(k => k.bot && !k.bot.gestoppt).map(k => k.id);
+    fs.writeFileSync(BOT_FLAG, JSON.stringify(aktiv));
+    if (aktiv.length) log.info('📌 Bot-Flag geschrieben: ' + aktiv.join(', ') + ' — wird nach dem Neustart fortgesetzt');
+  } catch (e) { /* egal */ }
+});
+function fortsetzeNachUpdate() {
+  try {
+    if (!fs.existsSync(BOT_FLAG)) return;
+    const ids = JSON.parse(fs.readFileSync(BOT_FLAG, 'utf8'));
+    fs.unlinkSync(BOT_FLAG);
+    if (!Array.isArray(ids) || !ids.length) return;
+    for (const id of ids) {
+      const k = konten[id];
+      if (k && k.client && k.client.verbunden) {
+        try { botErstellen(k).starte(); log.info('🔄 Bot nach Update automatisch fortgesetzt: ' + (k.info.name || id)); }
+        catch (e) { log.warn('Bot-Fortsetzung fehlgeschlagen (' + id + '): ' + e.message); }
+      }
+    }
+  } catch (e) { /* egal */ }
+}
 async function autoUpdatePruefe() {
   try {
     const s = await updater.status();
