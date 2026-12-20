@@ -1,0 +1,498 @@
+/* ============ NEBULA-KOMMANDO — kompaktes Command-Design ============ */
+:root {
+  --tiefste: #040815;
+  --tief: #0a1124;
+  --panel: rgba(10, 17, 36, .82);
+  --panel-hell: rgba(16, 26, 52, .9);
+  --rand: rgba(34, 211, 238, .16);
+  --rand-hell: rgba(34, 211, 238, .32);
+  --cyan: #22d3ee;
+  --amber: #fbbf24;
+  --gruen: #34d399;
+  --rot: #fb7185;
+  --violett: #a78bfa;
+  --text: #cbe4f4;
+  --text-swach: #6d8aa5;
+  --mono: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--tiefste);
+  color: var(--text);
+  font: 13px/1.4 'Segoe UI', system-ui, sans-serif;
+  overflow-x: hidden;
+}
+#sternenhimmel { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+header, #layout, .meldungen, .modal-overlay { position: relative; z-index: 1; }
+
+/* dezente Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(34,211,238,.18); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(34,211,238,.32); }
+
+/* ---------- Kopfzeile ---------- */
+#kopfzeile {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 18px;
+  background: linear-gradient(180deg, rgba(10,17,36,.96), rgba(10,17,36,.78));
+  border-bottom: 1px solid var(--rand);
+  backdrop-filter: blur(6px);
+}
+.logo { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.logo-glyph { color: var(--cyan); font-size: 15px; text-shadow: 0 0 12px var(--cyan); }
+.logo-text { font: 700 16px var(--mono); letter-spacing: 3px; color: #eaf6ff; }
+.logo-aczent { color: var(--cyan); text-shadow: 0 0 14px rgba(34,211,238,.7); }
+.logo-unter { color: var(--text-swach); font-size: 10px; letter-spacing: 1px; }
+.kopf-rechts { display: flex; align-items: center; gap: 12px; }
+.led-gruppe { display: flex; align-items: center; gap: 5px; }
+.led-label { font: 9px var(--mono); color: var(--text-swach); letter-spacing: 1px; }
+.led {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #26324a; box-shadow: 0 0 6px rgba(0,0,0,.6) inset;
+  display: inline-block;
+}
+.led.aktiv { background: var(--gruen); box-shadow: 0 0 8px var(--gruen); animation: puls 2.2s infinite; }
+.led.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: puls 1.2s infinite; }
+.led.fehler { background: var(--rot); box-shadow: 0 0 8px var(--rot); animation: puls .7s infinite; }
+@keyframes puls { 50% { opacity: .45; } }
+.spieler-info { font: 11px var(--mono); color: var(--cyan); }
+
+/* ---------- Layout: Seitenleiste + Inhalt ---------- */
+#layout { display: flex; align-items: stretch; min-height: calc(100vh - 48px); }
+#seitenleiste {
+  width: 178px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 10px 8px 20px;
+  border-right: 1px solid var(--rand);
+  background: rgba(4, 8, 21, .75);
+  position: sticky; top: 0; align-self: flex-start;
+  height: 100vh; overflow-y: auto;
+}
+.seitenkopf {
+  font: 9px var(--mono); color: var(--text-swach); letter-spacing: 2px;
+  padding: 2px 10px 10px;
+}
+.nav-knopf {
+  background: transparent; border: 1px solid transparent; border-left: 2px solid transparent;
+  color: var(--text-swach); padding: 6px 10px; cursor: pointer;
+  font: 12px var(--mono); letter-spacing: .5px; border-radius: 5px;
+  text-align: left; width: 100%;
+  transition: color .15s, background .15s, border-color .15s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nav-knopf:hover { color: var(--text); background: rgba(34,211,238,.06); }
+.nav-knopf.aktiv {
+  color: var(--cyan);
+  background: linear-gradient(90deg, rgba(34,211,238,.12), rgba(34,211,238,.02));
+  border-left-color: var(--cyan);
+  text-shadow: 0 0 8px rgba(34,211,238,.5);
+}
+
+/* ---------- Einstellungen: interne Seitenleiste ---------- */
+.config-layout { display: flex; gap: 12px; align-items: flex-start; }
+#config-seitenleiste {
+  width: 172px; flex-shrink: 0; display: flex; flex-direction: column; gap: 1px;
+  position: sticky; top: 10px;
+  max-height: calc(100vh - 24px); overflow-y: auto;
+}
+.config-knopf {
+  background: transparent; border: 1px solid transparent; border-left: 2px solid transparent; border-radius: 5px;
+  color: var(--text-swach); font: 11.5px var(--mono); letter-spacing: .3px;
+  padding: 5px 10px; cursor: pointer; text-align: left; width: 100%;
+  transition: color .15s, background .15s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.config-knopf:hover { color: var(--text); background: rgba(34,211,238,.06); }
+.config-knopf.aktiv {
+  color: var(--cyan);
+  background: linear-gradient(90deg, rgba(34,211,238,.12), rgba(34,211,238,.02));
+  border-left-color: var(--cyan);
+}
+.config-haupt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Hauptbereich / Panels ---------- */
+main { padding: 12px 16px 50px; max-width: 1400px; margin: 0 auto; flex: 1; min-width: 0; }
+.seite { display: none; }
+.seite.aktiv { display: block; animation: aufblenden .22s; }
+@keyframes aufblenden { from { opacity: 0; transform: translateY(5px); } }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--rand);
+  border-radius: 4px;
+  padding: 10px 13px;
+  margin-bottom: 10px;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  backdrop-filter: blur(4px);
+}
+.panel h3 {
+  margin: 0 0 8px; font: 600 11.5px var(--mono);
+  color: var(--cyan); letter-spacing: 2px; text-transform: uppercase;
+  border-bottom: 1px solid rgba(34,211,238,.1); padding-bottom: 6px;
+}
+.zaehler {
+  background: rgba(34,211,238,.12); color: var(--cyan);
+  border-radius: 8px; padding: 0 7px; font-size: 10px; margin-left: 5px;
+}
+
+/* ---------- Knöpfe ---------- */
+.knopf {
+  background: rgba(34,211,238,.08); color: var(--text);
+  border: 1px solid var(--rand); border-radius: 3px;
+  padding: 4px 12px; cursor: pointer; font: 12px var(--mono);
+  letter-spacing: .5px; transition: all .15s; white-space: nowrap;
+}
+.knopf:hover { background: rgba(34,211,238,.18); box-shadow: 0 0 10px rgba(34,211,238,.25); }
+.knopf.klein { padding: 1px 7px; font-size: 10.5px; }
+.knopf-gruen { border-color: rgba(52,211,153,.4); color: var(--gruen); }
+.knopf-gruen:hover { background: rgba(52,211,153,.15); box-shadow: 0 0 10px rgba(52,211,153,.3); }
+.knopf-rot { border-color: rgba(251,113,133,.4); color: var(--rot); }
+.knopf-rot:hover { background: rgba(251,113,133,.15); box-shadow: 0 0 10px rgba(251,113,133,.3); }
+.knopf-amber { border-color: rgba(251,191,36,.4); color: var(--amber); }
+.knopf-cyan { border-color: rgba(34,211,238,.5); color: var(--cyan); }
+.knopf-violett { border-color: rgba(167,139,250,.5); color: var(--violett); }
+.knopf-violett:hover { background: rgba(167,139,250,.15); }
+.knopf-geistig { opacity: .75; }
+.knopf.aktiv { background: rgba(34,211,238,.22); color: var(--cyan); border-color: var(--cyan); }
+.steuerleiste { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.steuerleiste .knopf { padding: 4px 12px; }
+.bot-status { font: 11px var(--mono); color: var(--text-swach); }
+.hinweis { font-size: 11px; color: var(--text-swach); }
+.hinweis-text { font-size: 12px; color: var(--text-swach); margin: 4px 0; }
+
+/* ---------- Kennzeichen / Pills ---------- */
+.kennzeichen {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(34,211,238,.07); border: 1px solid var(--rand);
+  border-radius: 20px; padding: 2px 10px;
+  font: 11.5px var(--mono); color: var(--text);
+}
+
+/* ---------- Planeten ---------- */
+.planeten-raster {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px; margin-bottom: 10px;
+}
+.planet-karte { position: relative; padding: 9px 12px; }
+.planet-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.planet-name { font: 700 13px var(--mono); color: #eaf6ff; }
+.planet-pos { font: 10px var(--mono); color: var(--text-swach); }
+.planet-aktiv { color: var(--amber); font-size: 10px; }
+.res-chips { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0; }
+.res-chip {
+  background: rgba(4,8,21,.7); border: 1px solid var(--rand);
+  border-radius: 4px; padding: 1px 7px;
+  font: 11px var(--mono); color: var(--text);
+}
+.res-chip.metall { border-color: rgba(148,163,184,.35); }
+.res-chip.kristall { border-color: rgba(34,211,238,.35); }
+.res-chip.tritium { border-color: rgba(167,139,250,.35); }
+.res-zeile { display: flex; gap: 10px; font: 11.5px var(--mono); margin: 2px 0; }
+.res-label { width: 58px; color: var(--text-swach); }
+.res-wert { color: var(--text); }
+.energie-balken { height: 4px; background: #1a2440; border-radius: 2px; margin: 6px 0 4px; overflow: hidden; }
+.energie-fuell { height: 100%; background: linear-gradient(90deg, var(--rot), var(--amber), var(--gruen)); }
+.klein-text { font: 10.5px/1.5 var(--mono); color: var(--text-swach); }
+.bau-info { color: var(--amber); font: 11px var(--mono); margin-top: 4px; }
+
+/* ---------- Tabellen / Flotten ---------- */
+.tabelle table, table.daten { width: 100%; border-collapse: collapse; font: 11.5px var(--mono); }
+table.daten th { text-align: left; color: var(--text-swach); font-weight: 600; padding: 3px 7px; border-bottom: 1px solid var(--rand); letter-spacing: .5px; }
+table.daten td { padding: 3px 7px; border-bottom: 1px solid rgba(34,211,238,.06); }
+table.daten tr:nth-child(even) td { background: rgba(34,211,238,.025); }
+table.daten tr:hover td { background: rgba(34,211,238,.06); }
+.zweck-angriff { color: var(--rot); }
+.zweck-angriff-rueckflug { color: var(--amber); }
+.zweck-recyclen { color: var(--text-swach); }
+.zweck-saveflug { color: var(--gruen); }
+.zweck-transport, .zweck-stationieren { color: var(--cyan); }
+
+/* ---------- Labor ---------- */
+.labor-status { display: flex; gap: 18px; flex-wrap: wrap; font: 12px var(--mono); }
+.forschung-frei { color: var(--gruen); }
+
+/* ---------- Chips (Forschungsauswahl etc.) ---------- */
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip {
+  background: rgba(4,8,21,.6); border: 1px solid var(--rand); border-radius: 14px;
+  color: var(--text-swach); font: 11px var(--mono);
+  padding: 2px 10px; cursor: pointer; transition: all .15s;
+}
+.chip:hover { color: var(--text); border-color: var(--rand-hell); }
+.chip.aktiv {
+  color: var(--cyan); border-color: var(--cyan);
+  background: rgba(34,211,238,.1);
+  box-shadow: 0 0 6px rgba(34,211,238,.2);
+}
+
+/* ---------- Bau-Plan ---------- */
+.bauplan-zeile {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  background: rgba(34,211,238,.04); border: 1px solid var(--rand); border-radius: 4px;
+  padding: 3px 9px; margin: 3px 0; font: 11.5px var(--mono);
+}
+
+/* ---------- Checkbox-Zeile ---------- */
+.check-zeile {
+  display: flex; align-items: flex-start; gap: 8px;
+  font: 11.5px var(--mono); color: var(--text-swach); cursor: pointer;
+  margin: 8px 0; line-height: 1.45;
+}
+.check-zeile input[type=checkbox] { width: auto; margin-top: 2px; accent-color: var(--cyan); }
+
+/* ---------- Berichte ---------- */
+.berichte-liste { display: grid; gap: 6px; }
+.bericht-karte {
+  background: var(--panel); border: 1px solid var(--rand); border-left: 3px solid var(--cyan);
+  padding: 7px 12px; cursor: pointer; border-radius: 3px; transition: background .15s;
+}
+.bericht-karte:hover { background: rgba(34,211,238,.08); }
+.bericht-karte.kampf { border-left-color: var(--rot); }
+.bericht-karte.spionage { border-left-color: var(--violett); }
+.bericht-titel { font: 600 12px var(--mono); color: #eaf6ff; }
+.bericht-meta { font: 10.5px var(--mono); color: var(--text-swach); margin-top: 2px; }
+.bericht-detail { white-space: pre-wrap; font: 11.5px var(--mono); }
+
+/* ---------- Simulator ---------- */
+.sim-gitter { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 900px) { .sim-gitter { grid-template-columns: 1fr; } }
+.feld { margin-bottom: 7px; }
+.feld label { display: block; font: 10.5px var(--mono); color: var(--text-swach); margin-bottom: 2px; letter-spacing: 1px; }
+input, select, textarea {
+  background: rgba(4,8,21,.8); color: var(--text);
+  border: 1px solid var(--rand); border-radius: 3px; padding: 4px 8px;
+  font: 12px var(--mono); width: 100%;
+}
+input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px rgba(34,211,238,.3); }
+.schiff-zeile { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.schiff-zeile .schiff-name { flex: 1; font: 11.5px var(--mono); color: var(--text); }
+.schiff-zeile input { width: 80px; }
+.tech-zeile { display: flex; gap: 8px; flex-wrap: wrap; }
+.tech-zeile input { width: 64px; }
+.sim-ergebnis-tabelle td { font-family: var(--mono); }
+.bilanz-pos { color: var(--gruen); font-weight: 700; }
+.bilanz-neg { color: var(--rot); font-weight: 700; }
+.quoten { display: flex; gap: 14px; margin: 8px 0; font: 12px var(--mono); }
+
+/* ---------- Raids ---------- */
+.raid-liste { display: grid; gap: 8px; }
+.raid-karte { border-left: 3px solid var(--violett); }
+.raid-karte.aktiv { border-left-color: var(--gruen); }
+.raid-karte.fertig { border-left-color: var(--cyan); opacity: .7; }
+.raid-karte.fehlgeschlagen { border-left-color: var(--rot); }
+.raid-zeit { font: 10.5px var(--mono); color: var(--amber); }
+
+/* ---------- Terminal ---------- */
+.terminal-panel { padding: 0; overflow: hidden; }
+.terminal-kopf {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; background: rgba(4,8,21,.9);
+  border-bottom: 1px solid var(--rand);
+  font: 11px var(--mono); color: var(--cyan); letter-spacing: 1px;
+}
+.terminal-pfad { margin-left: auto; color: var(--text-swach); }
+.terminal {
+  height: 58vh; overflow-y: auto; padding: 8px 12px;
+  font: 11.5px/1.55 var(--mono); background: rgba(2,5,14,.6);
+}
+.terminal .e { white-space: pre-wrap; word-break: break-word; }
+.terminal .info { color: var(--text-swach); }
+.terminal .aktion { color: var(--gruen); }
+.terminal .warn { color: var(--amber); }
+.terminal .fehler { color: var(--rot); }
+.terminal .zeit { color: #3d5875; margin-right: 7px; }
+
+/* ---------- Meldungen (max 3) ---------- */
+.meldungen {
+  position: fixed; right: 14px; bottom: 14px; z-index: 50;
+  display: flex; flex-direction: column; gap: 6px; max-width: 340px;
+}
+.meldung {
+  background: rgba(10,17,36,.95); border: 1px solid var(--rand); border-left: 3px solid var(--cyan);
+  padding: 7px 12px; font: 11.5px var(--mono); border-radius: 3px;
+  animation: rutscht .3s; box-shadow: 0 4px 16px rgba(0,0,0,.5);
+}
+@keyframes rutscht { from { transform: translateX(30px); opacity: 0; } }
+
+/* ---------- Login-Modal ---------- */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(2,5,14,.8); backdrop-filter: blur(5px);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal {
+  width: 340px; background: var(--tief); border: 1px solid var(--cyan);
+  border-radius: 6px; padding: 20px;
+  box-shadow: 0 0 40px rgba(34,211,238,.25);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+.modal-titel { font: 700 14px var(--mono); color: var(--cyan); letter-spacing: 3px; margin-bottom: 14px; }
+.modal label { display: block; font: 10.5px var(--mono); color: var(--text-swach); margin-bottom: 10px; letter-spacing: 1px; }
+.modal input { margin-top: 3px; }
+.login-fehler { color: var(--rot); font: 11.5px var(--mono); min-height: 14px; margin-bottom: 6px; }
+.modal-aktion { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---------- Config ---------- */
+.config-formular { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 9px; }
+
+/* ---------- Warteschlange ---------- */
+.ws-liste { min-height: 30px; }
+.ws-planet-gruppe { margin: 8px 0 4px; }
+.ws-planet-titel { font: 11.5px var(--mono); color: var(--cyan); margin-bottom: 3px; }
+.ws-eintrag { display: flex; align-items: center; gap: 8px; padding: 3px 8px; margin: 2px 0; background: rgba(34,211,238,.05); border: 1px solid rgba(34,211,238,.14); border-radius: 4px; }
+.ws-pos { color: var(--text-swach); font: 10.5px var(--mono); min-width: 16px; }
+.ws-text { flex: 1; font-size: 12px; }
+.ws-aktionen { display: flex; gap: 3px; }
+.ws-aktionen .knopf { padding: 1px 7px; font-size: 10.5px; }
+
+/* ---------- Reiter (Bau & Forschung) ---------- */
+.reiter-leiste {
+  display: flex; gap: 2px; align-items: center;
+  border-bottom: 1px solid var(--rand);
+  padding: 0 2px 0; margin-bottom: 10px;
+}
+.reiter {
+  background: transparent; border: 1px solid transparent; border-bottom: 2px solid transparent;
+  color: var(--text-swach); padding: 7px 14px; cursor: pointer;
+  font: 12px var(--mono); letter-spacing: .5px; border-radius: 5px 5px 0 0;
+  transition: color .15s, background .15s;
+}
+.reiter:hover { color: var(--text); background: rgba(34,211,238,.06); }
+.reiter.aktiv {
+  color: var(--cyan);
+  background: var(--panel);
+  border-color: var(--rand); border-bottom-color: var(--cyan);
+  text-shadow: 0 0 8px rgba(34,211,238,.5);
+}
+.reiter-inhalt { display: none; }
+.reiter-inhalt.aktiv { display: block; animation: aufblenden .2s; }
+
+/* ---------- Schmal: Seitenleiste einklappen ---------- */
+@media (max-width: 760px) {
+  #seitenleiste { width: 46px; padding: 8px 4px; }
+  .nav-knopf { font-size: 0; padding: 7px 0; text-align: center; }
+  .nav-knopf::first-letter { font-size: 14px; }
+  .seitenkopf { display: none; }
+  .config-layout { flex-direction: column; }
+  #config-seitenleiste { width: 100%; flex-direction: row; flex-wrap: wrap; position: static; max-height: none; }
+  .sim-gitter { grid-template-columns: 1fr; }
+}
+/* ---------- Multi-Account: Kontoleiste + Konten-Panel ---------- */
+.konto-leiste { display: flex; align-items: center; gap: 6px; }
+.konto-label { font: 9px var(--mono); color: var(--text-swach, #94a3b8); letter-spacing: 2px; }
+#konto-waehler { max-width: 190px; padding: 3px 6px; font: 11px var(--mono); }
+.konten-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.konto-karte { border: 1px solid var(--rand, rgba(148,163,184,.2)); border-radius: 8px; padding: 8px 10px; background: rgba(15,23,42,.4); }
+.konto-karte.aktiv { border-color: var(--cyan); box-shadow: 0 0 10px rgba(34,211,238,.15); }
+.konto-kopf { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.konto-name { font: bold 12px var(--mono); color: var(--text, #e2e8f0); }
+.konto-aktiv-badge { font: 9px var(--mono); color: var(--cyan); border: 1px solid var(--cyan); border-radius: 4px; padding: 1px 5px; letter-spacing: 1px; }
+.konto-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; }
+.konto-dot.gruen { background: var(--gruen); box-shadow: 0 0 6px var(--gruen); }
+.konto-dot.rot { background: var(--rot); }
+.konto-dot.warn { background: var(--amber); }
+.konto-dot.aus { background: #475569; }
+.check-zeile { display: flex; align-items: flex-start; gap: 8px; font: 11px var(--mono); color: var(--text-swach, #94a3b8); margin: 8px 0; }
+.check-zeile input { width: auto; accent-color: var(--cyan); margin-top: 2px; }
+
+/* ---------- Bedrohungen: Banner + Symbole ---------- */
+.bedrohung-banner {
+  background: rgba(251,113,133,.12); border: 1px solid var(--rot); border-radius: 8px;
+  padding: 10px 14px; margin-bottom: 10px; font: 12px var(--mono); color: var(--rot);
+  animation: bedrohung-puls 1.4s infinite;
+}
+@keyframes bedrohung-puls { 50% { background: rgba(251,113,133,.25); box-shadow: 0 0 16px rgba(251,113,133,.35); } }
+.bedrohung-badge { display: inline-block; font-size: 15px; animation: bedrohung-puls 1s infinite; vertical-align: middle; }
+.planet-karte.unter-angriff { border-color: var(--rot); box-shadow: 0 0 12px rgba(251,113,133,.3); }
+
+/* ---------- Berichte: Detail-Karten ---------- */
+.bericht-karte { border: 1px solid var(--rand, rgba(148,163,184,.2)); border-radius: 8px; background: rgba(15,23,42,.4); overflow: hidden; }
+.bericht-karte.kampf { border-left: 3px solid var(--rot); }
+.bericht-karte.spionage { border-left: 3px solid var(--cyan); }
+.bericht-karte[open] { background: rgba(15,23,42,.7); }
+.bericht-summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.bericht-summary::-webkit-details-marker { display: none; }
+.bericht-icon { font-size: 16px; }
+.bericht-karte .bericht-titel { font: bold 12px var(--mono); color: var(--text, #e2e8f0); }
+.bericht-karte .bericht-meta { font: 10px var(--mono); color: var(--text-swach, #94a3b8); margin-left: auto; }
+.bericht-badges { display: inline-flex; gap: 4px; }
+.bericht-badge { font: 9px var(--mono); border-radius: 4px; padding: 1px 6px; border: 1px solid; }
+.bericht-badge.eigen { color: var(--gruen); border-color: var(--gruen); }
+.bericht-badge.fremd { color: var(--rot); border-color: var(--rot); }
+.bericht-badge.sieger { color: var(--amber); border-color: var(--amber); }
+.bericht-aufklapp { padding: 4px 14px 10px 36px; border-top: 1px dashed var(--rand, rgba(148,163,184,.2)); }
+.bericht-detail-zeile { display: flex; justify-content: space-between; gap: 10px; font: 11px var(--mono); padding: 3px 0; border-bottom: 1px dotted rgba(148,163,184,.12); }
+.bericht-detail-zeile span { color: var(--text-swach, #94a3b8); }
+.bericht-detail-zeile b { color: var(--text, #e2e8f0); font-weight: normal; }
+.bericht-detail-head { margin-bottom: 8px; font: 12px var(--mono); }
+
+/* ---------- Universum-Scanner ---------- */
+.scan-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.scan-spieler-liste { display: grid; gap: 6px; max-height: 70vh; overflow-y: auto; }
+.scan-spieler { border: 1px solid var(--rand, rgba(148,163,184,.2)); border-radius: 8px; background: rgba(15,23,42,.4); }
+.scan-spieler summary { padding: 7px 12px; cursor: pointer; font: 12px var(--mono); list-style: none; display: flex; align-items: center; gap: 6px; }
+.scan-spieler summary::-webkit-details-marker { display: none; }
+.scan-name { color: var(--text, #e2e8f0); font-weight: bold; }
+.scan-badge { font: 9px var(--mono); border-radius: 4px; padding: 1px 5px; border: 1px solid; }
+.scan-badge.ki { color: var(--violett); border-color: var(--violett); }
+.scan-badge.Mensch { color: var(--gruen); border-color: var(--gruen); }
+.scan-planeten { padding: 4px 14px 10px; border-top: 1px dashed var(--rand, rgba(148,163,184,.2)); display: grid; gap: 3px; }
+.scan-planet-zeile { display: flex; justify-content: space-between; gap: 10px; font: 11px var(--mono); }
+
+/* ---------- Zeitplaner ---------- */
+.ztp-status { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--rand, rgba(148,163,184,.2)); border-radius: 8px; background: rgba(15,23,42,.4); font: 12px var(--mono); }
+.ztp-phase { display: inline-block; font-weight: bold; border-radius: 4px; padding: 2px 8px; border: 1px solid; margin-right: 6px; }
+.ztp-phase.angriff { color: var(--rot); border-color: var(--rot); background: rgba(251,113,133,.1); }
+.ztp-phase.saveflug { color: var(--cyan); border-color: var(--cyan); background: rgba(34,211,238,.1); }
+.ztp-phase.nachtpause { color: var(--violett); border-color: var(--violett); background: rgba(167,139,250,.1); }
+.ztp-phase.aus { color: #94a3b8; border-color: #94a3b8; }
+#ztp-tabelle input[type="time"] { padding: 3px 6px; font: 11px var(--mono); }
+.ztp-saveflug { display: flex; gap: 16px; flex-wrap: wrap; font: 12px var(--mono); }
+.ztp-saveflug label { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Scanner: Filter + KI/Echt ---------- */
+.scan-filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.scan-chip { font: 11px var(--mono); padding: 3px 10px; border-radius: 12px; border: 1px solid var(--rand, rgba(148,163,184,.2)); background: transparent; color: var(--text, #e2e8f0); cursor: pointer; }
+.scan-chip.aktiv { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 8px rgba(34,211,238,.2); }
+.scan-chip.echt.aktiv { border-color: var(--gruen); color: var(--gruen); box-shadow: 0 0 8px rgba(52,211,153,.2); }
+.scan-chip.ki.aktiv { border-color: var(--violett); color: var(--violett); box-shadow: 0 0 8px rgba(167,139,250,.2); }
+.scan-badge.Echt { color: var(--gruen); border-color: var(--gruen); }
+.scan-spieler.ist-echt summary { border-left: 3px solid var(--gruen); }
+.scan-spieler.ist-ki summary { border-left: 3px solid var(--violett); }
+.kennzeichen.echt { color: var(--gruen); border-color: var(--gruen); }
+.kennzeichen.ki { color: var(--violett); border-color: var(--violett); }
+
+/* ---------- Raid-Karten: Zeitplaner ---------- */
+.raid-zp-feld { border: 1px solid var(--rand, rgba(148,163,184,.2)); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.raid-zp-feld legend { font: 11px var(--mono); color: var(--amber); padding: 0 6px; }
+.raid-zp-zeilen { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font: 12px var(--mono); }
+.raid-zp-zeilen label { display: flex; align-items: center; gap: 6px; }
+.raid-zp-zeilen select, .raid-zp-zeilen input[type="time"] { background: var(--tief); color: var(--text); border: 1px solid var(--rand-hell); border-radius: 4px; padding: 2px 6px; font: 11px var(--mono); }
+.raid-zp-status { font: 11px var(--mono); margin-top: 6px; }
+.raid-zp-status.gruen { color: var(--gruen); }
+.raid-zp-status.amber { color: var(--amber); }
+.raid-zp-status.rot { color: var(--rot); }
+.raid-badge { font: 10px var(--mono); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rand); color: var(--text-swach); }
+.raid-badge.aktiv { color: var(--gruen); border-color: var(--gruen); }
+.raid-badge.fertig { color: var(--cyan); border-color: var(--cyan); }
+.raid-badge.fehlgeschlagen { color: var(--rot); border-color: var(--rot); }
+
+/* ---------- Angriffsplaner ---------- */
+.ap-liste { display: grid; gap: 8px; margin-top: 8px; }
+.ap-karte { border-left: 3px solid var(--rot); }
+.ap-karte.inaktiv { opacity: .55; border-left-color: var(--text-swach); }
+.ap-prio { font: 10px var(--mono); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rand); margin-left: auto; }
+.ap-prio.prio-1 { color: var(--rot); border-color: var(--rot); }
+.ap-prio.prio-2 { color: var(--amber); border-color: var(--amber); }
+.ap-prio.prio-3 { color: var(--text-swach); border-color: var(--text-swach); }
+.ap-status-zeile { font: 11px var(--mono); margin-top: 6px; }
+.ap-ready { color: var(--gruen); }
+.ap-cd { color: var(--amber); }
+.scan-zu-ap { background: transparent; border: 1px solid var(--rand); border-radius: 6px; cursor: pointer; font-size: 11px; padding: 1px 5px; margin-left: auto; opacity: .7; }
+.scan-zu-ap:hover { opacity: 1; border-color: var(--rot); box-shadow: 0 0 6px rgba(251,113,133,.3); }
+
+/* Raid-Ablauf-Chip (Spionage-First vs. Direkt) */
+.raid-ablauf { font: 10px var(--mono); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rand); white-space: nowrap; }
+.raid-ablauf.spionage { color: var(--cyan); border-color: var(--cyan); }
+.raid-ablauf.direkt { color: var(--amber); border-color: var(--amber); }

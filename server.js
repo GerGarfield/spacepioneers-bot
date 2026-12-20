@@ -1,0 +1,1134 @@
+/* server.js — Lokale Web-Oberfläche + Bot-Steuerung. Lauscht auf allen Schnittstellen
+   (localhost + LAN, umsteuerbar per NEBULA_HOST).
+   MULTI-Account: beliebig viele Konten, jedes mit eigener Sandbox, eigenem Bot,
+   eigenen Dateien (daten/<id>/). Alle Konten laufen parallel.
+   Passwörter werden NUR gespeichert wenn der Nutzer 'speichern' aktiviert hat. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { URL } = require('url');
+
+const store = require('./lib/store');
+const log = require('./lib/logger');
+const gameData = require('./lib/game-data');
+const { GameClient, anmelden } = require('./lib/game-client');
+const { Bot } = require('./lib/bot');
+const berichteFactory = require('./lib/berichte');
+const raid = require('./lib/raid');
+const angriffsplan = require('./lib/angriffsplan');
+
+const PORT = 8787;
+const PUBLIC = path.join(__dirname, 'public');
+
+/* ---------- Konfiguration (Standard je Account) ---------- */
+const CONFIG_DEFAULTS = {
+  spielerName: '',
+  intervallSekunden: 60,
+  autoStart: false,
+  angreifen: true,
+  angriffsSchiffe: { grosser_frachter: 10 },
+  angriffsPlanet: 'alpha',
+  maxPunkte: 35000,
+  maxFlugzeitSekunden: 9000,
+  savefluege: true,
+  saveflugStufen: [100, 75, 50, 25, 10, 5],
+  forschung: true,
+  forschungsReihenfolge: ['waffensystem', 'schildsysteme', 'materialforschung'],
+  bauen: true,
+  spionage: true,
+  sondenProZiel: 3,
+  kolonisation: false,
+  minenOptimierung: true,
+  autoVerteidigung: true,
+  verteidigungRegel: { key: 'flak', minimum: 10, ladung: 5 },
+  autoKraftwerke: true,
+  autoSonden: true,
+  sondenZiel: 30,
+  autoVerkauf: false,
+  verkaufSchwelle: { metall: 1000000, kristall: 500000, tritium: 250000 },
+  autoKauf: false,
+  kaufSchwelle: { metall: 50000, kristall: 20000, tritium: 10000 },
+  autoRecyceln: false,
+  recyclerAnzahl: 10,
+  recyclerMaxMinuten: 90,
+  bauPlan: {},                    /* planetKey → [{ key, bis }] */
+  alphaZiel: { raumschiffswerft: 6, produktionsanlage: 6 },
+  raid: { kapitulation: false },
+  /* Zeitplaner: Angriffsfenster je Wochentag + Nachtpause + geplanter Saveflug */
+  zeitplaner: {
+    aktiv: false,
+    angriff: {
+      mo: { start: '17:00', ende: '20:00' },
+      di: { start: '17:00', ende: '20:00' },
+      mi: { start: '17:00', ende: '20:00' },
+      do: { start: '17:00', ende: '20:00' },
+      fr: { start: '17:00', ende: '20:00' },
+      sa: { start: '17:00', ende: '20:00' },
+      so: { start: '17:00', ende: '20:00' }
+    },
+    saveflug: { start: '22:00', ende: '08:00' }
+  },
+  zugang: { name: '', passwort: '', speichern: false }
+};
+
+/* ---------- Konten-Registrierung ---------- */
+const konten = {};          /* id → Konto */
+let aktivesKontoId = null;
+let kontoZaehler = 1;
+
+function kontoNeu(info) {
+  const s = store.kontoStore(info.id);
+  const k = {
+    id: info.id,
+    info,                                  /* { id, name, spielerId?, speichern?, passwort? } */
+    sStore: s,
+    config: s.loadConfig(CONFIG_DEFAULTS),
+    client: new GameClient(),
+    apiInst: null,                         /* zusätzliche Sandbox (ab Konto 2) */
+    bot: null,
+    berichte: berichteFactory(s.pfade.berichte),
+    startVersuch: null,
+    letzteBedrohungsPruefung: 0
+  };
+  konten[info.id] = k;
+  /* events des Clients verdrahten */
+  k.client.onZustand = (m, typ) => zustandBehandeln(k, m, typ);
+  k.client.onSitzungUngueltig = () => {
+    log.warn('[' + (k.info.name || k.id) + '] Sitzung ungültig — bitte neu anmelden.');
+    k.sStore.clearSession();
+  };
+  return k;
+}
+
+function apiVon(k) { return k.apiInst || gameData.api(); }
+
+/* Sandbox-Zugriff für einen Bot (Proxy, damit Updates die Instanz neu auflösen) */
+function apiProxyVon(k) {
+  const g = () => apiVon(k);
+  return {
+    aktualisiere: d => g().aktualisiere(d),
+    spieler: () => g().spieler(),
+    planet: pk => g().planet(pk),
+    gebaeudeKosten: (bk, p) => g().gebaeudeKosten(bk, p),
+    gebaeudeBauzeit: (bk, p) => g().gebaeudeBauzeit(bk, p),
+    gebaeudeKostenBei: (bk, p, l) => g().gebaeudeKostenBei(bk, p, l),
+    gebaeudeBauzeitBei: (bk, p, l) => g().gebaeudeBauzeitBei(bk, p, l),
+    forschungKosten: fk => g().forschungKosten(fk),
+    forschungBauzeit: fk => g().forschungBauzeit(fk),
+    energie: pk => g().energie(pk),
+    stundenProduktion: pk => g().stundenProduktion(pk),
+    dist: (a, s, p) => g().dist(a, s, p),
+    flugzeit: (s, d, p, h) => g().flugzeit(s, d, p, h),
+    ladekapazitaet: s => g().ladekapazitaet(s),
+    postenDaten: () => g().postenDaten(),
+    simulieren: (e, d) => g().simulieren(e, d),
+    ausSpionage: m => g().ausSpionage(m),
+    schiffMaxBaubar: (sk, pk) => g().schiffMaxBaubar(sk, pk)
+  };
+}
+
+function botErstellen(k) {
+  if (k.bot) return k.bot;
+  /* Ab dem zweiten Konto braucht jedes eine EIGENE Sandbox (eigener State) */
+  if (!k.apiInst) k.apiInst = gameData.neuSandbox().api;
+  k.bot = new Bot({
+    config: k.config, store: k.sStore, client: k.client,
+    api: apiProxyVon(k), berichte: k.berichte, kontoId: k.id
+  });
+  k.bot.onReport = zeilen => { for (const z of zeilen) log.aktion(z); };
+  return k.bot;
+}
+
+/* ---------- Zustand eines Kontos verarbeiten ---------- */
+function zustandBehandeln(k, m, typ) {
+  try {
+    apiVon(k).aktualisiere({
+      aktuellerSpieler: k.client.ich ? k.client.ich.spielerId : null,
+      spieler: m.spieler || {}, flotten: m.flotten || [], universum: m.universum || null, ki: m.ki || null
+    });
+    const id = k.client.ich && k.client.ich.spielerId;
+    const sp = m.spieler && m.spieler[id];
+    if (sp) k.berichte.addNeu(sp.nachrichten);
+    /* Bedrohungen schnell prüfen (max. alle 5 s) — Saveflüge sollen sofort reagieren */
+    const jetzt = Date.now();
+    if (k.bot && !k.bot.gestoppt && !k.bot.pausiert && jetzt - k.letzteBedrohungsPruefung > 5000) {
+      k.letzteBedrohungsPruefung = jetzt;
+      k.bot._pruefeBedrohungen(z => log.aktion(z)).catch(e => log.fehler('Bedrohung: ' + e.message));
+    }
+  } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
+}
+
+async function verbindeKonto(k, cookie, spielerName) {
+  if (k.startVersuch) return k.startVersuch;
+  k.startVersuch = (async () => {
+    await k.client.verbinde(cookie);
+    const b = botErstellen(k);
+    const t0 = Date.now();
+    while (!k.client.zustand && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 300));
+    if (k.config.autoStart && !b.gestoppt) {
+      b.starte();
+      log.info('[' + (k.info.name || k.id) + '] Bot automatisch gestartet (autoStart=true).');
+    }
+    k.sStore.saveSession({ cookie, name: spielerName || (k.client.ich && k.client.ich.name), savedAt: Date.now() });
+    /* spielerId + Namen im Konten-Eintrag merken */
+    if (k.client.ich && k.client.ich.spielerId) {
+      k.info.spielerId = k.client.ich.spielerId;
+      if (!k.info.name) k.info.name = k.client.ich.name || k.info.name;
+      speichereKontenListe();
+    }
+    return true;
+  })().finally(() => { k.startVersuch = null; });
+  return k.startVersuch;
+}
+
+function speichereKontenListe() {
+  const liste = Object.values(konten).map(k => {
+    const o = { id: k.id, name: k.info.name || '', spielerId: k.info.spielerId || null };
+    if (k.info.speichern) { o.speichern = true; o.passwort = k.info.passwort || ''; }
+    return o;
+  });
+  store.speichereKonten(liste);
+}
+
+/* Legacy-Migration: alte Einzel-Dateien (config.json, session.json, …) → daten/konto_1/ */
+function migriereLegacy() {
+  if (store.ladeKonten().length) return;
+  const P = store.paths;
+  const alt = { config: P.config, botState: P.botState, session: P.session };
+  const vorhanden = Object.values(alt).some(f => { try { fs.statSync(f); return true; } catch (e) { return false; } });
+  if (!vorhanden) return;
+  const id = 'konto_1';
+  let name = '';
+  let alteCfg = null;
+  try {
+    alteCfg = JSON.parse(fs.readFileSync(P.config, 'utf8'));
+    name = (alteCfg.zugang && alteCfg.zugang.name) || alteCfg.spielerName || '';
+  } catch (e) { /* egal */ }
+  try {
+    const sess = JSON.parse(fs.readFileSync(P.session, 'utf8'));
+    if (!name) name = sess.name || '';
+  } catch (e) { /* egal */ }
+  const ziel = store.kontoStore(id);
+  const verschiebe = (von, nach) => { try { if (fs.existsSync(von)) fs.renameSync(von, nach); } catch (e) { /* egal */ } };
+  verschiebe(alt.config, ziel.pfade.config);
+  verschiebe(alt.botState, ziel.pfade.botState);
+  verschiebe(alt.session, ziel.pfade.session);
+  try { if (fs.existsSync(berichteFactory.STANDARD_FILE)) fs.renameSync(berichteFactory.STANDARD_FILE, ziel.pfade.berichte); } catch (e) { /* egal */ }
+  const speicher = !!(alteCfg && alteCfg.zugang && alteCfg.zugang.speichern && alteCfg.zugang.passwort);
+  store.speichereKonten([{ id, name: name || 'Account 1', speichern: speicher, passwort: speicher ? alteCfg.zugang.passwort : undefined }]);
+  log.info('Legacy-Daten migriert → Konto "' + (name || 'Account 1') + '"');
+}
+
+function ladeKonten() {
+  migriereLegacy();
+  const liste = store.ladeKonten();
+  for (const info of liste) {
+    if (!info || !info.id) continue;
+    kontoNeu(info);
+    kontoZaehler = Math.max(kontoZaehler, Number(String(info.id).replace(/\D/g, '')) + 1 || kontoZaehler);
+  }
+  if (liste.length) aktivesKontoId = liste[0].id;
+}
+
+function naechsteKontoId() {
+  let id;
+  do { id = 'konto_' + (kontoZaehler++); } while (konten[id]);
+  return id;
+}
+
+/* ---------- HTTP-Helfer ---------- */
+function json(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+function leseBody(req) {
+  return new Promise((erfuellt, abgelehnt) => {
+    let data = '';
+    req.on('data', d => { data += d; if (data.length > 1e6) { abgelehnt(new Error('zu groß')); req.destroy(); } });
+    req.on('end', () => { try { erfuellt(data ? JSON.parse(data) : {}); } catch (e) { abgelehnt(new Error('ungültiges JSON')); } });
+    req.on('error', abgelehnt);
+  });
+}
+const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+function statisch(req, res, url) {
+  let p = url.pathname === '/' ? '/index.html' : url.pathname;
+  const datei = path.join(PUBLIC, path.normalize(p));
+  if (!datei.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  fs.readFile(datei, (e, data) => {
+    if (e) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': (MIME[path.extname(datei)] || 'application/octet-stream') + '; charset=utf-8' });
+    res.end(data);
+  });
+}
+
+/* Konfiguration für die UI: Passwort niemals herausschicken */
+function configOffen(k) {
+  const cfg = k.config;
+  const o = JSON.parse(JSON.stringify(cfg));
+  if (o.zugang) o.zugang = { name: o.zugang.name || '', speichern: !!o.zugang.speichern, hatPasswort: !!(o.zugang.passwort) };
+  return o;
+}
+
+/* Konto aus Request auflösen (?konto=id, sonst aktives, sonst erstes) */
+function kontoVon(url) {
+  const id = url.searchParams.get('konto');
+  if (id && konten[id]) return konten[id];
+  if (aktivesKontoId && konten[aktivesKontoId]) return konten[aktivesKontoId];
+  const erste = Object.values(konten)[0];
+  return erste || null;
+}
+
+function kontoStatus(k) {
+  const id = k.client.ich && k.client.ich.spielerId;
+  const sp = k.client.zustand && id ? k.client.zustand.spieler[id] : null;
+  return {
+    id: k.id,
+    name: k.info.name || (k.client.ich && k.client.ich.name) || k.id,
+    spielerId: id || k.info.spielerId || null,
+    punkte: sp && sp.punkte ? sp.punkte.gesamt : null,
+    verbunden: !!k.client.verbunden,
+    bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf } : null,
+    hatPasswort: !!(k.info.passwort || (k.config.zugang && k.config.zugang.passwort)),
+    autoStart: !!k.config.autoStart
+  };
+}
+
+/* Bedrohungen: feindliche Flotten auf eigene Planeten (angriff/spionage) */
+function bedrohungenVon(k) {
+  const z = k.client.zustand;
+  const id = k.client.ich && k.client.ich.spielerId;
+  const sp = z && id ? z.spieler[id] : null;
+  if (!z || !sp) return {};
+  const eigene = new Set(Object.keys(sp.planeten || {}));
+  const out = {};
+  for (const f of z.flotten || []) {
+    if (f.besitzer === id) continue;
+    if (!f.zielPlanetKey || !eigene.has(f.zielPlanetKey)) continue;
+    (out[f.zielPlanetKey] = out[f.zielPlanetKey] || []).push({
+      id: f.id, besitzer: f.besitzer || '?', zweck: f.zweck || 'angriff',
+      schiffe: f.schiffe || {}, ankunft: f.ankunft || null, abflug: f.abflug || null
+    });
+  }
+  return out;
+}
+
+/* ---------- API-Routen ---------- */
+async function apiHandler(req, res, url) {
+  const p = url.pathname;
+  const methode = req.method;
+
+  /* ===== Konten (Multi-Account) ===== */
+  if (p === '/api/konten' && methode === 'GET') {
+    return json(res, 200, {
+      konten: Object.values(konten).map(kontoStatus),
+      aktivesKonto: aktivesKontoId,
+      anzahl: Object.keys(konten).length
+    });
+  }
+  if (p === '/api/konten' && methode === 'POST') {
+    /* Neuen Account anlegen + verbinden (oder bestehenden gleichen Namens neu verbinden) */
+    const b = await leseBody(req);
+    if (!b.name || !b.passwort) return json(res, 400, { fehler: 'Name und Passwort erforderlich' });
+    let k = Object.values(konten).find(x => (x.info.name || '').toLowerCase() === String(b.name).toLowerCase());
+    let neu = false;
+    if (!k) { k = kontoNeu({ id: naechsteKontoId(), name: String(b.name) }); neu = true; }
+    try {
+      const ergebnis = await anmelden(String(b.name), String(b.passwort));
+      await verbindeKonto(k, ergebnis.cookie, b.name);
+      aktivesKontoId = k.id;
+      if (b.speichern === true) {
+        k.info.speichern = true;
+        k.info.passwort = String(b.passwort);
+        k.config.zugang = { name: String(b.name), passwort: String(b.passwort), speichern: true };
+        k.sStore.saveConfig(k.config);
+        log.info('Zugangsdaten für ' + b.name + ' lokal gespeichert (konten.json).');
+      } else if (b.speichern === false) {
+        k.info.speichern = false; k.info.passwort = '';
+        k.config.zugang = { name: String(b.name), passwort: '', speichern: false };
+        k.sStore.saveConfig(k.config);
+      }
+      speichereKontenListe();
+      log.info('Anmeldung erfolgreich: ' + b.name + (neu ? ' (neues Konto)' : ' (bestehendes Konto)'));
+      return json(res, 200, { ok: true, kontoId: k.id, neu, spielerName: b.name });
+    } catch (e) {
+      if (neu) { k.client.stoppe(); delete konten[k.id]; }
+      return json(res, 401, { fehler: e.message });
+    }
+  }
+  const kontoMatch = p.match(/^\/api\/konto\/([\w-]+)(?:\/([\w-]+))?\/?$/);
+  if (kontoMatch) {
+    const k = konten[kontoMatch[1]];
+    const sub = kontoMatch[2];
+    if (!k) return json(res, 404, { fehler: 'Konto nicht gefunden' });
+    if (!sub && methode === 'GET') return json(res, 200, kontoStatus(k));
+    if (sub === 'aktiv' && methode === 'POST') { aktivesKontoId = k.id; return json(res, 200, { ok: true, aktivesKonto: k.id }); }
+    if (sub === 'trennen' && methode === 'POST') {
+      if (k.bot) k.bot.stoppe();
+      k.client.stoppe();
+      k.sStore.clearSession();
+      return json(res, 200, { ok: true });
+    }
+    if (sub === 'anmelden' && methode === 'POST') {
+      const b = await leseBody(req);
+      const pass = b.passwort || k.info.passwort || (k.config.zugang && k.config.zugang.passwort) || '';
+      if (!pass) return json(res, 400, { fehler: 'Kein Passwort vorhanden — bitte eingeben' });
+      try {
+        const ergebnis = await anmelden(k.info.name || b.name, String(pass));
+        await verbindeKonto(k, ergebnis.cookie, k.info.name);
+        if (b.speichern === true && b.passwort) {
+          k.info.speichern = true; k.info.passwort = String(b.passwort);
+          k.config.zugang = { name: k.info.name, passwort: String(b.passwort), speichern: true };
+          k.sStore.saveConfig(k.config);
+        }
+        speichereKontenListe();
+        return json(res, 200, { ok: true });
+      } catch (e) { return json(res, 401, { fehler: e.message }); }
+    }
+    if (!sub && methode === 'DELETE') {
+      const datenLoeschen = url.searchParams.get('datenLoeschen') === '1';
+      if (k.bot) k.bot.stoppe();
+      k.client.stoppe();
+      delete konten[k.id];
+      store.speichereKonten(Object.values(konten).map(x => {
+        const o = { id: x.id, name: x.info.name || '', spielerId: x.info.spielerId || null };
+        if (x.info.speichern) { o.speichern = true; o.passwort = x.info.passwort || ''; }
+        return o;
+      }));
+      if (aktivesKontoId === k.id) aktivesKontoId = Object.keys(konten)[0] || null;
+      if (datenLoeschen) { try { fs.rmSync(k.sStore.pfade.dir, { recursive: true, force: true }); } catch (e) { /* egal */ } }
+      return json(res, 200, { ok: true });
+    }
+  }
+
+  /* ===== Alter Einzel-Login (bleibt abwärtskompatibel → legt Konto an) ===== */
+  if (methode === 'POST' && p === '/api/anmelden') {
+    const b = await leseBody(req);
+    if (!b.name || !b.passwort) return json(res, 400, { fehler: 'Name und Passwort erforderlich' });
+    try {
+      const ergebnis = await anmelden(String(b.name), String(b.passwort));
+      let k = Object.values(konten).find(x => (x.info.name || '').toLowerCase() === String(b.name).toLowerCase());
+      if (!k) k = kontoNeu({ id: naechsteKontoId(), name: String(b.name) });
+      await verbindeKonto(k, ergebnis.cookie, b.name);
+      aktivesKontoId = k.id;
+      if (b.speichern === true) {
+        k.info.speichern = true; k.info.passwort = String(b.passwort);
+        k.config.zugang = { name: String(b.name), passwort: String(b.passwort), speichern: true };
+        k.sStore.saveConfig(k.config);
+      }
+      speichereKontenListe();
+      return json(res, 200, { ok: true, kontoId: k.id, spielerName: b.name, gespeichert: b.speichern === true });
+    } catch (e) { return json(res, 401, { fehler: e.message }); }
+  }
+
+  const k0 = kontoVon(url);
+
+  if (methode === 'GET' && p === '/api/status') {
+    const k = k0;
+    if (!k) return json(res, 200, { leer: true, konten: [], anzahl: 0 });
+    const id = k.client.ich && k.client.ich.spielerId;
+    const sp = k.client.zustand && id ? k.client.zustand.spieler[id] : null;
+    return json(res, 200, {
+      angemeldet: !!(k.client.ich && k.client.cookie),
+      spielerName: (k.client.ich && k.client.ich.name) || (k.config.spielerName || null),
+      spielerId: id,
+      punkte: sp && sp.punkte ? sp.punkte.gesamt : null,
+      verbunden: k.client.verbunden,
+      version: k.client.version || (k.client.zustand ? k.client.zustand.version : null),
+      bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf } : null,
+      raidAktiv: raid.lade().filter(r => r.status === 'aktiv' && (r.konto || null) === k.id).length,
+      berichte: k.berichte.anzahl(),
+      config: configOffen(k),
+      konten: Object.values(konten).map(kontoStatus),
+      aktivesKonto: aktivesKontoId
+    });
+  }
+
+  /* Zugangsdaten-Status/Verwaltung (Passwort wird nie zurückgegeben) */
+  if (methode === 'GET' && p === '/api/zugang' && k0) {
+    return json(res, 200, {
+      name: k0.info.name || '',
+      speichern: !!(k0.info.speichern || (k0.config.zugang && k0.config.zugang.speichern)),
+      hatPasswort: !!(k0.info.passwort || (k0.config.zugang && k0.config.zugang.passwort)),
+      angemeldet: !!(k0.client.ich && k0.client.cookie)
+    });
+  }
+  if (methode === 'POST' && p === '/api/zugang' && k0) {
+    const b = await leseBody(req);
+    if (typeof b.name === 'string') { k0.info.name = b.name.slice(0, 100); k0.config.zugang.name = k0.info.name; }
+    if (typeof b.passwort === 'string' && b.passwort) { k0.config.zugang.passwort = b.passwort; if (k0.info.speichern) k0.info.passwort = b.passwort; }
+    if (b.speichern === false) { k0.config.zugang.passwort = ''; k0.config.zugang.speichern = false; k0.info.passwort = ''; k0.info.speichern = false; }
+    else if (typeof b.speichern === 'boolean') {
+      k0.config.zugang.speichern = b.speichern; k0.info.speichern = b.speichern;
+      if (!b.speichern) { k0.config.zugang.passwort = ''; k0.info.passwort = ''; }
+      else if (k0.config.zugang.passwort) k0.info.passwort = k0.config.zugang.passwort;
+    }
+    k0.sStore.saveConfig(k0.config);
+    speichereKontenListe();
+    log.info('Zugangsdaten aktualisiert' + (k0.info.speichern ? ' (gespeichert)' : ''));
+    return json(res, 200, { ok: true, ...configOffen(k0).zugang });
+  }
+
+  /* ===== Bot-Steuerung (aktives/gewähltes Konto) ===== */
+  if (methode === 'POST' && p === '/api/bot/starten') { if (k0) botErstellen(k0).starte(); return json(res, 200, { ok: true }); }
+  if (methode === 'POST' && p === '/api/bot/stoppen') { if (k0 && k0.bot) k0.bot.stoppe(); return json(res, 200, { ok: true }); }
+  if (methode === 'POST' && p === '/api/bot/pause') { if (k0 && k0.bot) k0.bot.pausiere(); return json(res, 200, { ok: true }); }
+  if (methode === 'POST' && p === '/api/bot/weiter') { if (k0 && k0.bot) k0.bot.weiter(); return json(res, 200, { ok: true }); }
+  if (methode === 'POST' && p === '/api/bot/lauf') {
+    if (!k0) return json(res, 400, { fehler: 'Kein Konto — bitte zuerst anmelden' });
+    if (!k0.bot) return json(res, 400, { fehler: 'Bot nicht initialisiert — bitte anmelden' });
+    const r = await k0.bot.einmal('manuell');
+    return json(res, 200, r);
+  }
+
+  if (methode === 'GET' && p === '/api/log') {
+    const seit = Number(url.searchParams.get('seit') || 0);
+    return json(res, 200, { eintraege: log.seit(seit) });
+  }
+
+  if (methode === 'GET' && p === '/api/spielstand' && k0) {
+    const k = k0;
+    const id = k.client.ich && k.client.ich.spielerId;
+    const sp = k.client.zustand && id ? k.client.zustand.spieler[id] : null;
+    if (!sp) return json(res, 200, { leer: true });
+    const planeten = (sp.planetenReihenfolge || Object.keys(sp.planeten)).map(kk => {
+      const pl = sp.planeten[kk];
+      if (!pl) return null;
+      const e = (() => { try { return apiVon(k).energie(kk); } catch (err) { return null; } })();
+      return {
+        key: kk, name: pl.name, position: pl.position, sysId: pl.sysId,
+        resourcen: pl.ressourcen, schiffe: pl.schiffe, gebaeude: pl.gebaeude,
+        bauauftrag: pl.bauauftrag || null, energie: e
+      };
+    }).filter(Boolean);
+    return json(res, 200, {
+      spielerName: sp.spielerName, klasse: sp.klasse,
+      punkte: sp.punkte ? sp.punkte.gesamt : null, credits: sp.credits,
+      forschung: sp.forschung, forschungsauftrag: sp.forschungsauftrag || null,
+      aktiverPlanet: sp.aktiverPlanet, planeten,
+      flotten: (k.client.zustand.flotten || []).filter(f => f.besitzer === id),
+      bedrohungen: bedrohungenVon(k)
+    });
+  }
+  /* --- Bau-&-Planungs-Daten: Kosten/Fehlende Ressourcen/Zeiten pro Planet --- */
+  if (methode === 'GET' && p === '/api/planung' && k0) {
+    const k = k0;
+    const id = k.client.ich && k.client.ich.spielerId;
+    const sp = k.client.zustand && id ? k.client.zustand.spieler[id] : null;
+    if (!sp) return json(res, 200, { leer: true });
+    try {
+      const g = apiVon(k);
+      const gb = g.gebaeudeDaten();
+      const fo = g.forschungDaten();
+      const sd = g.schiffDaten();
+      const resVon = pl => { const r = (pl && pl.ressourcen) || {}; return { metall: r.metall || 0, kristall: r.kristall || 0, tritium: r.tritium || 0 }; };
+      const fehlenBerechne = (kosten, besitz) => {
+        const out = {};
+        for (const r of ['metall', 'kristall', 'tritium']) {
+          const f = Math.max(0, Math.ceil((kosten[r] || 0) - (besitz[r] || 0)));
+          if (f > 0) out[r] = f;
+        }
+        return out;
+      };
+      const planeten = (sp.planetenReihenfolge || Object.keys(sp.planeten)).map(pk => {
+        const pl = sp.planeten[pk];
+        if (!pl) return null;
+        const besitz = resVon(pl);
+        /* Auto-Bau-Plan dieses Planeten → offene Ketten (Kosten + Zeit bis Zielstufe) */
+        const planRaw = (k.config.bauPlan || {})[pk];
+        const plane = Array.isArray(planRaw) ? planRaw : (planRaw && planRaw.key ? [planRaw] : []);
+        const autoBau = [];
+        for (const plan of plane) {
+          if (!plan || !plan.key || !gb[plan.key]) continue;
+          const von = (pl.gebaeude || {})[plan.key] || 0;
+          const bis = Math.min(Math.max(von + 1, Number(plan.bis) || 1), von + 60);
+          if (von >= bis) { autoBau.push({ key: plan.key, bis: plan.bis, stufenOffen: 0 }); continue; }
+          let kosten = { metall: 0, kristall: 0, tritium: 0 }, zeit = 0;
+          for (let l = von; l < bis; l++) {
+            try {
+              const kk = g.gebaeudeKostenBei(plan.key, pk, l);
+              kosten.metall += kk.metall || 0; kosten.kristall += kk.kristall || 0; kosten.tritium += kk.tritium || 0;
+              zeit += g.gebaeudeBauzeitBei(plan.key, pk, l) || 0;
+            } catch (e) { break; }
+          }
+          let erstKosten = null;
+          try { erstKosten = g.gebaeudeKosten(plan.key, pk); } catch (e) { /* ignore */ }
+          autoBau.push({ key: plan.key, bis: plan.bis, stufenOffen: bis - von, kostenGesamt: kosten, zeitGesamt: zeit, erstKosten, fehlenErst: erstKosten ? fehlenBerechne(erstKosten, besitz) : {} });
+        }
+        const gebaeude = [];
+        for (const key in gb) {
+          const b = gb[key];
+          if (key === 'planetVergroessern') continue;
+          if (b.klassenLimit && !b.klassenLimit.includes(sp.klasse)) continue;
+          const stufe = (pl.gebaeude || {})[key] || 0;
+          const eintrag = { key, name: b.name || key, icon: b.icon || '', stufe, max: b.maxLevel || null };
+          if (b.maxLevel && stufe >= b.maxLevel) { gebaeude.push(eintrag); continue; }
+          let gesperrt = null;
+          for (const v of b.voraussetzungen || []) {
+            if (v.typ === 'forschung' && ((sp.forschung || {})[v.key] || 0) < (v.level || 1)) {
+              gesperrt = 'Benötigt ' + ((fo[v.key] && fo[v.key].name) || v.key) + ' Stufe ' + v.level;
+            } else if (v.gebaeude && ((pl.gebaeude || {})[v.gebaeude] || 0) < (v.level || 1)) {
+              gesperrt = 'Benötigt ' + ((gb[v.gebaeude] && gb[v.gebaeude].name) || v.gebaeude) + ' Stufe ' + v.level;
+            }
+            if (gesperrt) break;
+          }
+          if (gesperrt) { eintrag.gesperrt = gesperrt; gebaeude.push(eintrag); continue; }
+          let kosten = null, zeit = null;
+          try { kosten = g.gebaeudeKosten(key, pk); zeit = g.gebaeudeBauzeit(key, pk); } catch (e) { /* ignore */ }
+          if (kosten) { eintrag.kosten = kosten; eintrag.fehlen = fehlenBerechne(kosten, besitz); }
+          if (zeit) eintrag.zeit = zeit;
+          gebaeude.push(eintrag);
+        }
+        let e = null;
+        try { e = g.energie(pk); } catch (err) { /* ignore */ }
+        return { key: pk, name: pl.name, sysId: pl.sysId, position: pl.position, resourcen: besitz, schiffe: pl.schiffe, gebaeude, energie: e, bauauftrag: pl.bauauftrag || null, autoBau };
+      }).filter(Boolean);
+      /* Forschung: Kosten/Versatz vom aktiven Planeten aus */
+      const aktP = sp.planeten[sp.aktiverPlanet] || null;
+      const besitzAktiv = resVon(aktP);
+      const forschung = [];
+      for (const key in fo) {
+        const f = fo[key];
+        const stufe = (sp.forschung || {})[key] || 0;
+        const eintrag = { key, name: f.name || key, icon: f.icon || '', stufe, max: f.maxLevel || null };
+        if (!(f.maxLevel && stufe >= f.maxLevel)) {
+          try {
+            const kosten = g.forschungKosten(key);
+            eintrag.kosten = kosten;
+            eintrag.fehlen = fehlenBerechne(kosten, besitzAktiv);
+            eintrag.zeit = g.forschungBauzeit(key);
+          } catch (e) { /* ignore */ }
+        }
+        forschung.push(eintrag);
+      }
+      /* Werft: Kosten/Bauzeit pro Schiff + max. bauare Anzahl je Planet */
+      const werft = [];
+      for (const key in sd) {
+        const s = sd[key];
+        const eintrag = { key, name: s.name || key, icon: s.icon || '' };
+        try {
+          eintrag.kosten = g.schiffKosten(key, 1);
+          eintrag.zeit = g.schiffBauzeit(key, 1, sp.aktiverPlanet);
+        } catch (e) { /* ignore */ }
+        werft.push(eintrag);
+      }
+      const werftMax = {};
+      for (const pk of Object.keys(sp.planeten || {})) {
+        werftMax[pk] = {};
+        for (const key in sd) {
+          try { werftMax[pk][key] = g.schiffMaxBaubar(key, pk); } catch (e) { werftMax[pk][key] = null; }
+        }
+      }
+      return json(res, 200, {
+        credits: sp.credits, aktiverPlanet: sp.aktiverPlanet,
+        forschungsauftrag: sp.forschungsauftrag || null,
+        planeten, forschung, werft, werftMax,
+        bedrohungen: bedrohungenVon(k)
+      });
+    } catch (e) { return json(res, 500, { fehler: e.message }); }
+  }
+
+  if (methode === 'GET' && p === '/api/katalog' && k0) {
+    try {
+      const g = apiVon(k0);
+      const schiffe = g.schiffDaten();
+      const out = {};
+      for (const kk in schiffe) out[kk] = {
+        name: schiffe[kk].name || kk,
+        geschwindigkeit: schiffe[kk].geschwindigkeit || null,
+        kosten: schiffe[kk].kosten || null,
+        lastKapazitaet: schiffe[kk].lastKapazitaet || schiffe[kk].ladeKapazitaet || 0
+      };
+      const gebaeude = {};
+      const gb = g.gebaeudeDaten();
+      for (const kk in gb) gebaeude[kk] = { name: gb[kk].name || kk, icon: gb[kk].icon || '' };
+      const forschung = {};
+      const fo = g.forschungDaten();
+      for (const kk in fo) forschung[kk] = { name: fo[kk].name || kk, icon: fo[kk].icon || '' };
+      const verteidigung = {};
+      const vd = g.verteidigungDaten();
+      for (const kk in vd) verteidigung[kk] = { name: vd[kk].name || kk, icon: vd[kk].icon || '' };
+      let posten = null;
+      try { posten = g.postenDaten(); } catch (e) { /* offline */ }
+      return json(res, 200, { schiffe: out, gebaeude, forschung, verteidigung, posten });
+    } catch (e) { return json(res, 500, { fehler: e.message }); }
+  }
+
+  /* --- Automatische Flottenstärke-Empfehlung --- */
+  if (methode === 'POST' && p === '/api/simulieren/empfehlung' && k0) {
+    const k = k0;
+    try {
+      const b = await leseBody(req);
+      let verteidiger = b.verteidiger;
+      if (b.ausBerichtId && !verteidiger) {
+        const liste = k.berichte.hole('spionage', 200);
+        const msg = liste.find(x => x.id === b.ausBerichtId);
+        if (!msg) return json(res, 404, { fehler: 'Bericht nicht gefunden' });
+        const v = apiVon(k).ausSpionage({ typ: 'spionage', zielBesitzer: msg.zielBesitzer, bericht: msg.bericht });
+        verteidiger = { schiffe: v.schiffe, verteidigung: v.verteidigung, tech: v.tech || { waffen: 0, schild: 0, panzerung: 0 }, krieger: !!v.krieger, ressourcen: v.ressourcen };
+      }
+      if (!verteidiger) return json(res, 400, { fehler: 'verteidiger oder ausBerichtId erforderlich' });
+      let eigeneTech = b.eigeneTech;
+      if (!eigeneTech) {
+        const id = k.client.ich && k.client.ich.spielerId;
+        const sp = id && k.client.zustand ? k.client.zustand.spieler[id] : null;
+        const f = (sp && sp.forschung) || {};
+        eigeneTech = { waffen: f.waffensystem || 0, schild: f.schildsysteme || 0, panzerung: f.materialforschung || 0 };
+      }
+      const g = apiVon(k);
+      const laufZahlen = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500];
+      let bestes = null;
+      for (const n of laufZahlen) {
+        const r = g.simulieren({
+          angreifer: { schiffe: { grosser_frachter: n }, tech: eigeneTech, krieger: true },
+          verteidiger
+        }, 25);
+        if (!r.ok) continue;
+        const quote = r.quoten.angreifer;
+        const gut = quote >= 0.9 && r.bilanzMitTruemmern > 0;
+        if (!bestes || quote > bestes.quote) bestes = { n, quote, bilanz: r.bilanzMitTruemmern, gut };
+        if (gut) { bestes = { n, quote, bilanz: r.bilanzMitTruemmern, gut: true }; break; }
+      }
+      if (!bestes) return json(res, 200, { ok: false, grund: 'Simulation nicht möglich' });
+      return json(res, 200, {
+        ok: true,
+        schiff: 'grosser_frachter',
+        anzahl: bestes.n,
+        siegquote: Math.round(bestes.quote * 100),
+        bilanz: bestes.bilanz,
+        sicher: bestes.gut,
+        hinweis: bestes.gut
+          ? bestes.n + '× MFS erreichen ≥ 90 % Siegquote bei positiver Bilanz.'
+          : 'Auch mit 500 MFS keine sichere Siegquote — Verteidiger zu stark. Manuell nachrüsten (Zerstörer/Imperialkreuzer).'
+      });
+    } catch (e) { return json(res, 500, { fehler: e.message }); }
+  }
+
+  if (methode === 'GET' && p === '/api/berichte' && k0) {
+    const typ = url.searchParams.get('typ') || null;
+    const limit = Math.min(200, Number(url.searchParams.get('limit') || 60));
+    return json(res, 200, { berichte: k0.berichte.hole(typ, limit) });
+  }
+
+  if (methode === 'POST' && p === '/api/simulieren' && k0) {
+    const k = k0;
+    const b = await leseBody(req);
+    let berichtId = b.ausBerichtId || (b.eingabe && b.eingabe.ausBerichtId) || null;
+    let angreifer = (b.eingabe && b.eingabe.angreifer) || b.angreifer || null;
+    let eingabe = b.eingabe;
+    if (berichtId) {
+      const liste = k.berichte.hole('spionage', 200);
+      const msg = liste.find(x => x.id === berichtId);
+      if (!msg) return json(res, 404, { fehler: 'Bericht nicht gefunden' });
+      const v = apiVon(k).ausSpionage({ typ: 'spionage', zielBesitzer: msg.zielBesitzer, bericht: msg.bericht });
+      eingabe = {
+        verteidiger: { schiffe: v.schiffe, verteidigung: v.verteidigung, tech: v.tech || { waffen: 0, schild: 0, panzerung: 0 }, krieger: !!v.krieger, ressourcen: v.ressourcen },
+        angreifer: angreifer || { schiffe: {}, tech: b.eigeneTech || null, krieger: true }
+      };
+      if (angreifer) eingabe.angreifer = angreifer;
+    }
+    if (!eingabe || !eingabe.angreifer) return json(res, 400, { fehler: 'eingabe.angreifer erforderlich' });
+    if (eingabe.angreifer.tech === null || eingabe.angreifer.tech === undefined) {
+      const id = k.client.ich && k.client.ich.spielerId;
+      const sp = id && k.client.zustand ? k.client.zustand.spieler[id] : null;
+      const f = (sp && sp.forschung) || {};
+      eingabe.angreifer.tech = { waffen: f.waffensystem || 0, schild: f.schildsysteme || 0, panzerung: f.materialforschung || 0 };
+      eingabe.angreifer.krieger = sp ? sp.klasse === 'krieger' : true;
+    }
+    try {
+      const ergebnis = apiVon(k).simulieren(eingabe, b.durchlaeufe || 50);
+      return json(res, 200, ergebnis);
+    } catch (e) { return json(res, 500, { fehler: 'Simulation fehlgeschlagen: ' + e.message }); }
+  }
+
+  /* --- Raids (je Konto) --- */
+  if (p === '/api/raid' && methode === 'GET' && k0) {
+    const raids = raid.lade()
+      .filter(r => (r.konto || null) === k0.id)
+      .map(r => {
+        /* Zeitplan-Info: nächster Start + ob der Raid ins aktuelle Fenster passt */
+        let zeitplanInfo = { passt: null };
+        try {
+          const api = apiVon(k0);
+          const chk = raid.zeitplanerPasst(r, api, k0.config);
+          zeitplanInfo = {
+            passt: chk.ok, grund: chk.grund || null, warten: !!chk.warten,
+            wartenBis: chk.wartenBis || null,
+            label: raid.zeitplanLabel(r)
+          };
+        } catch (e) { zeitplanInfo = { passt: null, grund: null, fehler: e.message }; }
+        return { ...r, zeitplanInfo };
+      });
+    return json(res, 200, { raids });
+  }
+  if (p === '/api/raid' && methode === 'POST' && k0) {
+    const b = await leseBody(req);
+    try {
+      const r = await raid.erstelle(b, apiVon(k0), k0.id);
+      return json(res, 200, { ok: true, raid: r });
+    } catch (e) { return json(res, 400, { fehler: e.message }); }
+  }
+  const raidMatch = p.match(/^\/api\/raid\/([\w]+)\/?(.*)$/);
+  if (raidMatch) {
+    const id = raidMatch[1], sub = raidMatch[2];
+    if (sub === 'starten' && methode === 'POST' && k0) {
+      try { return json(res, 200, { ok: true, raid: raid.starte(id, apiVon(k0)) }); }
+      catch (e) { return json(res, 400, { fehler: e.message }); }
+    }
+    if (sub === 'stopp' && methode === 'POST' && k0) {
+      const p = raid.stoppe(id);
+      return p ? json(res, 200, { ok: true, raid: p }) : json(res, 404, { fehler: 'nicht gefunden' });
+    }
+    if (sub === '' && methode === 'DELETE') {
+      return raid.loesche(id) ? json(res, 200, { ok: true }) : json(res, 400, { fehler: 'Nicht löschbar (läuft vielleicht?)' });
+    }
+    if (sub === '' && methode === 'POST' && k0) {
+      const b = await leseBody(req);
+      const r = raid.aktualisiere(id, b);
+      return r ? json(res, 200, { ok: true, raid: r }) : json(res, 404, { fehler: 'nicht gefunden' });
+    }
+  }
+  /* --- Angriffsplan: explizit geplante Angriffsziele (Zeitplaner-gekoppelt) --- */
+  if (p === '/api/angriffsplan' && methode === 'GET' && k0) {
+    return json(res, 200, { eintraege: angriffsplan.liste(k0.id) });
+  }
+  if (p === '/api/angriffsplan' && methode === 'POST' && k0) {
+    const b = await leseBody(req);
+    try { return json(res, 200, { ok: true, eintrag: angriffsplan.erstelle(b, k0.id) }); }
+    catch (e) { return json(res, 400, { fehler: e.message }); }
+  }
+  const apMatch = p.match(/^\/api\/angriffsplan\/([\w]+)$/);
+  if (apMatch) {
+    if (methode === 'DELETE' && k0) {
+      return angriffsplan.loesche(apMatch[1]) ? json(res, 200, { ok: true }) : json(res, 404, { fehler: 'nicht gefunden' });
+    }
+    if (methode === 'POST' && k0) {
+      const b = await leseBody(req);
+      const e = angriffsplan.aktualisiere(apMatch[1], b);
+      return e ? json(res, 200, { ok: true, eintrag: e }) : json(res, 404, { fehler: 'nicht gefunden' });
+    }
+  }
+  /* --- Warteschlangen (Forschung / Gebäude / Schiffe) je Konto --- */
+  if (p === '/api/warteschlange' && methode === 'GET' && k0) {
+    const w = (k0.bot && k0.bot.state.warteschlange) || { forschung: [], gebaeude: {}, schiffe: {} };
+    return json(res, 200, w);
+  }
+  if (p === '/api/warteschlange' && methode === 'POST' && k0) {
+    const k = k0;
+    const b = await leseBody(req);
+    const bo = botErstellen(k);
+    const w = bo.state.warteschlange || (bo.state.warteschlange = { forschung: [], gebaeude: {}, schiffe: {} });
+    const g = (() => { try { return apiVon(k); } catch (e) { return null; } })();
+    const gbKeys = g ? Object.keys(g.gebaeudeDaten()) : null;
+    const foKeys = g ? Object.keys(g.forschungDaten()) : null;
+    const shKeys = g ? Object.keys(g.schiffDaten()) : null;
+    const vtKeys = g ? Object.keys(g.verteidigungDaten()) : null;
+    const id = k.client.ich && k.client.ich.spielerId;
+    const sp = id && k.client.zustand ? k.client.zustand.spieler[id] : null;
+    const planetKeys = sp ? Object.keys(sp.planeten || {}) : null;
+
+    if (Array.isArray(b.forschung)) {
+      for (const kk of b.forschung) {
+        if (foKeys && !foKeys.includes(kk)) return json(res, 400, { fehler: 'Unbekannte Forschung: ' + kk });
+      }
+      w.forschung = b.forschung.slice(0, 30);
+    }
+    if (b.gebaeude && typeof b.gebaeude === 'object') {
+      const neu = {};
+      for (const pk in b.gebaeude) {
+        if (planetKeys && !planetKeys.includes(pk)) return json(res, 400, { fehler: 'Unbekannter Planet: ' + pk });
+        const listen = (b.gebaeude[pk] || []).slice(0, 30);
+        for (const kk of listen) {
+          if (gbKeys && !gbKeys.includes(kk)) return json(res, 400, { fehler: 'Unbekanntes Gebäude: ' + kk });
+        }
+        neu[pk] = listen;
+      }
+      w.gebaeude = neu;
+    }
+    if (b.schiffe && typeof b.schiffe === 'object') {
+      const neu = {};
+      for (const pk in b.schiffe) {
+        if (planetKeys && !planetKeys.includes(pk)) return json(res, 400, { fehler: 'Unbekannter Planet: ' + pk });
+        const auftraege = (b.schiffe[pk] || []).slice(0, 30);
+        for (const a of auftraege) {
+          if (!a || !a.key || !(shKeys ? shKeys.includes(a.key) : true)) return json(res, 400, { fehler: 'Unbekanntes Schiff: ' + ((a && a.key) || '?') });
+          const menge = Math.max(1, Math.min(9999, Number(a.menge) || 1));
+          neu[pk] = (neu[pk] || []).concat([{ key: a.key, menge }]);
+        }
+      }
+      w.schiffe = neu;
+    }
+    if (b.verteidigung && typeof b.verteidigung === 'object') {
+      const neu = {};
+      for (const pk in b.verteidigung) {
+        if (planetKeys && !planetKeys.includes(pk)) return json(res, 400, { fehler: 'Unbekannter Planet: ' + pk });
+        const auftraege = (b.verteidigung[pk] || []).slice(0, 30);
+        for (const a of auftraege) {
+          if (!a || !a.key || !(vtKeys ? vtKeys.includes(a.key) : true)) return json(res, 400, { fehler: 'Unbekannte Verteidigung: ' + ((a && a.key) || '?') });
+          const menge = Math.max(1, Math.min(99999, Number(a.menge) || 1));
+          neu[pk] = (neu[pk] || []).concat([{ key: a.key, menge }]);
+        }
+      }
+      w.verteidigung = neu;
+    }
+    k.sStore.saveBotState(bo.state);
+    log.info('Warteschlange aktualisiert (Forschung: ' + w.forschung.length + ')');
+    return json(res, 200, { ok: true, warteschlange: w });
+  }
+
+  /* --- Manuelle Flottenbefehle (Whitelist erzwingt game-client) --- */
+  if (methode === 'POST' && p === '/api/flotte' && k0) {
+    const b = await leseBody(req);
+    if (!b || !b.typ || !b.daten) return json(res, 400, { fehler: 'typ + daten erforderlich' });
+    try {
+      const r = await k0.client.befehl(b.typ, b.daten);
+      return json(res, 200, r);
+    } catch (e) { return json(res, 400, { fehler: e.message }); }
+  }
+
+  /* --- Schnellaktionen --- */
+  if (k0) {
+    const k = k0;
+    async function _wechsleUndFuehre(planetKey, typ, daten) {
+      if (!k.client.verbunden) return { ok: false, grund: 'Nicht verbunden' };
+      if (!k.client.ich || !k.client.zustand) return { ok: false, grund: 'Kein Spielstand' };
+      const id = k.client.ich.spielerId;
+      const sp = k.client.zustand.spieler[id];
+      if (!sp) return { ok: false, grund: 'Spielerdaten fehlen' };
+      if (planetKey && sp.planeten[planetKey]) {
+        const w = await k.client.befehl('planetWechseln', { planet: planetKey });
+        if (!w || w.ok !== true) return w || { ok: false, grund: 'Planetwechsel fehlgeschlagen' };
+        await new Promise(r => setTimeout(r, 400));
+      }
+      return k.client.befehl(typ, daten);
+    }
+
+    if (methode === 'POST' && p === '/api/aktion/sammel-saveflug') {
+      const b = await leseBody(req);
+      const minuten = Math.max(5, Math.min(1440, Number(b.minuten) || 60));
+      try {
+        const r = await k.client.befehl('sammelsaveflug', { minuten });
+        return json(res, 200, r);
+      } catch (e) { return json(res, 400, { fehler: e.message }); }
+    }
+
+    if (methode === 'POST' && p === '/api/aktion/spionage') {
+      const b = await leseBody(req);
+      const sonden = Math.max(1, Math.min(9999, Number(b.sonden) || 3));
+      try {
+        let zielSys = b.zielSys, zielPos = Number(b.zielPos) || 4;
+        if (!zielSys) {
+          const z = k.client.zustand;
+          const id2 = k.client.ich && k.client.ich.spielerId;
+          const sp2 = z && z.spieler ? z.spieler[id2] : null;
+          if (!sp2 || !z.universum) return json(res, 400, { fehler: 'Kein Spielstand' });
+          let bester = null, besteDist = null;
+          for (const pk in sp2.planeten) {
+            for (const sysKey in z.universum.systeme) {
+              const posObj = z.universum.systeme[sysKey].planeten || {};
+              const t = posObj[zielPos];
+              if (!t || t.besitzer !== 'npc') continue;
+              const d = apiVon(k).dist(pk, sysKey, zielPos);
+              if (d != null && (besteDist == null || d < besteDist)) { bester = sysKey; besteDist = d; }
+            }
+          }
+          if (!bester) return json(res, 400, { fehler: 'Kein NPC-Ziel gefunden' });
+          zielSys = bester;
+        }
+        const r = await _wechsleUndFuehre(b.startPlanet, 'spionage', { zielSys, zielPos, sonden });
+        return json(res, 200, r);
+      } catch (e) { return json(res, 400, { fehler: e.message }); }
+    }
+
+    if (methode === 'POST' && p === '/api/aktion/kolonisation') {
+      const b = await leseBody(req);
+      if (!b.zielSys || !b.zielPos) return json(res, 400, { fehler: 'zielSys + zielPos erforderlich' });
+      const daten = { zielSys: b.zielSys, zielPos: b.zielPos };
+      if (b.fracht && typeof b.fracht === 'object') daten.fracht = b.fracht;
+      try {
+        const r = await _wechsleUndFuehre(b.startPlanet, 'kolonisieren', daten);
+        return json(res, 200, r);
+      } catch (e) { return json(res, 400, { fehler: e.message }); }
+    }
+  }
+
+  /* --- Universum-Scanner: ganzes Universum auf Befehl scannen, Spieler + Planeten + Trümmerfelder speichern --- */
+  if (methode === 'POST' && p === '/api/universum/scan' && k0) {
+    const k = k0;
+    const z = k.client.zustand;
+    const id = k.client.ich && k.client.ich.spielerId;
+    if (!z || !z.universum || !z.universum.systeme) return json(res, 400, { fehler: 'Kein Universum-Datenstand — bitte erst verbinden' });
+    try {
+      const sysMap = z.universum.systeme;
+      const spielerMap = {};   /* besitzer → { besitzer, name, punkte?, planeten: [] } */
+      let npcAnzahl = 0, leerAnzahl = 0, planetGesamt = 0;
+      for (const sysKey in sysMap) {
+        const sys = sysMap[sysKey];
+        const posObj = sys.planeten || {};
+        for (const pos in posObj) {
+          const pl = posObj[pos];
+          planetGesamt++;
+          const b = pl && pl.besitzer;
+          if (!b) { leerAnzahl++; continue; }
+          if (b === 'npc') { npcAnzahl++; continue; }
+          if (!spielerMap[b]) {
+            spielerMap[b] = { besitzer: b, name: b, ki: String(b).startsWith('ki:'), punkte: null, planeten: [] };
+          }
+          const tf = (z.universum.truemmerfelder || {})[sysKey + ':' + pos] || null;
+          spielerMap[b].planeten.push({
+            sysKey, pos: Number(pos),
+            name: pl.name || null,
+            typ: pl.typ || null,
+            besitzer: b,
+            truemmerfeld: tf ? { metall: tf.metall || 0, kristall: tf.kristall || 0 } : null
+          });
+        }
+      }
+      /* Namen bekannter Spieler ergänzen (eigener Spieler + im Zustand gesehene
+         + dauerhaft gecachte Namen aus 'voll'-Nachrichten) */
+      const namen = k.client.spielerNamen || {};
+      const nameVon = bid => (z.spieler[bid] && z.spieler[bid].spielerName) || namen[bid] || null;
+      for (const bid in spielerMap) {
+        const n = nameVon(bid);
+        if (n) spielerMap[bid].name = n;
+      }
+      const spSelbst = id ? (z.spieler[id] || null) : null;
+      if (spSelbst && spielerMap[id] && spSelbst.spielerName) spielerMap[id].name = spSelbst.spielerName;
+      const truemmerfelder = {};
+      for (const tfKey in z.universum.truemmerfelder || {}) {
+        const tf = z.universum.truemmerfelder[tfKey];
+        if ((tf.metall || 0) > 0 || (tf.kristall || 0) > 0) truemmerfelder[tfKey] = { metall: tf.metall || 0, kristall: tf.kristall || 0 };
+      }
+      const ergebnis = {
+        zeit: Date.now(),
+        eigeneId: id || null,
+        systeme: Object.keys(sysMap).length,
+        planetenGesamt: planetGesamt,
+        npcPlaneten: npcAnzahl,
+        unbewohntePlaneten: leerAnzahl,
+        spieler: Object.values(spielerMap).sort((a, b) => b.planeten.length - a.planeten.length),
+        truemmerfelder
+      };
+      /* dauerhaft speichern ( neben der exe ) */
+      try {
+        const file = path.join(process.pkg ? path.dirname(process.execPath) : path.join(__dirname), 'universum-scan.json');
+        fs.writeFileSync(file, JSON.stringify(ergebnis), 'utf8');
+      } catch (e) { /* egal */ }
+      log.info('Universum-Scan: ' + ergebnis.spieler.length + ' Spieler, ' + planetGesamt + ' Planeten, ' + Object.keys(truemmerfelder).length + ' Trümmerfelder');
+      return json(res, 200, { ok: true, ...ergebnis });
+    } catch (e) { return json(res, 500, { fehler: e.message }); }
+  }
+  if (methode === 'GET' && p === '/api/universum/scan') {
+    /* gespeicherten Scan anzeigen (falls vorhanden) */
+    try {
+      const file = path.join(process.pkg ? path.dirname(process.execPath) : path.join(__dirname), 'universum-scan.json');
+      const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return json(res, 200, { ok: true, gespeichert: true, ...d });
+    } catch (e) { return json(res, 200, { ok: false, gespeichert: false }); }
+  }
+
+  /* --- Update: Spieldaten frisch laden + Sandbox neu aufbauen --- */
+  if (methode === 'GET' && p === '/api/update/status') {
+    return json(res, 200, gameData.updateStatus());
+  }
+  if (methode === 'POST' && p === '/api/update') {
+    try {
+      const r = await gameData.updateDaten();
+      log.info('Spieldaten aktualisiert: ' + r.geladen + ' geladen' +
+        (r.fehlgeschlagen.length ? ', ' + r.fehlgeschlagen.length + ' fehlgeschlagen (offline)' : ''));
+      return json(res, 200, { ok: true, ...r });
+    } catch (e) {
+      log.fehler('Spieldaten-Update fehlgeschlagen: ' + e.message);
+      return json(res, 400, { ok: false, fehler: e.message });
+    }
+  }
+
+  if (methode === 'GET' && p === '/api/minenstatus' && k0) {
+    try {
+      const id = k0.client.ich && k0.client.ich.spielerId;
+      const sp = id && k0.client.zustand ? k0.client.zustand.spieler[id] : null;
+      if (!sp) return json(res, 200, { planeten: [] });
+      const g = apiVon(k0);
+      const planeten = [];
+      for (const pk in sp.planeten) {
+        try {
+          const r = g.minenOptimal(pk);
+          if (r) planeten.push({ planetKey: pk, name: sp.planeten[pk].name || pk, ...r });
+        } catch (e) { /* ignorieren */ }
+      }
+      return json(res, 200, { planeten });
+    } catch (e) { return json(res, 400, { fehler: e.message }); }
+  }
+
+  if (methode === 'GET' || methode === 'POST') {
+    if (p === '/api/config' && k0) {
+      if (methode === 'GET') return json(res, 200, configOffen(k0));
+      const b = await leseBody(req);
+      for (const kk in CONFIG_DEFAULTS) if (kk !== 'zugang' && b[kk] !== undefined) k0.config[kk] = b[kk];
+      k0.sStore.saveConfig(k0.config);
+      if (k0.bot) k0.bot.config = Object.assign({}, k0.bot.config, k0.config);
+      log.info('Konfiguration aktualisiert');
+      return json(res, 200, { ok: true, config: configOffen(k0) });
+    }
+  }
+
+  return json(res, 404, { fehler: 'Unbekannter API-Pfad' });
+}
+
+/* ---------- Server ---------- */
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname.startsWith('/api/')) {
+    apiHandler(req, res, url).catch(e => { log.fehler('API: ' + e.message); json(res, 500, { fehler: e.message }); });
+  } else {
+    statisch(req, res, url);
+  }
+});
+
+/* Alle Schnittstellen (LAN): http://192.168.178.11:8787 bzw. http://127.0.0.1:8787 */
+const HOST = process.env.NEBULA_HOST || '0.0.0.0';
+server.listen(PORT, HOST, async () => {
+  log.info('Nebula-Kommando auf http://' + HOST + ':' + PORT + ' (localhost + LAN)');
+  try {
+    await gameData.init();
+    log.info('Spieldaten + Kampf-Simulation geladen');
+    ladeKonten();
+    const liste = Object.values(konten);
+    log.info('Konten geladen: ' + liste.length);
+    /* Gespeicherte Sitzungen + Zugangsdaten je Konto versuchen (parallel) */
+    for (const k of liste) {
+      const sess = k.sStore.loadSession();
+      if (sess && sess.cookie) {
+        try {
+          await verbindeKonto(k, sess.cookie, sess.name);
+          log.info('Sitzung wiederhergestellt: ' + (k.info.name || sess.name || k.id));
+        } catch (e) {
+          log.warn('Sitzung abgelaufen (' + (k.info.name || k.id) + ') — bitte neu anmelden: ' + e.message);
+          k.sStore.clearSession();
+        }
+      }
+      if (!k.client.verbunden) {
+        const pass = k.info.passwort || (k.config.zugang && k.config.zugang.passwort);
+        const name = k.info.name || (k.config.zugang && k.config.zugang.name);
+        const speichern = k.info.speichern || (k.config.zugang && k.config.zugang.speichern);
+        if (speichern && pass && name) {
+          try {
+            log.info('Auto-Login (' + name + ')…');
+            const erg = await anmelden(name, pass);
+            await verbindeKonto(k, erg.cookie, name);
+            log.info('Auto-Login erfolgreich: ' + name);
+          } catch (e) { log.warn('Auto-Login fehlgeschlagen (' + name + '): ' + e.message); }
+        }
+      }
+    }
+  } catch (e) {
+    log.fehler('game-data Init fehlgeschlagen: ' + e.message);
+  }
+});
+
+process.on('SIGINT', () => {
+  log.info('Beende…');
+  for (const k of Object.values(konten)) { try { if (k.bot) k.bot.stoppe(); k.client.stoppe(); } catch (e) { /* egal */ } }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000);
+});

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEBULA-KOMMANDO · SpacePioneers Bot</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🛸</text></svg>">
+</head>
+<body>
+<canvas id="sternenhimmel"></canvas>
+
+<header id="kopfzeile">
+  <div class="logo">
+    <span class="logo-glyph">◢◤</span>
+    <span class="logo-text">NEBULA<span class="logo-aczent">-KOMMANDO</span></span>
+    <span class="logo-unter">SpacePioneers Autonomes Kommandozentrum</span>
+  </div>
+  <div class="kopf-rechts">
+    <div class="led-gruppe">
+      <span class="led" id="led-verbindung"></span><span class="led-label">LINK</span>
+      <span class="led" id="led-bot"></span><span class="led-label">BOT</span>
+    </div>
+    <div class="konto-leiste">
+      <span class="konto-label">KONTO</span>
+      <select id="konto-waehler" title="Aktives Konto wählen"></select>
+      <button id="btn-konto-neu" class="knopf knopf-geistig klein" title="Weiteres Konto anmelden">＋</button>
+    </div>
+    <span id="spieler-info" class="spieler-info"></span>
+    <button id="btn-anmelden-offen" class="knopf knopf-geistig" title="Anders anmelden">⇄</button>
+  </div>
+</header>
+
+<div id="layout">
+<aside id="seitenleiste">
+  <div class="seitenkopf">◢◤ NAVIGATION</div>
+  <button class="nav-knopf aktiv" data-seite="zentrale">◈ Zentrale</button>
+  <button class="nav-knopf" data-seite="planung">🏗 Bau &amp; Forschung</button>
+  <button class="nav-knopf" data-seite="hauptspiel">🎮 Hauptspiel</button>
+  <button class="nav-knopf" data-seite="berichte">✉ Berichte</button>
+  <button class="nav-knopf" data-seite="scanner">🔭 Scanner</button>
+  <button class="nav-knopf" data-seite="zeitplaner">⏰ Zeitplaner</button>
+  <button class="nav-knopf" data-seite="angriffsplan">🎯 Angriffsplan</button>
+  <button class="nav-knopf" data-seite="simulator">⚔ Simulator</button>
+  <button class="nav-knopf" data-seite="raids">☄ Raids</button>
+  <button class="nav-knopf" data-seite="warteschlange">⛓ Warteschlange</button>
+  <button class="nav-knopf" data-seite="log">≡ Log</button>
+  <button class="nav-knopf" data-seite="einstellungen">⚙ Einstellungen</button>
+</aside>
+
+<main>
+  <!-- ZENTRALE -->
+  <section id="seite-zentrale" class="seite aktiv">
+    <div id="bedrohung-banner" class="bedrohung-banner" style="display:none"></div>
+    <div class="panel konten-panel">
+      <h3>👥 Konten <span id="konten-anzahl" class="zaehler"></span></h3>
+      <div id="konten-liste" class="konten-liste"></div>
+    </div>
+    <div class="steuerleiste">
+      <button id="btn-bot-start" class="knopf knopf-gruen">▶ Start</button>
+      <button id="btn-bot-pause" class="knopf knopf-amber">⏸ Pause</button>
+      <button id="btn-bot-weiter" class="knopf knopf-gruen" style="display:none">▶ Weiter</button>
+      <button id="btn-bot-stop" class="knopf knopf-rot">■ Stopp</button>
+      <button id="btn-einmal" class="knopf knopf-geistig">⟳ Sofort-Lauf</button>
+      <span id="bot-status" class="bot-status"></span>
+    </div>
+    <div id="planeten-raster" class="planeten-raster"></div>
+    <div class="panel">
+      <h3>🚀 Schnellaktionen</h3>
+      <div class="steuerleiste">
+        <button id="btn-aktion-sammel-saveflug" class="knopf knopf-amber">🚨 Sammel-Saveflug</button>
+        <button id="btn-aktion-spionage" class="knopf knopf-cyan">🛰 Spionage → NPC-4</button>
+        <button id="btn-aktion-kolonisation" class="knopf knopf-gruen">🛸 Kolonisation</button>
+        <button id="btn-aktionen-minen" class="knopf knopf-geistig">⚡ Minen-Check</button>
+      </div>
+      <div id="aktionen-ergebnis" class="klein-text" style="margin-top:8px"></div>
+    </div>
+    <div class="panel">
+      <h3>⚡ Flotten <span id="flotten-anzahl" class="zaehler"></span></h3>
+      <div id="flotten-liste" class="tabelle"></div>
+    </div>
+    <div class="panel">
+      <h3>🔬 Labor & 🔬 Bauplätze</h3>
+      <div id="labor-status" class="labor-status"></div>
+    </div>
+  </section>
+
+  <!-- BAU & FORSCHUNG (Reiter: Gebäude / Forschung / Werft) -->
+  <section id="seite-planung" class="seite">
+    <div class="reiter-leiste">
+      <button class="reiter aktiv" data-reiter="gebaeude">🏗 Gebäude &amp; Minen</button>
+      <button class="reiter" data-reiter="forschung">🔬 Forschung</button>
+      <button class="reiter" data-reiter="werft">🚀 Raumschiffwerft</button>
+      <span id="planung-info" class="klein-text" style="margin-left:auto"></span>
+    </div>
+    <div id="reiter-gebaeude" class="reiter-inhalt aktiv">
+      <div class="panel">
+        <div class="steuerleiste">
+          <label style="font:11px var(--mono);color:var(--text-swach)">Planet</label>
+          <select id="planung-planet" style="max-width:260px"></select>
+          <button id="btn-planung-aktualisieren" class="knopf knopf-geistig">⟳ Aktualisieren</button>
+          <span id="planung-planet-info" class="klein-text"></span>
+        </div>
+        <div id="planung-zusammenfassung"></div>
+      </div>
+      <div id="planung-gebaeude-liste"></div>
+      <div class="steuerleiste">
+        <button id="btn-bauplan-speichern" class="knopf knopf-cyan">💾 Auto-Bau-Plan speichern</button>
+        <span id="bauplan-status" class="klein-text"></span>
+      </div>
+    </div>
+    <div id="reiter-forschung" class="reiter-inhalt">
+      <div class="panel"><div id="planung-forschung-kopf"></div></div>
+      <div class="panel"><div id="planung-forschung-liste" class="tabelle"></div></div>
+    </div>
+    <div id="reiter-werft" class="reiter-inhalt">
+      <div class="panel">
+        <div class="steuerleiste">
+          <label style="font:11px var(--mono);color:var(--text-swach)">Werft-Planet</label>
+          <select id="planung-werft-planet" style="max-width:260px"></select>
+          <span id="planung-werft-info" class="klein-text"></span>
+        </div>
+      </div>
+      <div class="panel"><div id="planung-werft-liste" class="tabelle"></div></div>
+    </div>
+  </section>
+
+  <!-- HAUPTSPIEL -->
+  <section id="seite-hauptspiel" class="seite">
+    <div class="panel">
+      <h3>🎮 Hauptspiel</h3>
+      <p class="hinweis-text">spacepioneers.net erlaubt das Einbetten in fremseiten (<b>X-Frame-Options: DENY</b>) — deshalb öffnet sich das Spiel im <b>eigenen Fenster</b>. Unten siehst du deinen Live-Stand direkt aus der Bot-Verbindung (aktualisiert alle 10 s).</p>
+      <div class="steuerleiste">
+        <button id="btn-spiel-oeffnen" class="knopf knopf-cyan">↗ Hauptspiel in neuem Fenster öffnen</button>
+        <button id="btn-spiel-aktualisieren" class="knopf knopf-geistig">⟳ Jetzt aktualisieren</button>
+        <span id="spiel-stand-info" class="klein-text"></span>
+      </div>
+    </div>
+    <div id="spiel-kopfdaten" class="steuerleiste" style="margin:12px 0"></div>
+    <div id="spiel-planeten" class="planeten-raster"></div>
+    <div class="sim-gitter" style="margin-top:12px">
+      <div class="panel">
+        <h3>🚀 Eigene Flotten</h3>
+        <div id="spiel-flotten" class="tabelle"></div>
+      </div>
+      <div class="panel">
+        <h3>🔬 Forschung &amp; Bau</h3>
+        <div id="spiel-forschung"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h3>💹 Handelsposten</h3>
+      <div id="spiel-posten"></div>
+    </div>
+  </section>
+
+  <!-- BERICHTTE -->
+  <section id="seite-berichte" class="seite">
+    <div class="steuerleiste">
+      <button class="knopf bernicht-filter aktiv" data-typ="kampf">Kampfberichte</button>
+      <button class="knopf bernicht-filter" data-typ="spionage">Spionageberichte</button>
+      <button class="knopf knopf-geistig" id="btn-berichte-aktualisieren">⟳</button>
+    </div>
+    <div id="berichte-liste" class="berichte-liste"></div>
+  </section>
+
+  <!-- SCANNER (Universum) -->
+  <section id="seite-scanner" class="seite">
+    <div class="panel">
+      <h3>🔭 Universum-Scanner</h3>
+      <p class="hinweis-text">Scannt das <b>gesamte Universum</b> aus dem Bot-Spielstand: jeden Spieler, seine Planeten mit Koordinaten und alle <b>Trümmerfelder</b>. Das Ergebnis wird dauerhaft gespeichert.</p>
+      <div class="steuerleiste">
+        <button id="btn-scan-start" class="knopf knopf-cyan">🔭 Jetzt scannen</button>
+        <span id="scan-info" class="klein-text"></span>
+      </div>
+      <div id="scan-stats" class="scan-stats"></div>
+    </div>
+    <div class="sim-gitter" style="margin-top:12px">
+      <div class="panel">
+        <h3>👤 Spieler <span id="scan-spieler-anzahl" class="zaehler"></span></h3>
+        <div id="scan-filter" class="scan-filter">
+          <button class="scan-chip aktiv" data-filter="alle">Alle</button>
+          <button class="scan-chip echt" data-filter="echt">🧑 Echte Spieler</button>
+          <button class="scan-chip ki" data-filter="ki">🤖 KI</button>
+        </div>
+        <input id="scan-suche" type="text" placeholder="🔍 Spieler, ID oder Koordinate suchen… (z. B. sys_42_11:6)" style="width:100%;margin:6px 0" autocomplete="off">
+        <div id="scan-spieler-liste" class="scan-spieler-liste"></div>
+      </div>
+      <div class="panel">
+        <h3>♻ Trümmerfelder <span id="scan-tf-anzahl" class="zaehler"></span></h3>
+        <div id="scan-tf-liste" class="tabelle"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZEITPLANER -->
+  <section id="seite-zeitplaner" class="seite">
+    <div class="panel">
+      <h3>⏰ Zeitplaner</h3>
+      <p class="hinweis-text">Steuert den Bot-Rhythmus: <b>⚔️ Angriffsfenster</b> pro Wochentag (angegriffen wird nur da, und jeder Angriff ist vor dem Ende wieder zu Hause), <b>🌙 Nachtpause</b> (keine Angriffe/Kolonisationen) und <b>🛟 geplanter Saveflug</b> — dann werden <b>jede Planeten</b> evakuiert, bis zur eingestellten Uhrzeit, danach fliegen alle automatisch zurück.</p>
+      <div class="steuerleiste">
+        <label class="check-zeile" style="margin:0"><input type="checkbox" id="ztp-aktiv"> <b>Zeitplaner aktiv</b> (sonst gelten die normalen Regeln rund um die Uhr)</label>
+      </div>
+      <div id="ztp-status" class="ztp-status">—</div>
+    </div>
+    <div class="sim-gitter" style="margin-top:12px">
+      <div class="panel">
+        <h3>⚔️ Angriffsfenster pro Wochentag</h3>
+        <table class="daten" id="ztp-tabelle">
+          <tr><th>Tag</th><th>Angriffe ab</th><th>Alle Flüge zuhause bis</th></tr>
+        </table>
+        <div class="klein-text" style="margin-top:6px">Ein Angriff wird nur gestartet, wenn <b>Hinflug + Rückflug</b> noch vor „Alle Flüge zuhause“ fertig sind. Eigene manuelle Raids werden nie angefasst.</div>
+      </div>
+      <div class="panel">
+        <h3>🛟 Geplanter Saveflug (Nachtfenster)</h3>
+        <div class="ztp-saveflug">
+          <label>Saveflug ab <input type="time" id="ztp-sf-start" value="22:00"></label>
+          <label>Saveflug bis <input type="time" id="ztp-sf-ende" value="08:00"></label>
+        </div>
+        <div class="klein-text" style="margin-top:8px">Im Fenster startet der Bot für <b>jeden Planeten mit schiffbaren Schiffen</b> einen Saveflug zum weitesten eigenen Planeten. <b>15 Minuten nach Fenster-Ende</b> fliegen alle automatisch zurück. Fenster darf über Mitternacht laufen (z. B. 22:00 → 08:00).</div>
+      </div>
+    </div>
+    <div class="steuerleiste" style="margin-top:12px">
+      <button id="ztp-speichern" class="knopf knopf-cyan">💾 Zeitplaner speichern</button>
+      <span id="ztp-meldung" class="klein-text"></span>
+    </div>
+  </section>
+
+  <!-- ANGRIFFSPLAN -->
+  <section id="seite-angriffsplan" class="seite">
+    <div class="panel">
+      <h3>🎯 Angriffsplaner</h3>
+      <p class="hinweis-text">Explizit geplante Angriffsziele. Der Bot fliegt sie <b>nur im ⚔️ Angriffsfenster des Zeitplaners</b> — und nur, wenn Hinflug + Rückflug vor Fenster-Ende fertig werden (Nachtpause = keine Angriffe). Pro Ziel: Priorität, Cooldown und eigener Schiffsmix. Hat Vorrang vor dem automatischen NPC-Angriff.</p>
+      <div id="ap-status" class="ztp-status">—</div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h3>➕ Ziel hinzufügen</h3>
+      <div class="tech-zeile">
+        <label>Koordinate<input type="text" id="ap-koord" placeholder="sys_42_11:4"></label>
+        <label>Ziel-Typ<select id="ap-typ">
+          <option value="npc">🤖 NPC-Planet</option>
+          <option value="ki">👾 KI-Spieler</option>
+          <option value="spieler">🧑 Echtspieler (⚠ Vorsicht!)</option>
+        </select></label>
+        <label>Priorität<select id="ap-prio">
+          <option value="1">1 — Hoch</option>
+          <option value="2" selected>2 — Normal</option>
+          <option value="3">3 — Niedrig</option>
+        </select></label>
+        <label>Cooldown (min)<input type="number" id="ap-abstand" value="360" min="5" step="5"></label>
+      </div>
+      <label>Schiffsbestand</label>
+      <div id="ap-schiffe" class="schiff-felder"></div>
+      <div class="steuerleiste" style="margin-top:10px">
+        <button id="ap-hinzufuegen" class="knopf knopf-cyan">➕ Zum Angriffsplan hinzufügen</button>
+        <span class="klein-text">Tipp: Im 🔭 Scanner einen Planeten mit 🎯 anlegen.</span>
+      </div>
+    </div>
+    <h3 style="margin-top:12px">🎯 Geplante Ziele <span id="ap-anzahl" class="zaehler"></span></h3>
+    <div id="ap-liste" class="ap-liste"></div>
+  </section>
+
+  <!-- SIMULATOR -->
+  <section id="seite-simulator" class="seite">
+    <div class="sim-gitter">
+      <div class="panel">
+        <h3>🛡 Verteidiger</h3>
+        <div class="feld">
+          <label>Quelle</label>
+          <select id="sim-verteidiger-quelle">
+            <option value="manuell">Manuell / manuell eingegeben</option>
+            <option value="bericht">Aus Spionagebericht…</option>
+          </select>
+          <select id="sim-bericht-waehler" style="display:none"></select>
+        </div>
+        <div id="sim-verteidiger-felder"></div>
+        <details><summary>Eigene Tech-Werte (Angreifer-Standard)</summary>
+          <div id="sim-eigene-tech" class="tech-zeile"></div>
+        </details>
+      </div>
+      <div class="panel">
+        <h3>⚔ Angreifer</h3>
+        <div class="feld">
+          <label>Eigene Flotte vom Planeten übernehmen</label>
+          <div class="steuerleiste">
+            <select id="sim-angreifer-planet" style="flex:1"><option value="">— Planet wählen —</option></select>
+            <button id="btn-sim-flotte-uebernehmen" class="knopf knopf-gruen">⚔ Flotte eintragen</button>
+          </div>
+          <div id="sim-flotte-hinweis" class="klein-text"></div>
+        </div>
+        <div id="sim-angreifer-felder"></div>
+        <div class="steuerleiste">
+          <label>Durchläufe: <input type="number" id="sim-durchlaeufe" value="50" min="1" max="100" style="width:70px"></label>
+          <button id="btn-sim-auto" class="knopf knopf-violett" title="Berechnet automatisch die richtige MFS-Menge">⚡ Auto-Flottenstärke</button>
+          <button id="btn-simulieren" class="knopf knopf-cyan">▶ Simulieren</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel" id="sim-ergebnis-panel" style="display:none">
+      <h3>📊 Ergebnis</h3>
+      <div id="sim-ergebnis"></div>
+      <div class="steuerleiste">
+        <button id="btn-raid-aus-sim" class="knopf knopf-violett">💾 Als Raid-Automation speichern</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RAIDS -->
+  <section id="seite-raids" class="seite">
+    <div class="steuerleiste">
+      <button class="knopf knopf-geistig" id="btn-raids-aktualisieren">⟳ Aktualisieren</button>
+      <span class="hinweis">Recycler fliegen zuerst · Angriffsflotte trifft kurz vor den Recyclern ein (Lead konfigurierbar)</span>
+    </div>
+    <div id="raid-liste" class="raid-liste"></div>
+  </section>
+
+  <!-- WARTESCHLANGE -->
+  <section id="seite-warteschlange" class="seite">
+    <div class="steuerleiste">
+      <span class="hinweis">Der Bot arbeitet die Warteschlangen ab, sobald Labor / Bauplatz / Werft frei sind und die Ressourcen reichen — unbezahlbares wird <b>gewartet</b>, nie übersprungen. Laufende Aufträge werden niemals abgebrochen.</span>
+    </div>
+    <div class="sim-gitter">
+      <div class="panel">
+        <h3>🔬 Forschung</h3>
+        <div id="ws-forschung-liste" class="ws-liste"></div>
+        <div class="steuerleiste" style="margin-top:8px">
+          <select id="ws-forschung-neu" style="flex:1"></select>
+          <button id="btn-ws-forschung-add" class="knopf knopf-cyan">+ Ergänzen</button>
+        </div>
+        <div class="klein-text" style="margin-top:6px">Reihenfolge = Abarbeitungs-Reihenfolge (oben zuerst). Standard: Schildsysteme dauerhaft.</div>
+      </div>
+      <div class="panel">
+        <h3>🏗️ Gebäude</h3>
+        <div class="steuerleiste">
+          <select id="ws-planet-waehler"></select>
+          <select id="ws-gebaeude-neu" style="flex:1"></select>
+          <button id="btn-ws-gebaeude-add" class="knopf knopf-cyan">+ Einreihen</button>
+        </div>
+        <div id="ws-gebaeude-liste" class="ws-liste"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h3>🚀 Schiffe</h3>
+      <div class="steuerleiste">
+        <select id="ws-planet-waehler-schiffe"></select>
+        <select id="ws-schiff-neu" style="flex:1"></select>
+        <label>Menge <input type="number" id="ws-schiff-menge" value="1" min="1" max="9999" style="width:80px"></label>
+        <button id="btn-ws-schiff-add" class="knopf knopf-cyan">+ Einreihen</button>
+      </div>
+      <div id="ws-schiff-liste" class="ws-liste"></div>
+      <div class="klein-text" style="margin-top:6px">Pro Schiffsauftrag wird die gesamte Menge auf einmal gebaut (Spielform: eine Charge pro Werft-Freit). Erst wenn der Auftrag fertig ist, geht der nächste los.</div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h3>🛡 Verteidigung</h3>
+      <div class="steuerleiste">
+        <select id="ws-planet-waehler-verteidigung"></select>
+        <select id="ws-verteidigung-neu" style="flex:1"></select>
+        <label>Menge <input type="number" id="ws-verteidigung-menge" value="1" min="1" max="99999" style="width:80px"></label>
+        <button id="btn-ws-verteidigung-add" class="knopf knopf-cyan">+ Einreihen</button>
+      </div>
+      <div id="ws-verteidigung-liste" class="ws-liste"></div>
+      <div class="klein-text" style="margin-top:6px">Wird gebaut, sobald der Verteidigungs-Platz frei ist. Unbezahlbares wird gewartet.</div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="seite-log" class="seite">
+    <div class="panel terminal-panel">
+      <div class="terminal-kopf"><span class="led aktiv"></span> SYSTEM-LOG <span class="terminal-pfad">~/nebula-kommando/bot.log</span></div>
+      <div id="log-ausgabe" class="terminal"></div>
+    </div>
+  </section>
+
+  <!-- EINSTELLUNGEN -->
+  <section id="seite-einstellungen" class="seite">
+    <div class="config-layout">
+      <aside id="config-seitenleiste"></aside>
+      <div class="config-haupt">
+        <div class="panel">
+          <h3 id="config-titel">⚙ Bot-Konfiguration</h3>
+          <form id="config-formular" class="config-formular"></form>
+          <div id="config-zusatz"></div>
+          <div class="steuerleiste" style="margin-top:12px">
+            <button id="btn-config-speichern" class="knopf knopf-cyan">💾 Speichern</button>
+            <span id="config-status" class="klein-text"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>🔄 Spieldaten-Update</h3>
+          <p class="hinweis-text">Lädt alle Spieldaten/Formeln/Kampf-Simulation frisch von spacepioneers.net und baut die Sandbox neu auf (läuft der Bot, bleibt er einfach weiter — die Formeln werden beim nächsten Lauf aktualisiert).</p>
+          <div class="steuerleiste">
+            <button id="btn-daten-update" class="knopf knopf-cyan">🔄 Jetzt aktualisieren</button>
+            <span id="daten-update-status" class="klein-text"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>ℹ️ Hinweis</h3>
+          <p class="hinweis-text">Der Bot verbindet sich als <b>zweite Sitzung</b> mit demselben Account — deine Browser-Session kann dadurch abgemeldet werden (einfach im Browser neu anmelden). Ohne Häkchen wird das Passwort <b>nie</b> gespeichert, nur das Sitzungs-Cookie; mit Häkchen liegen die Zugangsdaten als Klartext in der lokalen <b>config.json</b> (nur für dich auf dieser Maschine).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- MELDUNGEN (max. 3 Zeilen) -->
+<div id="meldungen" class="meldungen"></div>
+
+<!-- LOGIN-MODAL -->
+<div id="login-modal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-titel">◢◤ ANMELDE-TERMINAL</div>
+    <p class="hinweis-text klein-text">Neuer Name = <b>neues Konto</b> (läuft parallel zu den anderen). Bekannter Name = Konto wird neu verbunden.</p>
+    <label>Rufzeichen (Spielername)<input type="text" id="login-name" autocomplete="username"></label>
+    <label>Passwort <span class="hinweis">(wird nur für diese Sitzung verwendet)</span><input type="password" id="login-passwort" autocomplete="current-password"></label>
+    <label class="check-zeile"><input type="checkbox" id="login-speichern"> 🔐 Zugangsdaten <b>lokal speichern</b> (Klartext in konten.json auf dieser Maschine — nur anhaken, wenn du das willst!)</label>
+    <div id="login-fehler" class="login-fehler"></div>
+    <div class="modal-aktion">
+      <button id="btn-login" class="knopf knopf-cyan">⇪ Verbinden</button>
+      <button id="btn-login-abbrechen" class="knopf knopf-geistig">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="simulieren.js"></script>
+<script src="warteschlange.js"></script>
+<script src="universum.js"></script>
+<script src="zeitplaner.js"></script>
+<script src="angriffsplan.js"></script>
+</body>
+</html>

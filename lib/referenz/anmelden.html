@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpacePioneers – Browsergame im Weltall</title>
+<meta name="description" content="SpacePioneers: Baue Planeten aus, erforsche neue Technologien, schicke Flotten los und schmiede Allianzen – ein kostenloses Browsergame, das rund um die Uhr weiterläuft.">
+<!-- 1.13 — Suchmaschinen und Link-Vorschau (WhatsApp, Discord …) -->
+<link rel="canonical" href="https://spacepioneers.net/">
+<link rel="icon" href="/bilder/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/bilder/apple-touch-icon.png">
+<meta name="theme-color" content="#04070f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SpacePioneers">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="https://spacepioneers.net/">
+<meta property="og:title" content="SpacePioneers – kostenloses Weltraum-Browsergame">
+<meta property="og:description" content="Baue Planeten aus, erforsche Technologien, schicke Flotten los und schmiede Allianzen – kostenlos im Browser, rund um die Uhr.">
+<meta property="og:image" content="https://spacepioneers.net/bilder/vorschau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SpacePioneers – Weltraum-Strategiespiel im Browser">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "SpacePioneers",
+  "url": "https://spacepioneers.net/",
+  "description": "Kostenloses Weltraum-Strategiespiel im Browser: Planeten ausbauen, forschen, Flotten und Spionage, Allianzen und Handel – mit über 200 KI-Imperien. Das Universum läuft rund um die Uhr weiter.",
+  "image": "https://spacepioneers.net/bilder/vorschau.png",
+  "inLanguage": "de",
+  "genre": ["Strategie", "Weltraum", "Aufbauspiel"],
+  "gamePlatform": "Webbrowser",
+  "applicationCategory": "Game",
+  "operatingSystem": "Alle (Webbrowser)",
+  "playMode": "MultiPlayer",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
+<!-- server/anmelden.html — Startseite mit Anmeldung (Alpha 1.13 — NEU, vorher in server.js) -->
+<style>
+  :root {
+    --hintergrund: #04070f;
+    --kasten: rgba(13, 23, 38, .88);
+    --rand: #2f4a72;
+    --rand-hell: #4a6b9a;
+    --text: #b8c6d8;
+    --text-blass: #7f9bb8;
+    --weiss: #fff;
+    --akzent: #4fd1c5;
+    --akzent-dunkel: #2a8f87;
+    --ok: #8ee0b0;
+    --fehler: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background-color: var(--hintergrund);
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 27% 72%, #cfe 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 41% 33%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 58% 84%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 66% 12%, #bdf 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 79% 57%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 26%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 93% 88%, #cfe 50%, transparent 51%),
+      radial-gradient(1px 1px at 6% 91%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 34% 6%, #fff 50%, transparent 51%),
+      radial-gradient(ellipse 60% 45% at 78% 22%, rgba(79, 209, 197, .10), transparent 70%),
+      radial-gradient(ellipse 55% 50% at 15% 85%, rgba(90, 80, 200, .14), transparent 70%);
+    background-size: 220px 220px, 260px 260px, 310px 310px, 240px 240px, 280px 280px, 330px 330px, 200px 200px, 270px 270px, 230px 230px, 290px 290px, 100% 100%, 100% 100%;
+    background-attachment: fixed;
+    color: var(--text);
+    font: 14px/1.55 Verdana, Geneva, sans-serif;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  main {
+    flex: 1;
+    width: 100%; max-width: 980px; margin: 0 auto;
+    padding: 48px 16px 32px;
+    display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 40px; align-items: start;
+    grid-template-areas: "kopf kasten" "text kasten" "mehr mehr" "news news"; grid-template-rows: auto 1fr auto auto;
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; padding-top: 28px; grid-template-areas: "kopf" "kasten" "text" "mehr" "news"; grid-template-rows: auto; }
+    .kasten { margin-bottom: 28px; }
+  }
+
+  /* ---------- Logo und Beschreibung ---------- */
+  .kopf { grid-area: kopf; }
+  .text { grid-area: text; }
+  .kasten { grid-area: kasten; }
+  .logo { margin: 0 0 6px; font-size: 42px; line-height: 1.1; color: var(--weiss); letter-spacing: 1px;
+          text-shadow: 0 0 18px rgba(79, 209, 197, .35); }
+  .logo span { color: var(--akzent); }
+  .logo-bild { display: block; width: 100%; max-width: 440px; height: auto; margin-left: -8px; }
+  @media (max-width: 760px) { .logo-bild { max-width: 340px; } }
+  .unterzeile { margin: 0 0 22px; color: var(--text-blass); font-size: 15px; }
+  .einleitung { margin: 0 0 20px; }
+  .merkmale { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .merkmale li { display: flex; gap: 12px; align-items: flex-start; background: rgba(13, 23, 38, .55);
+                 border: 1px solid rgba(47, 74, 114, .6); border-radius: 6px; padding: 10px 12px; }
+  .merkmale .symbol { font-size: 20px; line-height: 1.2; flex: 0 0 auto; }
+  .merkmale b { color: var(--weiss); display: block; }
+
+  /* ---------- Anmeldekasten ---------- */
+  .kasten { background: var(--kasten); border: 1px solid var(--rand-hell); border-radius: 8px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, .5), 0 0 1px rgba(79, 209, 197, .4); overflow: hidden; }
+  .reiter { display: flex; border-bottom: 1px solid var(--rand); }
+  .reiter button { flex: 1; background: transparent; border: 0; border-bottom: 2px solid transparent;
+                   color: var(--text-blass); padding: 13px 8px; font: bold 13px Verdana, sans-serif; cursor: pointer; }
+  .reiter button[aria-selected="true"] { color: var(--weiss); border-bottom-color: var(--akzent); background: rgba(79, 209, 197, .06); }
+  .reiter button:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+  form { padding: 18px 20px 20px; }
+  form[hidden] { display: none; }
+  label { display: block; margin: 12px 0 4px; color: var(--text-blass); font-size: 12px; }
+  label:first-of-type { margin-top: 0; }
+  input { width: 100%; background: #0a1220; border: 1px solid var(--rand); border-radius: 4px; color: var(--weiss);
+          padding: 9px 10px; font: 14px Verdana, sans-serif; }
+  input:focus { outline: none; border-color: var(--akzent); box-shadow: 0 0 0 2px rgba(79, 209, 197, .2); }
+  .hinweis { margin: 4px 0 0; font-size: 11px; color: var(--text-blass); }
+  .knopf { display: block; width: 100%; margin-top: 18px; background: linear-gradient(180deg, var(--akzent), var(--akzent-dunkel));
+           border: 0; border-radius: 4px; color: #04221f; padding: 11px; font: bold 14px Verdana, sans-serif; cursor: pointer; }
+  .knopf:hover { filter: brightness(1.08); }
+  .knopf:disabled { opacity: .6; cursor: wait; }
+  .knopf.zweit { background: transparent; border: 1px solid var(--rand-hell); color: var(--text); margin-top: 10px; }
+  .meldung { min-height: 20px; margin: 12px 0 0; font-size: 13px; }
+  .meldung.ok { color: var(--ok); }
+  .meldung.fehler { color: var(--fehler); }
+  .linkknopf { background: none; border: 0; padding: 0; color: var(--akzent); font: inherit; cursor: pointer; text-decoration: underline; }
+  .codekasten { padding: 20px; }
+  .codekasten[hidden] { display: none; }
+  .codekasten h3 { margin: 0 0 8px; color: var(--weiss); font-size: 15px; }
+  .codekasten p { margin: 0 0 10px; font-size: 13px; }
+  .code { display: block; margin: 12px 0; padding: 12px; text-align: center; background: #0a1220; border: 1px dashed var(--akzent);
+          border-radius: 4px; color: var(--weiss); font: bold 20px/1.3 Consolas, "Courier New", monospace; letter-spacing: 2px; user-select: all; }
+  .angemeldet { padding: 22px 20px; }
+  .angemeldet[hidden] { display: none; }
+  .angemeldet p { margin: 0 0 4px; }
+  .angemeldet b { color: var(--weiss); }
+  .lade { padding: 22px 20px; color: var(--text-blass); }
+
+  /* ---------- Mehr über das Spiel (1.13: Text für Besucher und Suchmaschinen) ---------- */
+  .mehr { grid-area: mehr; margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
+  @media (max-width: 760px) { .mehr { grid-template-columns: 1fr; } }
+  .mehr h2 { margin: 0 0 12px; color: var(--weiss); font-size: 18px; }
+  .mehr ol, .mehr ul { margin: 0; padding-left: 20px; }
+  .mehr li { margin: 0 0 8px; }
+  .mehr b { color: var(--weiss); }
+  .klassen { list-style: none; padding: 0 !important; display: grid; gap: 10px; }
+  .klassen li { background: rgba(13, 23, 38, .55); border: 1px solid rgba(47, 74, 114, .6); border-radius: 6px; padding: 10px 12px; margin: 0; }
+  .fragen { grid-column: 1 / -1; }
+  .fragen dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 40px; }
+  @media (max-width: 760px) { .fragen dl { grid-template-columns: 1fr; } }
+  .fragen dt { color: var(--weiss); font-weight: bold; margin-bottom: 4px; }
+  .fragen dd { margin: 0; }
+  .mehr a { color: var(--akzent); }
+
+  /* ---------- Neuigkeiten (1.13: Patchnotes + Einträge der Admins, /api/news) ---------- */
+  .news { grid-area: news; margin-top: 36px; }
+  .news h2 { margin: 0 0 12px; color: var(--weiss); font-size: 18px; }
+  .news-eintrag { background: rgba(13, 23, 38, .55); border: 1px solid rgba(47, 74, 114, .6); border-radius: 6px;
+                  padding: 12px 14px; margin-bottom: 10px; }
+  .news-kopf { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
+  .news-datum { color: var(--text-blass); font-size: 12px; }
+  .news-art { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--rand-hell); }
+  .news-art.patch { color: #ffd166; border-color: #806020; }
+  .news-art.info { color: var(--akzent); border-color: var(--akzent-dunkel); }
+  .news-titel { color: var(--weiss); font-weight: bold; }
+  .news-eintrag ul { margin: 0; padding-left: 20px; }
+  .news-teil { color: #ffd166; font-weight: bold; font-size: 13px; margin: 10px 0 3px; }
+  .news-teil:first-of-type { margin-top: 2px; }
+  .news-eintrag li { margin: 2px 0; }
+  .news-text { white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .news-von { margin-top: 6px; font-size: 11px; color: var(--text-blass); }
+  .news-mehr { background: transparent; border: 1px solid var(--rand-hell); color: var(--text); border-radius: 4px;
+               padding: 6px 14px; font: 12px Verdana, sans-serif; cursor: pointer; }
+
+  /* ---------- Fußzeile ---------- */
+  footer { border-top: 1px solid rgba(47, 74, 114, .5); padding: 14px 16px; text-align: center;
+           color: var(--text-blass); font-size: 12px; }
+  footer a { color: var(--akzent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  footer .trenner { margin: 0 8px; opacity: .5; }
+</style>
+</head>
+<body>
+<main>
+  <header class="kopf">
+    <h1 class="logo"><img class="logo-bild" src="/bilder/logo.webp" alt="SpacePioneers" width="2000" height="667"></h1>
+    <p class="unterzeile">Dein Imperium zwischen den Sternen – direkt im Browser.</p>
+  </header>
+
+  <section class="text">
+    <p class="einleitung">Starte mit einem einzigen Planeten und baue ihn zur Großmacht aus.
+      Das Universum schläft nie: Deine Minen fördern weiter, Flotten fliegen und
+      Forschung läuft, auch wenn du gerade nicht spielst.</p>
+    <ul class="merkmale">
+      <li><span class="symbol" aria-hidden="true">🪐</span><div><b>Planeten ausbauen</b>Minen, Kraftwerke und Werften – jede Entscheidung zählt.</div></li>
+      <li><span class="symbol" aria-hidden="true">🔬</span><div><b>Forschen</b>Neue Antriebe, Waffen und Schilde öffnen dir den Weg zu fernen Systemen.</div></li>
+      <li><span class="symbol" aria-hidden="true">🚀</span><div><b>Flotten und Spionage</b>Erkunde, kolonisiere, handle – oder greife an.</div></li>
+      <li><span class="symbol" aria-hidden="true">🤝</span><div><b>Allianzen und Handel</b>Verbünde dich mit anderen Spielern und behaupte dich gegen über 200 KI-Imperien.</div></li>
+    </ul>
+  </section>
+
+  <section class="kasten" aria-label="Anmeldung">
+    <div class="lade" id="lade">Prüfe Anmeldung …</div>
+
+    <div class="angemeldet" id="angemeldet" hidden>
+      <p>Angemeldet als <b id="angemeldetName"></b></p>
+      <button class="knopf" id="zumSpiel" type="button">Zum Spiel</button>
+      <button class="knopf zweit" id="abmelden" type="button">Abmelden</button>
+    </div>
+
+    <div class="codekasten" id="codeKasten" hidden>
+      <h3 id="codeTitel">Dein Wiederherstellungscode</h3>
+      <p id="codeText">Schreib ihn dir auf oder speichere ihn an einem sicheren Ort. Wenn du dein Passwort vergisst,
+        kannst du es nur mit diesem Code zurücksetzen. Er wird nur dieses eine Mal angezeigt.</p>
+      <code class="code" id="codeWert"></code>
+      <p class="hinweis">Einen neuen Code kannst du jederzeit im Spiel unter Konfiguration erstellen.</p>
+      <button class="knopf" id="codeWeiter" type="button">Ich habe den Code notiert – weiter</button>
+    </div>
+
+    <div id="formulare" hidden>
+      <div class="reiter" role="tablist">
+        <button type="button" role="tab" id="reiterAnmelden" aria-selected="true" aria-controls="formAnmelden">Anmelden</button>
+        <button type="button" role="tab" id="reiterRegistrieren" aria-selected="false" aria-controls="formRegistrieren">Neues Konto</button>
+      </div>
+
+      <form id="formAnmelden" role="tabpanel" aria-labelledby="reiterAnmelden" novalidate>
+        <label for="anName">Name</label>
+        <input id="anName" name="username" autocomplete="username" maxlength="20" required>
+        <label for="anPw">Passwort</label>
+        <input id="anPw" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+        <button class="knopf" type="submit">Anmelden</button>
+        <p class="meldung" id="anMeldung" role="status"></p>
+        <p class="hinweis"><button type="button" class="linkknopf" id="zuVergessen">Passwort vergessen?</button> Mit deinem Wiederherstellungscode setzt du es selbst zurück.</p>
+      </form>
+
+      <!-- Beta — Passwort vergessen: Name + Wiederherstellungscode -->
+      <form id="formVergessen" hidden novalidate>
+        <p class="hinweis" style="margin:0 0 10px">Den Wiederherstellungscode hast du bei der Registrierung bekommen (oder in der Konfiguration erstellt).
+          Ohne Code kann das Passwort aus Sicherheitsgründen niemand zurücksetzen – auch wir nicht.</p>
+        <label for="vgName">Name</label>
+        <input id="vgName" autocomplete="username" maxlength="20" required>
+        <label for="vgCode">Wiederherstellungscode</label>
+        <input id="vgCode" autocomplete="off" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+        <label for="vgPw">Neues Passwort</label>
+        <input id="vgPw" type="password" autocomplete="new-password" maxlength="200" required>
+        <label for="vgPw2">Neues Passwort wiederholen</label>
+        <input id="vgPw2" type="password" autocomplete="new-password" maxlength="200" required>
+        <button class="knopf" type="submit">Passwort zurücksetzen</button>
+        <button class="knopf zweit" type="button" id="vgZurueck">Zurück zur Anmeldung</button>
+        <p class="meldung" id="vgMeldung" role="status"></p>
+      </form>
+
+      <form id="formRegistrieren" role="tabpanel" aria-labelledby="reiterRegistrieren" hidden novalidate>
+        <label for="regName">Name</label>
+        <input id="regName" name="username" autocomplete="username" maxlength="20" required>
+        <p class="hinweis">3–20 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ oder -. Erscheint in Rangliste und Chat.</p>
+        <label for="regPw">Passwort</label>
+        <input id="regPw" name="new-password" type="password" autocomplete="new-password" maxlength="200" required>
+        <p class="hinweis">Mindestens 8 Zeichen. Nimm ein Passwort, das du nirgends sonst verwendest.</p>
+        <label for="regPw2">Passwort wiederholen</label>
+        <input id="regPw2" type="password" autocomplete="new-password" maxlength="200" required>
+        <button class="knopf" type="submit">Konto anlegen und losspielen</button>
+        <p class="meldung" id="regMeldung" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 1.13 — mehr über das Spiel (für Besucher und Suchmaschinen) -->
+  <div class="mehr">
+    <section>
+      <h2>🚀 So spielst du</h2>
+      <ol>
+        <li><b>Konto anlegen</b> – nur Spielername und Passwort, keine E-Mail-Adresse nötig.</li>
+        <li><b>Klasse wählen</b> und den Heimatplaneten mit Minen und Kraftwerken ausbauen.</li>
+        <li><b>Forschen</b>, eine Werft bauen und die ersten Schiffe losschicken.</li>
+        <li><b>Expandieren</b>: Kolonien gründen, Nachbarn ausspionieren, handeln oder angreifen.</li>
+        <li><b>Zusammenschließen</b>: Allianz gründen und gemeinsam gegen die KI-Imperien bestehen.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>⚔️ Drei Klassen</h2>
+      <ul class="klassen">
+        <li><b>Händler</b> – 10 % mehr Rohstoffe, Statik bis Stufe 15 (günstigere Gebäude) und ein eigener Großer Transporter.</li>
+        <li><b>Forscher</b> – 10 % günstigere Forschung, schnellere Antriebe und die Frachterweiterung für mehr Laderaum der Kriegsschiffe.</li>
+        <li><b>Krieger</b> – stärkere Waffen, Panzerung und Schilde, mehr Beute und eigene Großschiffe.</li>
+      </ul>
+    </section>
+    <section class="fragen">
+      <h2>❓ Häufige Fragen</h2>
+      <dl>
+        <div><dt>Kostet SpacePioneers etwas?</dt>
+          <dd>Nein. Das Spiel ist kostenlos, ohne Werbung und ohne Kauf von Spielvorteilen.</dd></div>
+        <div><dt>Muss ich etwas installieren?</dt>
+          <dd>Nein. Du spielst direkt im Browser – am PC, Laptop, Tablet oder Handy.</dd></div>
+        <div><dt>Was passiert, wenn ich nicht online bin?</dt>
+          <dd>Das Universum läuft rund um die Uhr weiter: Deine Minen fördern, Bauaufträge werden fertig. Für längere Pausen gibt es den Urlaubsmodus (bis zu 30 Tage).</dd></div>
+        <div><dt>Wie groß ist das Universum?</dt>
+          <dd>2.500 Sonnensysteme mit je bis zu 12 Planeten. Neben den Mitspielern wetteifern über 200 KI-Imperien mit eigenen Persönlichkeiten.</dd></div>
+        <div><dt>Wo finde ich alle Gebäude, Schiffe und Forschungen?</dt>
+          <dd>Im <a href="/wiki.html">SpacePioneers-Wiki</a> mit Kosten, Bauzeiten und Voraussetzungen.</dd></div>
+        <div><dt>Ist das Spiel fertig?</dt>
+          <dd>SpacePioneers ist ein Hobbyprojekt in der Alpha-Phase und wird laufend weiterentwickelt – Neuerungen stehen unten in den Neuigkeiten.</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <section class="news" aria-label="Neuigkeiten" id="news" hidden>
+    <h2>📰 Neuigkeiten</h2>
+    <div id="newsListe"></div>
+    <button class="news-mehr" id="newsMehr" type="button" hidden>Ältere Einträge zeigen</button>
+  </section>
+</main>
+
+<footer>
+  SpacePioneers · Alpha 1.13 · ein Hobbyprojekt
+  <span class="trenner">|</span><a href="/impressum">Impressum</a>
+  <span class="trenner">|</span><a href="/datenschutz">Datenschutz</a>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function zeigeReiter(welcher) {
+  const anmelden = welcher === 'anmelden';
+  $('reiterAnmelden').setAttribute('aria-selected', String(anmelden));
+  $('reiterRegistrieren').setAttribute('aria-selected', String(!anmelden));
+  $('formAnmelden').hidden = !anmelden;
+  $('formRegistrieren').hidden = anmelden;
+  $('formVergessen').hidden = true;
+  (anmelden ? $('anName') : $('regName')).focus();
+}
+$('reiterAnmelden').onclick = () => zeigeReiter('anmelden');
+$('reiterRegistrieren').onclick = () => zeigeReiter('registrieren');
+
+function melde(id, text, ok) {
+  $(id).textContent = text;
+  $(id).className = 'meldung ' + (ok ? 'ok' : 'fehler');
+}
+
+async function ich() {
+  let r = { angemeldet: false };
+  try { r = await (await fetch('/api/ich', { cache: 'no-store' })).json(); } catch (e) { /* zeigt dann das Formular */ }
+  $('lade').hidden = true;
+  $('angemeldet').hidden = !r.angemeldet;
+  $('formulare').hidden = !!r.angemeldet;
+  if (r.angemeldet) $('angemeldetName').textContent = r.name;
+  else if (!location.hash.includes('neu')) $('anName').focus();
+  if (!r.angemeldet && location.hash.includes('neu')) zeigeReiter('registrieren');
+}
+
+async function senden(pfad, name, passwort, meldungId, knopf) {
+  knopf.disabled = true;
+  try {
+    const r = await (await fetch(pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, passwort }) })).json();
+    if (!r.ok) { melde(meldungId, r.grund || 'Das hat nicht geklappt.', false); return; }
+    melde(meldungId, r.uebernommen ? 'Konto angelegt – du übernimmst den bestehenden Spieler.' : 'Willkommen, ' + r.name + '!', true);
+    if (r.wiederherstellungscode) { zeigeCode(r.wiederherstellungscode, 'Willkommen, ' + r.name + '! Dein Wiederherstellungscode', () => { location.href = '/'; }); return; }
+    setTimeout(() => { location.href = '/'; }, 600);
+  } catch (e) {
+    melde(meldungId, 'Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.', false);
+  } finally {
+    knopf.disabled = false;
+  }
+}
+
+$('formAnmelden').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('anName').value.trim(), pw = $('anPw').value;
+  if (!name || !pw) return melde('anMeldung', 'Bitte Name und Passwort eingeben.', false);
+  senden('/api/anmelden', name, pw, 'anMeldung', e.submitter || e.target.querySelector('button'));
+});
+
+$('formRegistrieren').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('regName').value.trim(), pw = $('regPw').value, pw2 = $('regPw2').value;
+  if (name.length < 3) return melde('regMeldung', 'Der Name braucht mindestens 3 Zeichen.', false);
+  if (pw.length < 8) return melde('regMeldung', 'Das Passwort braucht mindestens 8 Zeichen.', false);
+  if (pw !== pw2) return melde('regMeldung', 'Die beiden Passwörter sind verschieden.', false);
+  senden('/api/registrieren', name, pw, 'regMeldung', e.submitter || e.target.querySelector('button'));
+});
+
+/* Beta — Wiederherstellungscode anzeigen; weiter() läuft nach „notiert“ */
+function zeigeCode(code, titel, weiter) {
+  $('formulare').hidden = true;
+  $('codeKasten').hidden = false;
+  $('codeTitel').textContent = titel;
+  $('codeWert').textContent = code;
+  $('codeWeiter').onclick = weiter;
+  $('codeWeiter').focus();
+}
+
+/* Beta — Passwort vergessen */
+$('zuVergessen').onclick = () => {
+  $('formAnmelden').hidden = true; $('formRegistrieren').hidden = true; $('formVergessen').hidden = false;
+  $('vgName').value = $('anName').value.trim(); ($('vgName').value ? $('vgCode') : $('vgName')).focus();
+};
+$('vgZurueck').onclick = () => zeigeReiter('anmelden');
+$('formVergessen').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('vgName').value.trim(), code = $('vgCode').value.trim(), pw = $('vgPw').value, pw2 = $('vgPw2').value;
+  if (!name || !code) return melde('vgMeldung', 'Bitte Name und Wiederherstellungscode eingeben.', false);
+  if (pw.length < 8) return melde('vgMeldung', 'Das neue Passwort braucht mindestens 8 Zeichen.', false);
+  if (pw !== pw2) return melde('vgMeldung', 'Die beiden Passwörter sind verschieden.', false);
+  const knopf = e.submitter || e.target.querySelector('button[type="submit"]');
+  knopf.disabled = true;
+  try {
+    const r = await (await fetch('/api/passwort-vergessen', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, code, neu: pw }) })).json();
+    if (!r.ok) return melde('vgMeldung', r.grund || 'Das hat nicht geklappt.', false);
+    $('vgCode').value = ''; $('vgPw').value = ''; $('vgPw2').value = '';
+    $('codeText').textContent = 'Dein Passwort ist geändert, alle Geräte sind abgemeldet. Der alte Code gilt nicht mehr – hier ist dein neuer. Schreib ihn dir auf; er wird nur dieses eine Mal angezeigt.';
+    zeigeCode(r.code, 'Passwort geändert', () => {
+      $('codeKasten').hidden = true; $('formulare').hidden = false;
+      zeigeReiter('anmelden'); $('anName').value = r.name; $('anPw').focus();
+      melde('anMeldung', 'Jetzt mit dem neuen Passwort anmelden.', true);
+    });
+  } catch (err) {
+    melde('vgMeldung', 'Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.', false);
+  } finally {
+    knopf.disabled = false;
+  }
+});
+
+$('zumSpiel').onclick = () => { location.href = '/'; };
+$('abmelden').onclick = async () => { await fetch('/api/abmelden', { method: 'POST' }); ich(); };
+
+ich();
+
+/* 1.13 — Neuigkeiten: Patchnotes (Liste mit Version) und Einträge der Admins (Text) */
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function newsEintrag(n) {
+  const datum = n.zeit ? new Date(n.zeit).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  const patch = n.art === 'patch';
+  const titel = n.teile ? `Updates des Tages (${n.teile.length})` : n.titel;
+  const kopf = `<div class="news-kopf"><span class="news-datum">${esc(datum)}</span>` +
+    `<span class="news-art ${patch ? 'patch' : 'info'}">${patch ? 'Patchnotes' + (n.version ? ' ' + esc(n.version) : '') : 'Info'}</span>` +
+    `<span class="news-titel">${esc(titel)}</span></div>`;
+  const liste = p => `<ul>${(p || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const inhalt = patch
+    ? (n.teile ? n.teile.map(t => `<div class="news-teil">${esc(t.titel)}</div>${liste(t.punkte)}`).join('') : liste(n.punkte))
+    : `<p class="news-text">${esc(n.text)}</p>${n.von ? `<div class="news-von">– ${esc(n.von)}</div>` : ''}`;
+  return `<article class="news-eintrag">${kopf}${inhalt}</article>`;
+}
+/* alle Patchnotes eines Tages in einen Kasten (an der Stelle der neuesten) */
+function patchesNachTag(liste) {
+  const tag = n => n.zeit ? new Date(n.zeit).toDateString() : '';
+  const gruppen = {}, aus = [];
+  for (const n of liste) {
+    if (n.art !== 'patch' || !n.zeit) { aus.push(n); continue; }
+    const g = gruppen[tag(n)];
+    if (!g) { gruppen[tag(n)] = Object.assign({}, n, { teile: [{ titel: n.titel, punkte: n.punkte }] }); aus.push(gruppen[tag(n)]); }
+    else g.teile.push({ titel: n.titel, punkte: n.punkte });
+  }
+  for (const n of aus) if (n.teile && n.teile.length === 1) delete n.teile;
+  return aus;
+}
+async function neuigkeiten() {
+  let liste = [];
+  try { liste = ((await (await fetch('/api/news', { cache: 'no-store' })).json()).neuigkeiten) || []; } catch (e) { return; }
+  liste = patchesNachTag(liste);
+  if (!liste.length) return;
+  const ZUERST = 5;
+  $('newsListe').innerHTML = liste.slice(0, ZUERST).map(newsEintrag).join('');
+  $('news').hidden = false;
+  if (liste.length > ZUERST) {
+    $('newsMehr').hidden = false;
+    $('newsMehr').onclick = () => { $('newsListe').innerHTML = liste.map(newsEintrag).join(''); $('newsMehr').hidden = true; };
+  }
+}
+neuigkeiten();
+</script>
+</body>
+</html>

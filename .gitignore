@@ -1,0 +1,23 @@
+# --- Abhängigkeiten & Build ---
+node_modules/
+dist/
+NEBULA-KOMMANDO.exe
+*.exe
+
+# --- Laufzeit-Daten (pro Maschine, niemals committen) ---
+daten/
+konten.json
+config.json
+bot.log
+*.log
+
+# --- Spiel-/Bot-Zustand (läuft lokal) ---
+raids.json
+angriffsplan.json
+universum-scan.json
+screenshots/
+
+# --- Sonstiges ---
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
