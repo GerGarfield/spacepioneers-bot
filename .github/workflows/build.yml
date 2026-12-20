@@ -11,7 +11,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # WICHTIG: windows-latest, nicht ubuntu! pkg bettet V8-Bytecode-Caches ein,
+    # die plattformgebunden sind — ein unter Linux gebautes Win-Target-Exe
+    # crasht auf Windows mit "V8 rejected the bytecode cache".
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
