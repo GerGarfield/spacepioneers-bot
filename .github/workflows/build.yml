@@ -28,11 +28,13 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build-Info schreiben + Exe bauen
+        shell: bash
         run: |
           node scripts/build-info.js
           npx pkg . --targets node22-win-x64 --output NEBULA-KOMMANDO.exe
 
       - name: GitHub-Release veröffentlichen
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
