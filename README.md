@@ -15,6 +15,9 @@ Flugzeiten und die Kampf-Simulation.
 
 Der Bot hält sich selbst aktuell: **Einstellungen → Bot-Update** prüft alle 30 Minuten
 auf GitHub und spielt neue Builds automatisch ein (oder manuell per Knopf).
+Vor dem Neustart sichert er die alte .exe als `.alt` und prüft die neue Version per
+HTTP — startet sie nicht, wird automatisch zurückgerollt. Laufende Bots werden nach
+dem Update selbstständig fortgesetzt.
 
 ## Entwicklung / Build aus dem Code
 
