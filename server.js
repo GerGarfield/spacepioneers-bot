@@ -1104,6 +1104,15 @@ const server = http.createServer((req, res) => {
 
 /* Alle Schnittstellen (LAN): http://192.168.178.11:8787 bzw. http://127.0.0.1:8787 */
 const HOST = process.env.NEBULA_HOST || '0.0.0.0';
+/* Zweite Instanz / Port belegt → klare Meldung statt stillem Absturz */
+server.on('error', (e) => {
+  if (e && e.code === 'EADDRINUSE') log.fehler('Port ' + PORT + ' ist bereits belegt — läuft NEBULA-KOMMANDO schon? Es kann nur eine Instanz geben.');
+  else log.fehler('Server-Fehler: ' + (e && e.message));
+  process.exit(1);
+});
+/* Nie spurlos verschwinden: alle ungefangenen Fehler ins Log schreiben */
+process.on('uncaughtException', (e) => { log.fehler('Unerwarteter Fehler: ' + ((e && e.stack) || e)); });
+process.on('unhandledRejection', (e) => { log.fehler('Unerwartete Fehlerablehnung: ' + ((e && e.message) || e)); });
 server.listen(PORT, HOST, async () => {
   log.info('Nebula-Kommando auf http://' + HOST + ':' + PORT + ' (localhost + LAN)');
   try {

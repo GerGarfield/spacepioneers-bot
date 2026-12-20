@@ -22,6 +22,7 @@ update.json
 lib/build-info.js
 NEBULA-KOMMANDO.exe.neu
 _update-*.bat
+_update-fehler.log
 
 # --- Sonstiges ---
 Thumbs.db
