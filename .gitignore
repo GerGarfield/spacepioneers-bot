@@ -17,6 +17,12 @@ angriffsplan.json
 universum-scan.json
 screenshots/
 
+# --- Update-Mechanik (lokal/generated) ---
+update.json
+lib/build-info.js
+NEBULA-KOMMANDO.exe.neu
+_update-*.bat
+
 # --- Sonstiges ---
 Thumbs.db
 Desktop.ini

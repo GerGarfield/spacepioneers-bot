@@ -5,18 +5,29 @@ mit spacepioneers.net (keine Browser-Automation) und nutzt die **echten Spiel-Fo
 (data/formeln/kampf.js vom Server, täglich frisch geladen) für Kosten, Bauzeiten,
 Flugzeiten und die Kampf-Simulation.
 
-## Start
+## ⬇ Download & Start (Windows)
+
+1. Neuesten [Release](https://github.com/GerGarfield/spacepioneers-bot/releases/latest) öffnen
+   und **NEBULA-KOMMANDO.exe** herunterladen.
+2. Exe doppelklicken — **keine Installation, kein Node.js nötig**.
+3. Browser öffnet sich automatisch: **http://127.0.0.1:8787** (im LAN zusätzlich unter der eigenen IP, Port 8787).
+4. Im Anmelde-Terminal Spielername + Passwort eingeben → ▶ **Start**.
+
+Der Bot hält sich selbst aktuell: **Einstellungen → Bot-Update** prüft alle 30 Minuten
+auf GitHub und spielt neue Builds automatisch ein (oder manuell per Knopf).
+
+## Entwicklung / Build aus dem Code
 
 ```
-cd "E:\AI Projekte\spacepioneers-bot"
-npm start
+cd spacepioneers-bot
+npm install
+npm start     # Entwicklung (Node.js ≥ 18 nötig)
+npm run exe   # NEBULA-KOMMANDO.exe bauen (pkg)
 ```
 
-Dann im Browser öffnen: **http://127.0.0.1:8787** (nur localhost erreichbar)
-
-1. Im Anmelde-Terminal Spielername + Passwort eingeben.
-   → Passwort wird **nie** gespeichert, nur das Sitzungs-Cookie (`session.json`).
-2. ▶ **Start** drücken — der Bot arbeitet alle 60 s (Intervall einstellbar).
+Jeder Push auf `main` baut automatisch eine neue .exe und veröffentlicht sie als
+GitHub-Release (`.github/workflows/build.yml`). Der Versionvergleich läuft über den
+Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 
 ## Funktionen
 
@@ -26,9 +37,11 @@ Dann im Browser öffnen: **http://127.0.0.1:8787** (nur localhost erreichbar)
 | **Berichte** | Kampf- & Spionageberichte werden automatisch abgerufen + gespeichert (`berichte.json`) |
 | **Simulator** | Echte Spiel-Kampf-Simulation (durchschnitt aus bis zu 100 Durchläufen); Verteidiger direkt aus Spionagebericht; **⚡ Auto-Flottenstärke** (rechnet kleinste Menge mit ≥90 % Sieg + positiver Bilanz) |
 | **Warteschlange** | Explizite Queue für **Forschung / Gebäude / Schiffe / Verteidigung** — wird abgearbeitet, wenn Labor/Bauplatz/Werft frei; Unbezahlbares wird **gewartet**, nie übersprungen |
-| **Raids** | Gespeicherte Automation: **Recycler fliegen zuerst**, Angriffsflotte wird zeitversetztcalculiert und trifft **kurz vor den Recyclern** ein (Lead einstellbar, Default 60 s) |
+| **Raids** | **Spionage-First** (Standard): Sonden → Bericht → echte Sieg-Simulation → Angriff nur bei Sieg ≥ Schwelle · alternativ klassischer Zeitplan-Modus (Recycler zuerst, Angriffsflotte trifft kurz vor den Recyclern ein) |
+| **Angriffsplan** | Geplante Ziele (NPC/KI/Spieler) mit Priorität + Cooldown, werden nur im Zeitplaner-Angriffsfenster ausgeführt |
+| **Scanner** | Ganzes Universum: alle Planeten + Debris-Felder, echte Spielernamen, KI/Echt-Erkennung, Suche |
 | **Log** | Alle Aktionen live im Terminal |
-| **Einstellungen** | Alle Automatik-Schalter inkl. Verteidigungs-Regel, Sonden-Zielbestand, Verkaufschwellen |
+| **Einstellungen** | Alle Automatik-Schalter inkl. Verteidigungs-Regel, Sonden-Zielbestand, Verkaufschwellen · **Bot-Update (GitHub)** |
 
 ## Automatik-Regeln (wie vereinbart)
 

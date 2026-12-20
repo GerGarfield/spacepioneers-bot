@@ -7,7 +7,8 @@
   "bin": "server.js",
   "scripts": {
     "start": "node server.js",
-    "exe": "pkg . --targets node22-win-x64 --output NEBULA-KOMMANDO.exe"
+    "build-info": "node scripts/build-info.js",
+    "exe": "node scripts/build-info.js && pkg . --targets node22-win-x64 --output NEBULA-KOMMANDO.exe"
   },
   "engines": {
     "node": ">=18"

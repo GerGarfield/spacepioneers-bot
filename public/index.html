@@ -394,6 +394,16 @@
           </div>
         </div>
         <div class="panel">
+          <h3>🔄 Bot-Update (GitHub)</h3>
+          <p class="hinweis-text">Hält NEBULA-KOMMANDO dauerhaft aktuell: prüft GitHub alle 30 Minuten auf einen neueren Build, lädt die fertige .exe, tauscht sie und startet das Programm neu. Neue Builds entstehen automatisch bei jeder Änderung am Code.</p>
+          <div id="update-status" class="klein-text">⏳ Wird geladen…</div>
+          <div class="steuerleiste" style="margin-top:8px">
+            <button id="btn-update-pruefen" class="knopf knopf-cyan">🔍 Jetzt prüfen</button>
+            <button id="btn-update-ausfuehren" class="knopf knopf-gruen" style="display:none">⬇ Update einspielen &amp; neu starten</button>
+            <label class="check-zeile"><input type="checkbox" id="update-auto"> Automatisch aktualisieren</label>
+          </div>
+        </div>
+        <div class="panel">
           <h3>ℹ️ Hinweis</h3>
           <p class="hinweis-text">Der Bot verbindet sich als <b>zweite Sitzung</b> mit demselben Account — deine Browser-Session kann dadurch abgemeldet werden (einfach im Browser neu anmelden). Ohne Häkchen wird das Passwort <b>nie</b> gespeichert, nur das Sitzungs-Cookie; mit Häkchen liegen die Zugangsdaten als Klartext in der lokalen <b>config.json</b> (nur für dich auf dieser Maschine).</p>
         </div>
@@ -428,5 +438,6 @@
 <script src="universum.js"></script>
 <script src="zeitplaner.js"></script>
 <script src="angriffsplan.js"></script>
+<script src="update.js"></script>
 </body>
 </html>

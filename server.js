@@ -16,6 +16,7 @@ const { Bot } = require('./lib/bot');
 const berichteFactory = require('./lib/berichte');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
+const updater = require('./lib/updater');
 
 const PORT = 8787;
 const PUBLIC = path.join(__dirname, 'public');
@@ -1060,6 +1061,22 @@ async function apiHandler(req, res, url) {
     } catch (e) { return json(res, 400, { fehler: e.message }); }
   }
 
+  /* ---------- Selbst-Update (GitHub) ---------- */
+  if (p === '/api/bot-update/status' && methode === 'GET') {
+    return json(res, 200, await updater.status());
+  }
+  if (p === '/api/bot-update/auto' && methode === 'POST') {
+    const b = await leseBody(req);
+    return json(res, 200, Object.assign({ ok: true }, updater.autoSetzt(b.auto)));
+  }
+  if (p === '/api/bot-update/pruefen' && methode === 'POST') {
+    return json(res, 200, Object.assign({ ok: true }, await updater.status()));
+  }
+  if (p === '/api/bot-update/ausfuehren' && methode === 'POST') {
+    try { return json(res, 200, Object.assign({ ok: true }, await updater.ausfuehren())); }
+    catch (e) { return json(res, 400, { ok: false, fehler: e.message }); }
+  }
+
   if (methode === 'GET' || methode === 'POST') {
     if (p === '/api/config' && k0) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
@@ -1125,6 +1142,19 @@ server.listen(PORT, HOST, async () => {
     log.fehler('game-data Init fehlgeschlagen: ' + e.message);
   }
 });
+
+/* ---------- Auto-Update: alle 30 Min auf neuen GitHub-Build prüfen ---------- */
+async function autoUpdatePruefe() {
+  try {
+    const s = await updater.status();
+    if (s.auto && s.ok && !s.laeuft && !s.aktuell) {
+      log.info('🔄 Auto-Update: neuer Build auf GitHub (' + s.remoteSha + ') wird eingespielt');
+      await updater.ausfuehren();
+    }
+  } catch (e) { /* offline o. ä. — beim nächsten Versuch wieder */ }
+}
+setInterval(() => { autoUpdatePruefe().catch(() => {}); }, 30 * 60 * 1000);
+setTimeout(() => { autoUpdatePruefe().catch(() => {}); }, 90 * 1000);
 
 process.on('SIGINT', () => {
   log.info('Beende…');
