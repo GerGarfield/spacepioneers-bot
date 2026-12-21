@@ -98,6 +98,9 @@ function kontoNeu(info) {
     log.warn('[' + (k.info.name || k.id) + '] Sitzung ungültig — bitte neu anmelden.');
     k.sStore.clearSession();
   };
+  /* Nach jeder (Neu-)Verbindung: offene Bot-Fortsetzungen nachholen, die vor dem
+     Update-Neustart wegen fehlender Verbindung nicht möglich waren */
+  k.client.onVerbindung = verb => { if (verb) fortsetzeNachUpdate(); };
   return k;
 }
 
@@ -1201,15 +1204,18 @@ function fortsetzeNachUpdate() {
   try {
     if (!fs.existsSync(BOT_FLAG)) return;
     const ids = JSON.parse(fs.readFileSync(BOT_FLAG, 'utf8'));
-    fs.unlinkSync(BOT_FLAG);
-    if (!Array.isArray(ids) || !ids.length) return;
+    if (!Array.isArray(ids) || !ids.length) { fs.unlinkSync(BOT_FLAG); return; }
+    const offen = [];
     for (const id of ids) {
       const k = konten[id];
-      if (k && k.client && k.client.verbunden) {
+      if (!k) continue;                                 /* Konto inzwischen gelöscht → verwerfen */
+      if (k.client && k.client.verbunden) {
         try { botErstellen(k).starte(); log.info('🔄 Bot nach Update automatisch fortgesetzt: ' + (k.info.name || id)); }
         catch (e) { log.warn('Bot-Fortsetzung fehlgeschlagen (' + id + '): ' + e.message); }
-      }
+      } else offen.push(id);                            /* noch nicht verbunden — später erneut versuchen */
     }
+    if (offen.length) fs.writeFileSync(BOT_FLAG, JSON.stringify(offen));
+    else fs.unlinkSync(BOT_FLAG);
   } catch (e) { /* egal */ }
 }
 async function autoUpdatePruefe() {
