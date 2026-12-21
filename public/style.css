@@ -489,8 +489,21 @@ input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow
 .ap-status-zeile { font: 11px var(--mono); margin-top: 6px; }
 .ap-ready { color: var(--gruen); }
 .ap-cd { color: var(--amber); }
-.scan-zu-ap { background: transparent; border: 1px solid var(--rand); border-radius: 6px; cursor: pointer; font-size: 11px; padding: 1px 5px; margin-left: auto; opacity: .7; }
-.scan-zu-ap:hover { opacity: 1; border-color: var(--rot); box-shadow: 0 0 6px rgba(251,113,133,.3); }
+
+/* Zentrale: Planeten-Karten sind klickbar (Startplanet für Schnellaktionen) */
+.planet-karte[data-planet] { cursor: pointer; }
+.planet-karte[data-planet]:hover { border-color: var(--cyan); }
+.planet-karte.ausgewaehlt { border-color: var(--cyan); box-shadow: 0 0 14px rgba(34,211,238,.35); }
+
+/* Angriffsplaner: eigene Planeten mit Checkbox ("Wer darf angreifen?") */
+.ap-planet-zeile {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 9px 12px; border: 1px solid var(--rand); border-radius: 8px;
+  background: rgba(15,23,42,.35);
+}
+.ap-planet-zeile .planet-name { font-size: 12.5px; }
+.ap-planet-zeile .ap-fein { display: inline-flex; align-items: center; gap: 5px; }
+.ap-planet-zeile input[type=number] { width: 62px; }
 
 /* Raid-Ablauf-Chip (Spionage-First vs. Direkt) */
 .raid-ablauf { font: 10px var(--mono); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rand); white-space: nowrap; }

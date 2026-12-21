@@ -149,7 +149,10 @@ function zustandBehandeln(k, m, typ) {
     });
     const id = k.client.ich && k.client.ich.spielerId;
     const sp = m.spieler && m.spieler[id];
-    if (sp) k.berichte.addNeu(sp.nachrichten);
+    if (sp) {
+      k.berichte.addNeu(sp.nachrichten);
+      angriffsplan.migriere(sp, k.id);   /* alte Ziel-Koordinaten-Einträge → Planeten-Auswahl (einmalig, billig) */
+    }
     /* Bedrohungen schnell prüfen (max. alle 5 s) — Saveflüge sollen sofort reagieren */
     const jetzt = Date.now();
     if (k.bot && !k.bot.gestoppt && !k.bot.pausiert && jetzt - k.letzteBedrohungsPruefung > 5000) {
@@ -937,6 +940,36 @@ async function apiHandler(req, res, url) {
           zielSys = bester;
         }
         const r = await _wechsleUndFuehre(b.startPlanet, 'spionage', { zielSys, zielPos, sonden });
+        return json(res, 200, r);
+      } catch (e) { return json(res, 400, { fehler: e.message }); }
+    }
+
+    /* Schnellaktion NPC-Raid: genau 10× Mittlerer Frachter (grosser_frachter) vom
+       gewählten EIGENEN Planeten → nächster NPC-Planet auf Position 4.
+       Manuelle Aktion — bewusst OHNE Flottenplatz-/Zeitfenster-Gating. */
+    if (methode === 'POST' && p === '/api/aktion/npc-raid') {
+      const b = await leseBody(req);
+      const startPlanet = String(b.startPlanet || '').trim();
+      if (!/^sys_\d+_\d+:\d{1,2}$/.test(startPlanet)) return json(res, 400, { fehler: 'startPlanet erforderlich (eigener Planet, z. B. sys_42_11:6)' });
+      try {
+        const z = k.client.zustand;
+        const id2 = k.client.ich && k.client.ich.spielerId;
+        const sp2 = z && z.spieler ? z.spieler[id2] : null;
+        if (!sp2 || !z.universum) return json(res, 400, { fehler: 'Kein Spielstand' });
+        if (!sp2.planeten[startPlanet]) return json(res, 400, { fehler: 'Startplanet gehört nicht dir' });
+        const planet = sp2.planeten[startPlanet];
+        const schiffe = { grosser_frachter: 10 };
+        const vorhanden = ((planet.schiffe || {}).grosser_frachter) || 0;
+        if (vorhanden < 10) return json(res, 400, { fehler: 'Nicht genug Mittlere Frachter am Startplaneten (' + vorhanden + '/10)' });
+        let bester = null, besteDist = null;
+        for (const sysKey in z.universum.systeme) {
+          const t = z.universum.systeme[sysKey].planeten['4'];
+          if (!t || t.besitzer !== 'npc') continue;
+          const d = apiVon(k).dist(startPlanet, sysKey, 4);
+          if (d != null && (besteDist == null || d < besteDist)) { bester = sysKey; besteDist = d; }
+        }
+        if (!bester) return json(res, 400, { fehler: 'Kein NPC-Ziel (Position 4) gefunden' });
+        const r = await _wechsleUndFuehre(startPlanet, 'angriff', { schiffe, zielSys: bester, zielPos: 4 });
         return json(res, 200, r);
       } catch (e) { return json(res, 400, { fehler: e.message }); }
     }

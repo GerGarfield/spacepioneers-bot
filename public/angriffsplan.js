@@ -1,21 +1,10 @@
-/* angriffsplan.js — Angriffsplaner-UI: explizite Ziele, gekoppelt an den Zeitplaner.
-   Der Bot fliegt sie nur im Angriffsfenster (Roundtrip vor Fenster-Ende). */
-let apDaten = [];
+/* angriffsplan.js — Angriffsplaner-UI: EIGENE Planeten ankreuzen, die angreifen dürfen.
+   Jeder markierte Planet fliegt automatisch den nächsten NPC-Ziel-Planeten (Pos. 4)
+   innerhalb seines Umkreises — nur im Angriffsfenster, mit Saveflug-Reserve.
+   (Alte Ziel-Koordinaten-Einträge werden serverseitig automatisch migriert.) */
+let apDaten = [];      /* Planeten-Einträge aus /api/angriffsplan */
+let apPlaneten = [];   /* eigene Planeten aus /api/spielstand */
 let apKatalog = null;
-
-/* Schiff-Felder im "Ziel hinzufügen"-Formular (einmalig aus dem Katalog) */
-function apSchiffFelder() {
-  const box = $('#ap-schiffe');
-  if (!box || box.dataset.gebaut) return;
-  if (!apKatalog) { box.innerHTML = '<div class="klein-text">Katalog nicht geladen.</div>'; return; }
-  const keys = Object.keys(apKatalog.schiffe || {});
-  box.innerHTML = keys.map(k => {
-    const name = apKatalog.schiffe[k].name || k;
-    const val = k === 'grosser_frachter' ? 10 : 0;
-    return `<div class="schiff-zeile"><span class="schiff-name">${esc(name)}</span><input type="number" min="0" data-ap-schiff="${esc(k)}" value="${val}"></div>`;
-  }).join('');
-  box.dataset.gebaut = '1';
-}
 
 /* Live-Status mit Kopplung zum Zeitplaner (nutzt ztpInFenster aus zeitplaner.js) */
 function apStatusZeige(cfg) {
@@ -34,20 +23,20 @@ function apStatusZeige(cfg) {
   const imAng = typeof ztpInFenster === 'function' ? ztpInFenster(min, ztpMin(ang.start), ztpMin(ang.ende)) : true;
   const imSf = typeof ztpInFenster === 'function' ? ztpInFenster(min, ztpMin(sf.start), ztpMin(sf.ende)) : false;
   if (imAng) {
-    el.innerHTML = `<span class="ztp-phase angriff">⚔️ ANGRIFFSFENSTER</span> bis ${esc(ang.ende || '?')} Uhr — der Bot fliegt <b>jetzt</b> Angriffsplan-Ziele (nur mit garantierten Rückflug davor).`;
+    el.innerHTML = `<span class="ztp-phase angriff">⚔️ ANGRIFFSFENSTER</span> bis ${esc(ang.ende || '?')} Uhr — angekreuzte Planeten fliegen <b>jetzt</b> (nur mit garantiertem Rückflug davor).`;
   } else if (imSf) {
-    el.innerHTML = `<span class="ztp-phase saveflug">🛟 SAVEFLUG-FENSTER</span> bis ${esc(sf.ende || '?')} Uhr — keine Angriffsplan-Angriffe (Planung läuft weiter).`;
+    el.innerHTML = `<span class="ztp-phase saveflug">🛟 SAVEFLUG-FENSTER</span> bis ${esc(sf.ende || '?')} Uhr — keine Angriffe (Planung läuft weiter).`;
   } else {
-    el.innerHTML = '<span class="ztp-phase nachtpause">🌙 NACHTPAUSE</span> — Angriffsplan-Angriffe ruhen bis zum nächsten Angriffsfenster.';
+    el.innerHTML = '<span class="ztp-phase nachtpause">🌙 NACHTPAUSE</span> — Angriffe ruhen bis zum nächsten Angriffsfenster.';
   }
 }
 
-const AP_TYP = {
-  npc: '<span class="scan-badge">🤖 NPC</span>',
-  ki: '<span class="scan-badge ki">👾 KI</span>',
-  spieler: '<span class="scan-badge Echt">🧑 Echtspieler</span>'
-};
-const AP_PRIO = { 1: 'Hoch', 2: 'Normal', 3: 'Niedrig' };
+function apSchiffText(schiffe) {
+  return Object.entries(schiffe || {}).map(([k, n]) => {
+    const name = apKatalog && apKatalog.schiffe && apKatalog.schiffe[k] ? (apKatalog.schiffe[k].name || k) : k;
+    return n + '× ' + name;
+  }).join(', ');
+}
 
 function apCooldownText(e) {
   if (!e.letzterAngriff) return '<span class="ap-ready">✅ bereit</span>';
@@ -59,92 +48,82 @@ function apCooldownText(e) {
 }
 
 function apZeige() {
-  const list = apDaten;
-  $('#ap-anzahl').textContent = list.length ? list.filter(e => e.aktiv).length + ' aktiv / ' + list.length : '';
-  $('#ap-liste').innerHTML = list.length ? list.map(e => {
-    const schiffe = Object.entries(e.schiffe || {}).map(([k, n]) => {
-      const name = apKatalog && apKatalog.schiffe && apKatalog.schiffe[k] ? (apKatalog.schiffe[k].name || k) : k;
-      return n + '× ' + name;
-    }).join(', ');
-    return `<div class="panel ap-karte ${e.aktiv ? '' : 'inaktiv'}" data-ap="${esc(e.id)}">
-      <div class="planet-kopf">
-        <span class="planet-name">🎯 ${esc(e.zielSys)}:${e.zielPos}</span>
-        ${AP_TYP[e.typ] || AP_TYP.npc}
-        <span class="ap-prio prio-${e.prioritaet}">Prio ${e.prioritaet} · ${AP_PRIO[e.prioritaet]}</span>
-      </div>
-      <div class="klein-text">⚔ ${esc(schiffe)} · Cooldown ${e.abstandMinuten} min · bisher geflogen: ${e.angriffe || 0}×${e.letzterAngriff ? ' · zuletzt ' + fmtZeit(e.letzterAngriff) : ''}</div>
-      <div class="ap-status-zeile">${apCooldownText(e)}</div>
-      ${e.typ === 'spieler' ? '<div class="bau-info">⚠️ Echtspieler-Ziel — Vergeltungsschläge möglich! Eigene Saveflüge beachten.</div>' : ''}
-      <div class="steuerleiste" style="margin:8px 0 0">
-        <label class="check-zeile" style="margin:0"><input type="checkbox" data-ap-aktiv ${e.aktiv ? 'checked' : ''}> Aktiv</label>
-        <button class="knopf" data-ap-zurueck="${esc(e.id)}" title="Cooldown aufheben">🔄 Zurücksetzen</button>
-        <button class="knopf knopf-rot" data-ap-loesche="${esc(e.id)}">🗑</button>
-      </div>
+  const box = $('#ap-planeten');
+  if (!box) return;
+  const entryByPlanet = {};
+  for (const e of apDaten) entryByPlanet[e.planetKey] = e;
+  const aktiv = apDaten.filter(e => e.aktiv).length;
+  $('#ap-anzahl').textContent = apPlaneten.length ? aktiv + ' / ' + apPlaneten.length + ' dürfen angreifen' : '';
+  box.innerHTML = apPlaneten.length ? apPlaneten.map(p => {
+    const e = entryByPlanet[p.key] || null;
+    const an = !!(e && e.aktiv);
+    const benoetigt = (e && e.schiffe && e.schiffe.grosser_frachter) || 10;
+    const mfs = ((p.schiffe || {}).grosser_frachter) || 0;
+    const umkreis = e ? e.umkreis : 15;
+    const abstand = e ? e.abstandMinuten : 360;
+    return `<div class="ap-planet-zeile" data-ap-planet="${esc(p.key)}">
+      <label class="check-zeile" style="margin:0" title="${an ? 'Darf angreifen — Klick hebt die Erlaubnis auf' : 'Erlauben, automatisch NPC-Ziele anzugreifen'}">
+        <input type="checkbox" data-ap-check ${an ? 'checked' : ''}>
+      </label>
+      <span class="planet-name">🪐 ${esc(p.name)} <span class="klein-text">(${esc(p.sysId)}:${p.position})</span></span>
+      <span class="klein-text">${e ? '⚔ ' + esc(apSchiffText(e.schiffe)) : '⚔ 10× Mittlerer Frachter (Standard)'}${e && mfs < benoetigt ? ' · <span class="ap-cd">nur ' + mfs + '/' + benoetigt + ' am Planeten</span>' : ''}</span>
+      <span class="klein-text ap-fein">Umkreis <input type="number" data-ap-umkreis value="${umkreis}" min="1" max="100"> Sys · Cooldown <input type="number" data-ap-abstand value="${abstand}" min="5" step="5"> min</span>
+      <span class="ap-status-zeile">${e ? apCooldownText(e) + ' · geflogen: ' + (e.angriffe || 0) + '×' : ''}</span>
+      ${e ? `<button class="knopf knopf-rot" data-ap-loesche="${esc(e.id)}" title="Ganz aus der Planung entfernen">🗑</button>` : ''}
     </div>`;
-  }).join('') : '<div class="panel">Keine Ziele im Angriffsplan. Koordinate eintragen oder im 🔭 Scanner einen Planeten mit 🎯 hinzufügen.</div>';
+  }).join('') : '<div class="klein-text">Keine Planeten — bitte erst verbinden.</div>';
 
-  $$('[data-ap-aktiv]').forEach(c => c.addEventListener('change', async () => {
-    const id = c.closest('[data-ap]').dataset.ap;
-    try { await api('/api/angriffsplan/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aktiv: c.checked }) }); ladeAngriffsplan(); }
-    catch (e) { melde('⚠️ ' + e.message); }
+  /* Checkbox an = darf angreifen (Eintrag mit Standard + gewählten Werten anlegen)
+     Checkbox aus = Ruhen (Eintrag bleibt mit Statistik erhalten) */
+  box.querySelectorAll('[data-ap-check]').forEach(c => c.addEventListener('change', async () => {
+    const zeile = c.closest('[data-ap-planet]');
+    const key = zeile.dataset.apPlanet;
+    try {
+      if (c.checked) {
+        await api('/api/angriffsplan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          planetKey: key,
+          umkreis: Number(zeile.querySelector('[data-ap-umkreis]').value) || 15,
+          abstandMinuten: Number(zeile.querySelector('[data-ap-abstand]').value) || 360
+        }) });
+        melde('🎯 ' + key + ' darf jetzt angreifen (NPC-Ziele im Umkreis, nur im Angriffsfenster)');
+      } else {
+        const e = apDaten.find(x => x.planetKey === key);
+        if (e) await api('/api/angriffsplan/' + e.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aktiv: false }) });
+      }
+      await ladeAngriffsplan();
+    } catch (err) { melde('⚠️ ' + err.message); c.checked = !c.checked; }
   }));
-  $$('[data-ap-zurueck]').forEach(b => b.addEventListener('click', async () => {
-    try { await api('/api/angriffsplan/' + b.dataset.apZurueck, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ zuruecksetzen: true }) }); ladeAngriffsplan(); }
-    catch (e) { melde('⚠️ ' + e.message); }
+  /* Umkreis / Cooldown: Änderung sofort speichern (nur für vorhandene Einträge) */
+  ['ap-umkreis', 'ap-abstand'].forEach(feld => box.querySelectorAll('[data-' + feld + ']').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      const id = (apDaten.find(x => x.planetKey === inp.closest('[data-ap-planet]').dataset.apPlanet) || {}).id;
+      if (!id) { melde('⚠️ Erst ankreuzen — dann gelten individuelle Werte.'); return; }
+      try {
+        await api('/api/angriffsplan/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(feld === 'ap-umkreis' ? { umkreis: Number(inp.value) } : { abstandMinuten: Number(inp.value) }) });
+        await ladeAngriffsplan();
+      } catch (err) { melde('⚠️ ' + err.message); }
+    });
   }));
-  $$('[data-ap-loesche]').forEach(b => b.addEventListener('click', async () => {
-    try { await api('/api/angriffsplan/' + b.dataset.apLoesche, { method: 'DELETE' }); ladeAngriffsplan(); }
+  /* 🗑 = Eintrag komplett entfernen */
+  box.querySelectorAll('[data-ap-loesche]').forEach(b => b.addEventListener('click', async () => {
+    try { await api('/api/angriffsplan/' + b.dataset.apLoesche, { method: 'DELETE' }); await ladeAngriffsplan(); }
     catch (e) { melde('⚠️ ' + e.message); }
   }));
 }
 
 async function ladeAngriffsplan() {
   try {
-    const [j, cfg] = await Promise.all([api('/api/angriffsplan'), api('/api/config')]);
+    const [j, cfg, sp] = await Promise.all([api('/api/angriffsplan'), api('/api/config'), api('/api/spielstand')]);
     apDaten = j.eintraege || [];
-    apSchiffFelder();
+    apPlaneten = sp.leer ? [] : (sp.planeten || []);
     apZeige();
     apStatusZeige(cfg && (cfg.config || cfg));
   } catch (e) { /* ignore */ }
 }
 
-/* Ziel hinzufügen (Formular) */
-$('#ap-hinzufuegen').addEventListener('click', async () => {
-  const koord = ($('#ap-koord').value || '').trim();
-  if (!koord) { melde('⚠️ Koordinate eingeben (z. B. sys_42_11:4)'); return; }
-  const schiffe = {};
-  $$('#ap-schiffe input[data-ap-schiff]').forEach(i => { const n = Number(i.value); if (n > 0) schiffe[i.getAttribute('data-ap-schiff')] = n; });
-  if (!Object.keys(schiffe).length) { melde('⚠️ Mindestens ein Schiff auswählen'); return; }
-  try {
-    await api('/api/angriffsplan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      koordinate: koord,
-      typ: $('#ap-typ').value,
-      prioritaet: Number($('#ap-prio').value),
-      abstandMinuten: Number($('#ap-abstand').value),
-      schiffe
-    }) });
-    melde('🎯 Ziel ' + koord + ' im Angriffsplan');
-    $('#ap-koord').value = '';
-    ladeAngriffsplan();
-  } catch (e) { melde('⚠️ ' + e.message); }
-});
-
-/* Vom Scanner aus aufrufbar (universum.js) */
-window.zuAngriffsplan = async function (sysKey, pos, typ) {
-  try {
-    const schiffe = {};
-    $$('#ap-schiffe input[data-ap-schiff]').forEach(i => { const n = Number(i.value); if (n > 0) schiffe[i.getAttribute('data-ap-schiff')] = n; });
-    if (!Object.keys(schiffe).length) schiffe.grosser_frachter = 10;
-    const r = await api('/api/angriffsplan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ koordinate: sysKey + ':' + pos, typ, schiffe }) });
-    melde('🎯 ' + sysKey + ':' + pos + (r.eintrag && r.eintrag.id ? ' im Angriffsplan' : ' war schon drin'));
-    if ($('#seite-angriffsplan').classList.contains('aktiv')) ladeAngriffsplan();
-  } catch (e) { melde('⚠️ ' + e.message); }
-};
-
 async function apInit() {
-  try {
-    if (!apKatalog) { try { apKatalog = await api('/api/katalog'); } catch (e) { /* ignore */ } }
-  } catch (e) { /* ignore */ }
+  try { if (!apKatalog) { try { apKatalog = await api('/api/katalog'); } catch (e) { /* ignore */ } } } catch (e) { /* ignore */ }
   await ladeAngriffsplan();
 }
 window.ladeAngriffsplan = ladeAngriffsplan;

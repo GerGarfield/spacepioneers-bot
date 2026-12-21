@@ -47,6 +47,47 @@ function fmtZeit(ms) { return new Date(ms).toLocaleString('de-DE', { day: '2-dig
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 let letzteLogId = 0;
 
+/* ---------- Zentrale: Planeten-Auswahl (Startplanet für Schnellaktionen) ---------- */
+let zentraleAuswahl = null;   /* Planet-Key oder null — überlebt den 5-s-Re-Render */
+let zentraleName = '';
+function syncRaidAuswahl() {
+  const btn = $('#btn-aktion-npc-raid');
+  const hinweis = $('#npc-raid-auswahl');
+  if (btn) btn.disabled = !zentraleAuswahl;
+  if (hinweis) hinweis.innerHTML = zentraleAuswahl
+    ? '🤖 NPC-Raid startet von: <b>' + esc(zentraleName || zentraleAuswahl) + '</b> — 10× Mittlerer Frachter → nächster NPC-Planet (Pos. 4). Klick wieder auf die Karte hebt die Auswahl auf.'
+    : 'Erst eine Planeten-Karte oben anklicken — sie ist der Startplanet.';
+}
+$('#planeten-raster').addEventListener('click', e => {
+  const karte = e.target.closest('[data-planet]');
+  if (!karte) return;
+  const key = karte.dataset.planet;
+  zentraleAuswahl = zentraleAuswahl === key ? null : key;
+  zentraleName = zentraleAuswahl ? (karte.dataset.name || key) : '';
+  $$('#planeten-raster [data-planet]').forEach(c => {
+    const an = c.dataset.planet === zentraleAuswahl;
+    c.classList.toggle('ausgewaehlt', an);
+    const pos = c.querySelector('.planet-pos');
+    if (pos && !pos.querySelector('.planetauswahl-badge') && an) pos.insertAdjacentHTML('beforeend', ' <span class="planet-aktiv planetauswahl-badge">★ AUSGEWÄHLT</span>');
+    else if (!an) { const b = pos && pos.querySelector('.planetauswahl-badge'); if (b) b.remove(); }
+  });
+  syncRaidAuswahl();
+});
+$('#btn-aktion-npc-raid').addEventListener('click', async () => {
+  if (!zentraleAuswahl) { melde('⚠️ Erst einen Planeten anklicken (Startplanet für den NPC-Raid).'); return; }
+  const box = $('#aktionen-ergebnis');
+  box.textContent = '🤖 NPC-Raid wird gesendet…';
+  try {
+    const r = await api('/api/aktion/npc-raid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startPlanet: zentraleAuswahl }) });
+    if (r && r.ok === true) {
+      box.innerHTML = '✅ <b>NPC-Raid gesendet!</b> 10× Mittlerer Frachter → nächster NPC-Planet (Pos. 4) ist unterwegs.';
+      melde('🤖 NPC-Raid: 10× Mittlerer Frachter von ' + (zentraleName || zentraleAuswahl) + ' gesendet');
+    } else {
+      box.innerHTML = '⚠️ ' + esc((r && (r.grund || r.fehler)) || 'Unbekannter Fehler');
+    }
+  } catch (e) { box.innerHTML = '⚠️ ' + esc(e.message); }
+});
+
 /* ---------- Navigation ---------- */
 $$('.nav-knopf').forEach(b => b.addEventListener('click', () => {
   $$('.nav-knopf').forEach(x => x.classList.remove('aktiv'));
@@ -314,16 +355,17 @@ async function ladeZentrale() {
         `${t.symbol} ${esc(t.planet)} — ${esc(t.text)}${Object.keys(t.schiffe).length ? ' (' + Object.entries(t.schiffe).map(([k, n]) => fmt(n) + '× ' + k).join(', ') + ')' : ''}`
       ).join(' · ');
     } else banner.style.display = 'none';
-    /* Planeten */
+    /* Planeten — Karten sind ANKLICKBAR (Auswahl für Schnellaktionen wie NPC-Raid).
+       Auswahl liegt in zentraleAuswahl und überlebt den 5-s-Re-Render. */
     $('#planeten-raster').innerHTML = s.planeten.map(p => {
       const e = p.energie;
       const faktorP = e ? Math.min(100, Math.round(e.faktor * 100)) : 100;
       const bedrohungen = bed.jePlanet[p.key] || [];
       const bedHtml = bedrohungen.map(b => `<span class="bedrohung-badge ${b.klass}" title="${esc(b.text)}">${b.symbol}</span>`).join('');
-      return `<div class="panel planet-karte${bedrohungen.length ? ' unter-angriff' : ''}">
+      return `<div class="panel planet-karte${bedrohungen.length ? ' unter-angriff' : ''}${p.key === zentraleAuswahl ? ' ausgewaehlt' : ''}" data-planet="${esc(p.key)}" data-name="${esc(p.name)}" title="Klicken = als Startplanet für Schnellaktionen wählen">
         <div class="planet-kopf">
           <span class="planet-name">🪐 ${esc(p.name)} ${bedHtml}</span>
-          <span class="planet-pos">${esc(p.sysId)}:${p.position}${p.key === s.aktiverPlanet ? ' <span class="planet-aktiv">◆ AKTIV</span>' : ''}</span>
+          <span class="planet-pos">${esc(p.sysId)}:${p.position}${p.key === s.aktiverPlanet ? ' <span class="planet-aktiv">◆ AKTIV</span>' : ''}${p.key === zentraleAuswahl ? ' <span class="planet-aktiv planetauswahl-badge">★ AUSGEWÄHLT</span>' : ''}</span>
         </div>
         <div class="res-chips">${['metall', 'kristall', 'tritium'].map(r => `<span class="res-chip ${r}">${RES_ICON[r]} ${fmt(p.resourcen[r])}</span>`).join('')}</div>
         <div class="energie-balken"><div class="energie-fuell" style="width:${faktorP}%"></div></div>
@@ -331,6 +373,7 @@ async function ladeZentrale() {
         <div class="klein-text">🚀 ${Object.entries(p.schiffe || {}).filter(([, n]) => n > 0).map(([k, n]) => fmt(n) + '× ' + k).join(', ') || 'keine Schiffe'}</div>
       </div>`;
     }).join('');
+    syncRaidAuswahl();
     /* Flotten */
     const f = s.flotten || [];
     $('#flotten-anzahl').textContent = f.length;

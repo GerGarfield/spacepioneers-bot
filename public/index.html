@@ -70,9 +70,11 @@
       <div class="steuerleiste">
         <button id="btn-aktion-sammel-saveflug" class="knopf knopf-amber">🚨 Sammel-Saveflug</button>
         <button id="btn-aktion-spionage" class="knopf knopf-cyan">🛰 Spionage → NPC-4</button>
+        <button id="btn-aktion-npc-raid" class="knopf knopf-cyan" disabled>🤖 NPC-Raid (10× MFS)</button>
         <button id="btn-aktion-kolonisation" class="knopf knopf-gruen">🛸 Kolonisation</button>
         <button id="btn-aktionen-minen" class="knopf knopf-geistig">⚡ Minen-Check</button>
       </div>
+      <div id="npc-raid-auswahl" class="klein-text" style="margin-top:6px">Erst eine Planeten-Karte oben anklicken — sie ist der Startplanet.</div>
       <div id="aktionen-ergebnis" class="klein-text" style="margin-top:8px"></div>
     </div>
     <div class="panel">
@@ -230,34 +232,14 @@
   <section id="seite-angriffsplan" class="seite">
     <div class="panel">
       <h3>🎯 Angriffsplaner</h3>
-      <p class="hinweis-text">Explizit geplante Angriffsziele. Der Bot fliegt sie <b>nur im ⚔️ Angriffsfenster des Zeitplaners</b> — und nur, wenn Hinflug + Rückflug vor Fenster-Ende fertig werden (Nachtpause = keine Angriffe). Pro Ziel: Priorität, Cooldown und eigener Schiffsmix. Hat Vorrang vor dem automatischen NPC-Angriff.</p>
+      <p class="hinweis-text">Creuze die Planeten an, die <b>angreifen dürfen</b>. Jeder angekreuzte Planet fliegt automatisch den nächsten <b>NPC-Ziel-Planeten (Position 4)</b> innerhalb seines <b>eigenen Umkreises</b> — nur im ⚔️ Angriffsfenster des Zeitplaners (Nachtpause = keine Angriffe), mit reserviertem Flottenplatz für Saveflüge und pro Planet mit Cooldown. Pro Lauf maximal ein Plan-Angriff. Gezielte Attacks auf einzelne Planeten bleiben über <b>🛰 Raid (Spionage-First)</b> machbar.</p>
       <div id="ap-status" class="ztp-status">—</div>
     </div>
     <div class="panel" style="margin-top:12px">
-      <h3>➕ Ziel hinzufügen</h3>
-      <div class="tech-zeile">
-        <label>Koordinate<input type="text" id="ap-koord" placeholder="sys_42_11:4"></label>
-        <label>Ziel-Typ<select id="ap-typ">
-          <option value="npc">🤖 NPC-Planet</option>
-          <option value="ki">👾 KI-Spieler</option>
-          <option value="spieler">🧑 Echtspieler (⚠ Vorsicht!)</option>
-        </select></label>
-        <label>Priorität<select id="ap-prio">
-          <option value="1">1 — Hoch</option>
-          <option value="2" selected>2 — Normal</option>
-          <option value="3">3 — Niedrig</option>
-        </select></label>
-        <label>Cooldown (min)<input type="number" id="ap-abstand" value="360" min="5" step="5"></label>
-      </div>
-      <label>Schiffsbestand</label>
-      <div id="ap-schiffe" class="schiff-felder"></div>
-      <div class="steuerleiste" style="margin-top:10px">
-        <button id="ap-hinzufuegen" class="knopf knopf-cyan">➕ Zum Angriffsplan hinzufügen</button>
-        <span class="klein-text">Tipp: Im 🔭 Scanner einen Planeten mit 🎯 anlegen.</span>
-      </div>
+      <h3>🪐 Meine Planeten — Wer darf angreifen? <span id="ap-anzahl" class="zaehler"></span></h3>
+      <div id="ap-planeten" class="ap-liste"><div class="klein-text">Lade…</div></div>
+      <div class="hinweis-text" style="margin-top:10px">Standard pro Planet: <b>10× Mittleres Frachtschiff</b>, Umkreis <b>15 Systemdistanzen</b>, Cooldown <b>6 h</b>. Der Bot prüft vor jedem Angriff: Schiffe am Startplaneten, ≥ 2 freie Flottenplätze (Saveflug-Reserve) und Roundtrip vor Fenster-Ende.</div>
     </div>
-    <h3 style="margin-top:12px">🎯 Geplante Ziele <span id="ap-anzahl" class="zaehler"></span></h3>
-    <div id="ap-liste" class="ap-liste"></div>
   </section>
 
   <!-- SIMULATOR -->

@@ -51,7 +51,6 @@ function scanSpielerKarte(sp, i) {
       ${sp.planeten.map(p => `<div class="scan-planet-zeile" data-koor="${esc((p.sysKey + ':' + p.pos).toLowerCase())}">
         <span>🪐 ${esc(p.name || 'Planet ' + p.pos)} <span class="klein-text">(${esc(p.sysKey)}:${p.pos})</span></span>
         ${p.truemmerfeld ? `<span class="klein-text">♻ ${fmt(p.truemmerfeld.metall)} 🪨 ${fmt(p.truemmerfeld.kristall)} 💎</span>` : ''}
-        <button class="scan-zu-ap" data-ap-sys="${esc(p.sysKey)}" data-ap-pos="${p.pos}" data-ap-typ="${sp.ki ? 'ki' : 'spieler'}" title="Zum Angriffsplan hinzufügen">🎯</button>
       </div>`).join('')}
     </div>
   </details>`;
@@ -87,13 +86,6 @@ function scanZeigeSpieler() {
 }
 
 $('#scan-suche').addEventListener('input', scanZeigeSpieler);
-/* 🎯-Button: Planet direkt in den Angriffsplan legen */
-$('#scan-spieler-liste').addEventListener('click', e => {
-  const b = e.target.closest('.scan-zu-ap');
-  if (!b) return;
-  e.preventDefault();
-  if (window.zuAngriffsplan) window.zuAngriffsplan(b.dataset.apSys, Number(b.dataset.apPos), b.dataset.apTyp);
-});
 $$('#scan-filter .scan-chip').forEach(chip => chip.addEventListener('click', () => {
   scanFilter = chip.dataset.filter;
   $$('#scan-filter .scan-chip').forEach(c => c.classList.toggle('aktiv', c === chip));

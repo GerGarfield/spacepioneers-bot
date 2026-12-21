@@ -36,12 +36,12 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 
 | Bereich | Was er tut |
 |---|---|
-| **Zentrale** | Planeten (Reserven, Energie, Schiffe, Bauaufträge), Flotten, Labor-Status; Bot-Steuerung; **Schnellaktionen** (Sammel-Saveflug, Spionage → NPC-4, Kolonisation, Minen-Check) |
+| **Zentrale** | Planeten (Reserven, Energie, Schiffe, Bauaufträge), Flotten, Labor-Status; Bot-Steuerung; **Planeten per Klick auswählen** (Startplanet für Schnellaktionen); **Schnellaktionen** (Sammel-Saveflug, Spionage → NPC-4, **NPC-Raid: 10× Mittlerer Frachter → NPC-4**, Kolonisation, Minen-Check) |
 | **Berichte** | Kampf- & Spionageberichte werden automatisch abgerufen + gespeichert (`berichte.json`) |
 | **Simulator** | Echte Spiel-Kampf-Simulation (durchschnitt aus bis zu 100 Durchläufen); Verteidiger direkt aus Spionagebericht; **⚡ Auto-Flottenstärke** (rechnet kleinste Menge mit ≥90 % Sieg + positiver Bilanz) |
 | **Warteschlange** | Explizite Queue für **Forschung / Gebäude / Schiffe / Verteidigung** — wird abgearbeitet, wenn Labor/Bauplatz/Werft frei; Unbezahlbares wird **gewartet**, nie übersprungen |
 | **Raids** | **Spionage-First** (Standard): Sonden → Bericht → echte Sieg-Simulation → Angriff nur bei Sieg ≥ Schwelle · alternativ klassischer Zeitplan-Modus (Recycler zuerst, Angriffsflotte trifft kurz vor den Recyclern ein) |
-| **Angriffsplan** | Geplante Ziele (NPC/KI/Spieler) mit Priorität + Cooldown, werden nur im Zeitplaner-Angriffsfenster ausgeführt |
+| **Angriffsplan** | **Eigene Planeten ankreuzen, die angreifen dürfen** — jeder markierte Planet fliegt automatisch den nächsten NPC-Ziel (Pos. 4) **im eigenen Umkreis**, nur im Zeitplaner-Angriffsfenster, pro Planet mit Cooldown + Saveflug-Reserve |
 | **Scanner** | Ganzes Universum: alle Planeten + Debris-Felder, echte Spielernamen, KI/Echt-Erkennung, Suche |
 | **Log** | Alle Aktionen live im Terminal |
 | **Einstellungen** | Alle Automatik-Schalter inkl. Verteidigungs-Regel, Sonden-Zielbestand, Verkaufschwellen · **Bot-Update (GitHub)** |
