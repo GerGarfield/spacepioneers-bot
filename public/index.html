@@ -114,6 +114,10 @@
     <div id="reiter-forschung" class="reiter-inhalt">
       <div class="panel"><div id="planung-forschung-kopf"></div></div>
       <div class="panel"><div id="planung-forschung-liste" class="tabelle"></div></div>
+      <div class="steuerleiste">
+        <button id="btn-forschplan-speichern" class="knopf knopf-cyan">💾 Auto-Forschungs-Plan speichern</button>
+        <span id="forschplan-status" class="klein-text"></span>
+      </div>
     </div>
     <div id="reiter-werft" class="reiter-inhalt">
       <div class="panel">
@@ -219,7 +223,7 @@
           <label>Saveflug ab <input type="time" id="ztp-sf-start" value="22:00"></label>
           <label>Saveflug bis <input type="time" id="ztp-sf-ende" value="08:00"></label>
         </div>
-        <div class="klein-text" style="margin-top:8px">Im Fenster startet der Bot für <b>jeden Planeten mit schiffbaren Schiffen</b> einen Saveflug zum weitesten eigenen Planeten. <b>15 Minuten nach Fenster-Ende</b> fliegen alle automatisch zurück. Fenster darf über Mitternacht laufen (z. B. 22:00 → 08:00).</div>
+        <div class="klein-text" style="margin-top:8px">Im Fenster startet der Bot für <b>jeden Planeten mit schiffbaren Schiffen</b> einen Saveflug zum weitesten eigenen Planeten — aber nur, wenn <b>Hin- und Rückflug (+ Puffer) bis zum Fenster-Ende</b> schaffen. Der Rückflug startet dann automatisch so, dass die Flotte <b>pünktlich zum Ende der Nachtruhe wieder zu Hause</b> ist. Fenster darf über Mitternacht laufen (z. B. 22:00 → 08:00).</div>
       </div>
     </div>
     <div class="steuerleiste" style="margin-top:12px">

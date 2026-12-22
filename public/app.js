@@ -753,6 +753,7 @@ let planungDaten = null;
 let planungPlanet = '';
 let planungWerftPlanet = '';
 let bauplanCache = {};   /* planetKey → [{ key, bis }] */
+let forschplanCache = [];   /* Array von Technologie-Keys, die der Bot automatisch forschen soll */
 
 function fmtDauer(s) {
   s = Math.round(s || 0);
@@ -794,6 +795,7 @@ async function ladePlanung() {
     }
     planungDaten = p;
     bauplanCache = normalizeBauPlan(c.bauPlan);
+    forschplanCache = Array.isArray(c.forschungsReihenfolge) ? c.forschungsReihenfolge.slice() : [];
     /* Planeten-Auswahllisten befüllen */
     const sel = $('#planung-planet');
     const vorher = planungPlanet;
@@ -912,12 +914,17 @@ function zeigePlanungForschung() {
     ? `<div class="klein-text">🔬 Labor: <b>${esc(fa.key || '?')}</b>${fa.fertigUm ? ' · fertig ' + fmtZeit(fa.fertigUm) : ''} — Bot forscht erst, wenn das Labor wieder frei ist (wird nie abgebrochen).</div>`
     : '<div class="klein-text" style="color:var(--gruen)">🔬 Labor frei — der Bot kann sofort forschen.</div>';
   $('#planung-forschung-liste').innerHTML = `<table class="daten">
-    <tr><th>Technologie</th><th>Stufe</th><th>Kosten (nächste Stufe)</th><th>Fehlen</th><th>Dauer</th></tr>
+    <tr><th>🤖 Auto</th><th>Technologie</th><th>Stufe</th><th>Kosten (nächste Stufe)</th><th>Fehlen</th><th>Dauer</th></tr>
     ${p.forschung.map(f => {
       const maxOk = f.max && f.stufe >= f.max;
+      const imPlan = forschplanCache.includes(f.key);
       const kostenStr = f.kosten ? `${fmt(f.kosten.metall)} M · ${fmt(f.kosten.kristall)} K · ${fmt(f.kosten.tritium)} T` : '—';
       const fehlenStr = f.fehlen ? `<span style="color:var(--rot)">${fmtFehlen(f.fehlen)}</span>` : '<span style="color:var(--gruen)">✔</span>';
+      const autoZelle = maxOk
+        ? '<span class="klein-text">—</span>'
+        : `<input type="checkbox" data-af="${esc(f.key)}" ${imPlan ? 'checked' : ''} title="Diese Technologie automatisch erforschen" style="width:auto;accent-color:var(--cyan)">`;
       return `<tr>
+        <td>${autoZelle}</td>
         <td>${f.icon || '🔬'} ${esc(f.name)}</td>
         <td>${f.stufe}${f.max ? ' / ' + f.max : ''}</td>
         <td class="klein-text">${maxOk ? '<span style="color:var(--gruen)">maximal</span>' : kostenStr}</td>
@@ -926,8 +933,25 @@ function zeigePlanungForschung() {
       </tr>`;
     }).join('')}
   </table>
-  <div class="klein-text" style="margin-top:6px">„Fehlen“ = Differenz zum Bestand des aktiven Planeten (${esc((p.planeten.find(x => x.key === p.aktiverPlanet) || {}).name || '?')}). Priorität der Auto-Forschung stellst du in ⚙ Einstellungen → Forschung ein.</div>`;
+  <div class="klein-text" style="margin-top:6px">„Fehlen“ = Differenz zum Bestand des aktiven Planeten (${esc((p.planeten.find(x => x.key === p.aktiverPlanet) || {}).name || '?')}). 🤖 <b>Haken setzen = der Bot forscht diese Technologie automatisch</b> (niedrigste Stufe zuerst, nur wenn das Labor frei und alles bezahlbar ist — sonst warten). Änderungen erst mit „💾 Auto-Forschungs-Plan speichern“ übernehmen.</div>`;
+  $('#planung-forschung-liste').querySelectorAll('[data-af]').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const k = chk.dataset.af;
+      const i = forschplanCache.indexOf(k);
+      if (chk.checked && i === -1) forschplanCache.push(k);
+      if (!chk.checked && i !== -1) forschplanCache.splice(i, 1);
+      $('#forschplan-status').textContent = '⚠️ Änderung noch nicht gespeichert — 💾 klicken';
+    });
+  });
 }
+
+$('#btn-forschplan-speichern').addEventListener('click', async () => {
+  try {
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forschungsReihenfolge: forschplanCache }) });
+    $('#forschplan-status').textContent = '✅ Auto-Forschungs-Plan gespeichert ' + new Date().toLocaleTimeString('de-DE');
+    melde('🔬 Auto-Forschungs-Plan gespeichert (' + forschplanCache.length + ' Technologien)');
+  } catch (e) { $('#forschplan-status').textContent = '⚠️ ' + e.message; }
+});
 
 function zeigePlanungWerft() {
   const p = planungDaten;
