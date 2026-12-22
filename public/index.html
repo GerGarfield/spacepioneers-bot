@@ -271,7 +271,7 @@
       <div class="panel">
         <h3>⚔ Angreifer</h3>
         <div class="feld">
-          <label>Eigene Flotte vom Planeten übernehmen</label>
+          <label for="sim-angreifer-planet">Startplanet · verfügbare Angriffsschiffe</label>
           <div class="steuerleiste">
             <select id="sim-angreifer-planet" style="flex:1"><option value="">— Planet wählen —</option></select>
             <button id="btn-sim-flotte-uebernehmen" class="knopf knopf-gruen">⚔ Flotte eintragen</button>
@@ -281,9 +281,11 @@
         <div id="sim-angreifer-felder"></div>
         <div class="steuerleiste">
           <label>Durchläufe: <input type="number" id="sim-durchlaeufe" value="50" min="1" max="100" style="width:70px"></label>
-          <button id="btn-sim-auto" class="knopf knopf-violett" title="Berechnet automatisch die richtige MFS-Menge">⚡ Auto-Flottenstärke</button>
+          <button id="btn-sim-auto" class="knopf knopf-violett">⚡ Flottenmix optimieren</button>
           <button id="btn-simulieren" class="knopf knopf-cyan">▶ Simulieren</button>
         </div>
+        <p class="klein-text">Optimieren nutzt nur die verfügbaren Schiffe des Startplaneten. „Simulieren“ rechnet mit den eingetragenen Mengen.</p>
+        <div id="sim-optimierung" role="status"></div>
       </div>
     </div>
     <div class="panel" id="sim-ergebnis-panel" style="display:none">

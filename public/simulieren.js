@@ -8,10 +8,12 @@ let letzterBerichtId = null; // Spionagebericht-Sim-Kontext
 let bernichtTyp = 'kampf';
 
 async function simInit() {
+  simZuruecksetzen();
   if (!katalog) {
     try { katalog = await api('/api/katalog'); } catch (e) { return; }
     baueAngreiferFelder();
   }
+  if ($('#sim-verteidiger-quelle').value === 'manuell' && !$('#v-metall')) manuelleVerteidigung();
   ladeAngreiferPlaneten();
   ladeBerichtWaehler();
 }
@@ -21,14 +23,41 @@ async function ladeAngreiferPlaneten() {
   const sel = $('#sim-angreifer-planet');
   if (!sel) return;
   try {
+    const konto = aktivesKontoId;
     const s = await api('/api/spielstand');
+    if (konto !== aktivesKontoId) return;
     const ps = s.planeten || [];
+    const vorher = sel.value;
+    const anzahl = p => Object.entries(p.schiffe || {}).reduce((n, [k, m]) => n + (katalog.schiffe[k]?.angriffErlaubt ? m : 0), 0);
     /* Planeten + deren Schiffbestand merken */
     sel.innerHTML = '<option value="">— Planet wählen —</option>' + ps.map(p =>
-      `<option value="${esc(p.key)}">🪐 ${esc(p.name)} (${esc(p.key)})</option>`).join('');
+      `<option value="${esc(p.key)}">🪐 ${esc(p.name)} · ${fmt(anzahl(p))} Schiffe (${esc(p.key)})</option>`).join('');
     sel._planeten = ps;
+    sel.value = ps.some(p => p.key === vorher) ? vorher : (s.aktiverPlanet || ps[0]?.key || '');
+    const f = s.forschung || {};
+    $('#sim-eigene-tech').textContent = `Waffen ${f.waffensystem || 0} · Schilde ${f.schildsysteme || 0} · Panzerung ${f.materialforschung || 0} · ${s.klasse || ''}`;
+    bestandAnzeigen();
   } catch (e) { /* ignore */ }
 }
+function simZuruecksetzen() {
+  letzteSim = null;
+  $('#sim-ergebnis-panel').style.display = 'none';
+  $('#sim-optimierung').textContent = '';
+}
+function bestandAnzeigen() {
+  const sel = $('#sim-angreifer-planet');
+  const planet = sel._planeten?.find(p => p.key === sel.value);
+  $$('input[data-schiff]').forEach(i => {
+    i.previousElementSibling.querySelector('.klein-text').textContent = `(${fmt(planet?.schiffe?.[i.dataset.schiff] || 0)} verfügbar)`;
+  });
+}
+$('#sim-angreifer-planet').addEventListener('change', () => {
+  simZuruecksetzen();
+  bestandAnzeigen();
+  $('#sim-flotte-hinweis').textContent = '';
+  $$('input[data-schiff]').forEach(i => { i.value = 0; });
+});
+$('#seite-simulator').addEventListener('input', simZuruecksetzen);
 const btnFlotteUebernehmen = document.getElementById('btn-sim-flotte-uebernehmen');
 if (btnFlotteUebernehmen) {
   btnFlotteUebernehmen.addEventListener('click', () => {
@@ -38,6 +67,7 @@ if (btnFlotteUebernehmen) {
     if (!pk) { melde('⚠️ Bitte Planet wählen'); return; }
     const planet = (sel._planeten || []).find(p => p.key === pk);
     if (!planet) return;
+    simZuruecksetzen();
     /* alle Schiffsfelder auf 0, dann Bestand des Planeten eintragen */
     $$('input[data-schiff]').forEach(i => { i.value = 0; });
     let eingetragen = 0;
@@ -54,9 +84,9 @@ if (btnFlotteUebernehmen) {
 
 /* ---------- Angreifer-Formular ---------- */
 function baueAngreiferFelder() {
-  const keys = Object.keys(katalog.schiffe).filter(k => katalog.schiffe[k].geschwindigkeit);
+  const keys = Object.keys(katalog.schiffe).filter(k => katalog.schiffe[k].angriffErlaubt);
   $('#sim-angreifer-felder').innerHTML = keys.map(k =>
-    `<div class="schiff-zeile"><span class="schiff-name">${esc(katalog.schiffe[k].name || k)} <span class="klein-text">(${esc(k)})</span></span><input type="number" min="0" data-schiff="${esc(k)}" value="${k === 'grosser_frachter' ? 10 : 0}"></div>`
+    `<div class="schiff-zeile"><span class="schiff-name">${esc(katalog.schiffe[k].name || k)} <span class="klein-text"></span></span><input type="number" min="0" data-schiff="${esc(k)}" value="0"></div>`
   ).join('');
 }
 
@@ -192,23 +222,39 @@ async function zurSimMitBericht(b) {
 async function ladeBerichtWaehler() {
   const sel = $('#sim-bericht-waehler');
   try {
-    const j = await api('/api/berichte?typ=spionage&limit=60');
+    const j = await api('/api/berichte?typ=spionage&limit=200');
+    const vorher = sel.value;
     sel.innerHTML = '<option value="">— Bericht wählen —</option>' + (j.berichte || []).map(b =>
       `<option value="${esc(b.id)}">${esc(b.titel || 'Spionage')} ${b.zielSys ? b.zielSys + ':' + b.zielPos : ''} ${new Date(b.zeit).toLocaleDateString('de-DE')}</option>`).join('');
+    sel.value = vorher;
+    if (!sel.value) letzterBerichtId = null;
   } catch (e) { /* ignore */ }
 }
 
 $('#sim-verteidiger-quelle').addEventListener('change', e => {
+  letzterBerichtId = null;
+  $('#sim-bericht-waehler').value = '';
+  $('#sim-verteidiger-felder').innerHTML = '';
   $('#sim-bericht-waehler').style.display = e.target.value === 'bericht' ? '' : 'none';
   if (e.target.value === 'bericht') ladeBerichtWaehler();
+  else manuelleVerteidigung();
 });
+function manuelleVerteidigung() {
+  const leer = daten => Object.fromEntries(Object.keys(daten).map(k => [k, 0]));
+  $('#sim-verteidiger-felder').innerHTML = `<div class="tech-zeile">${['metall', 'kristall', 'tritium'].map(k =>
+    `<label>${k}<input type="number" min="0" value="0" id="v-${k}"></label>`).join('')}</div>
+    <details><summary>Schiffe</summary>${schiffZeilen('v-schiff', leer(katalog.schiffe), katalog)}</details>
+    <details><summary>Verteidigung</summary>${schiffZeilen('v-def', leer(katalog.verteidigung), katalog)}</details>`;
+}
 $('#sim-bericht-waehler').addEventListener('change', async e => {
   const id = e.target.value;
+  letzterBerichtId = null;
+  $('#sim-verteidiger-felder').innerHTML = '';
   if (!id) return;
   try {
     const j = await api('/api/berichte?typ=spionage&limit=200');
     const b = (j.berichte || []).find(x => x.id === id);
-    if (!b || !b.bericht) return;
+    if (!b || !b.bericht || e.target.value !== id) return;
     letzterBerichtId = id;
     const r = b.bericht;
     const fl = r.flotte || {}, vd = r.verteidigung || {}, rs = r.ressourcen || {};
@@ -221,10 +267,10 @@ $('#sim-bericht-waehler').addEventListener('change', async e => {
 });
 
 function schiffZeilen(prefix, daten, kat) {
-  const keys = kat ? Object.keys(kat.schiffe) : Object.keys(daten || {});
+  const keys = prefix === 'v-def' ? kat.verteidigung : kat.schiffe;
   const eintraege = Object.keys(daten || {});
   if (!eintraege.length) return '<div class="klein-text">keine Daten</div>';
-  return eintraege.map(k => `<div class="schiff-zeile"><span class="schiff-name">${esc((kat && kat.schiffe[k] && kat.schiffe[k].name) || k)}</span><input type="number" data-${prefix}="${esc(k)}" value="${daten[k]}"></div>`).join('');
+  return eintraege.map(k => `<div class="schiff-zeile"><span class="schiff-name">${esc(keys[k]?.name || k)}</span><input type="number" min="0" data-${prefix}="${esc(k)}" value="${Number(daten[k]) || 0}"></div>`).join('');
 }
 
 function sammlle(prefix) {
@@ -235,11 +281,13 @@ function sammlle(prefix) {
 
 /* ---------- Simulation ---------- */
 $('#btn-simulieren').addEventListener('click', async () => {
+  simZuruecksetzen();
   const angreifer = { schiffe: {} };
   $$('input[data-schiff]').forEach(i => { const n = Number(i.value); if (n > 0) angreifer.schiffe[i.getAttribute('data-schiff')] = n; });
   if (!Object.keys(angreifer.schiffe).length) { melde('⚠️ Mindestens ein Angreifer-Schiff wählen'); return; }
   let eingabe;
   const quelle = $('#sim-verteidiger-quelle').value;
+  if (quelle === 'bericht' && !letzterBerichtId) return melde('⚠️ Erst Spionagebericht wählen');
   if (quelle === 'bericht' && letzterBerichtId) {
     eingabe = { ausBerichtId: letzterBerichtId, angreifer };
   } else {
@@ -276,16 +324,22 @@ function zeigeSimErgebnis(r) {
       <tr><th></th><th>Metall</th><th>Kristall</th><th>Tritium</th></tr>
       <tr><td>💰 Beute Ø</td><td>${fmt((r.beute || {}).metall)}</td><td>${fmt((r.beute || {}).kristall)}</td><td>${fmt((r.beute || {}).tritium)}</td></tr>
       <tr><td>🎖 Krieger-Bonus Ø</td><td>${fmt((r.kriegerBonus || {}).metall)}</td><td>${fmt((r.kriegerBonus || {}).kristall)}</td><td>${fmt((r.kriegerBonus || {}).tritium)}</td></tr>
-      <tr><td>💀 Verluste Angreifer Ø</td><td>${fmt((r.verlusteAngreifer || {}).metall)}</td><td>${fmt((r.verlusteAngreifer || {}).kristall)}</td><td>${fmt((r.verlusteAngreifer || {}).tritium)}</td></tr>
+      <tr><td>💀 Verluste Angreifer Ø</td><td>${fmt(r.wertVerlustAngreifer?.metall)}</td><td>${fmt(r.wertVerlustAngreifer?.kristall)}</td><td>${fmt(r.wertVerlustAngreifer?.tritium)}</td></tr>
       <tr><td>♻ Trümmerfeld Ø</td><td>${fmt((r.truemmerfeld || {}).metall)}</td><td>${fmt((r.truemmerfeld || {}).kristall)}</td><td>—</td></tr>
     </table>
     <p>Bilanz (Beute+Bonus − Verluste): <span class="${b >= 0 ? 'bilanz-pos' : 'bilanz-neg'}">${fmt(b)} RS</span> · mit Trümmern: <span class="${(r.bilanzMitTruemmern || 0) >= 0 ? 'bilanz-pos' : 'bilanz-neg'}">${fmt(r.bilanzMitTruemmern)} RS</span></p>
     <div class="klein-text">Überlebende Angreifer: ${Object.entries(r.angreiferUeberlebt || {}).map(([k, n]) => fmt(n) + '× ' + k).join(', ') || 'keine'}</div>`;
 }
 
-/* ---------- Auto-Flottenstärke (berechnet richtige MFS-Menge) ---------- */
+/* ---------- Flottenmix aus dem aktuellen Bestand ---------- */
 $('#btn-sim-auto').addEventListener('click', async () => {
+  simZuruecksetzen();
+  const planetKey = $('#sim-angreifer-planet').value;
+  const konto = aktivesKontoId;
+  const status = $('#sim-optimierung');
+  if (!planetKey) { status.textContent = 'Bitte einen Startplaneten wählen.'; return; }
   const quelle = $('#sim-verteidiger-quelle').value;
+  if (quelle === 'bericht' && !letzterBerichtId) { status.textContent = 'Bitte einen Spionagebericht wählen.'; return; }
   let body;
   if (quelle === 'bericht' && letzterBerichtId) {
     body = { ausBerichtId: letzterBerichtId };
@@ -297,25 +351,37 @@ $('#btn-sim-auto').addEventListener('click', async () => {
         ressourcen: { metall: Number(($('#v-metall') || {}).value || 0), kristall: Number(($('#v-kristall') || {}).value || 0), tritium: Number(($('#v-tritium') || {}).value || 0) }
       }
     };
-    if (!Object.keys(body.verteidiger.schiffe).length && !Object.keys(body.verteidiger.verteidigung).length) {
+    if (!Object.keys(body.verteidiger.schiffe).length && !Object.keys(body.verteidiger.verteidigung).length && !Object.values(body.verteidiger.ressourcen).some(n => n > 0)) {
       melde('⚠️ Erst Verteidiger wählen oder Spionagebericht laden'); return;
     }
   }
   try {
-    melde('⚡ Berechne Flottenstärke… (kann ein paar Sekunden dauern)');
+    body.planetKey = planetKey;
+    body.durchlaeufe = Number($('#sim-durchlaeufe').value) || 50;
+    $('#btn-sim-auto').disabled = true;
+    status.textContent = 'Vergleiche Flotten aus deinem Bestand…';
     const r = await api('/api/simulieren/empfehlung', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) { melde('⚠️ ' + (r.grund || 'Empfehlung fehlgeschlagen')); return; }
-    /* Eingabe setzen und simulieren */
-    const feld = document.querySelector('input[data-schiff="' + r.schiff + '"]');
-    if (feld) { feld.value = r.anzahl; $$('input[data-schiff]').forEach(i => { if (i !== feld) i.value = 0; }); }
-    melde((r.sicher ? '✅ ' : '⚠️ ') + r.hinweis);
-    $('#btn-simulieren').click();
-  } catch (e) { melde('⚠️ ' + e.message); }
+    if (konto !== aktivesKontoId || !status.textContent) return;
+    if (!r.ok) {
+      status.textContent = '⚠️ ' + r.grund;
+      ladeAngreiferPlaneten();
+      return;
+    }
+    $$('input[data-schiff]').forEach(i => { i.value = r.schiffe[i.dataset.schiff] || 0; });
+    const mix = Object.entries(r.schiffe).map(([k, n]) => `${fmt(n)}× ${katalog.schiffe[k].name}`).join(', ');
+    $('#sim-flotte-hinweis').textContent = 'Empfehlung aus dem aktuellen Bestand: ' + mix;
+    const flug = r.flug ? `Flug: ${fmtDauer(r.flug.flugzeit)} je Strecke · ${fmt(r.flug.tritium)} Tritium gesamt` : 'Ohne Strecke: Flugkosten nicht berücksichtigt';
+    status.innerHTML = `<b>${esc(r.planetName)} · ${esc(mix)}</b><br>${r.varianten} Varianten aus ${r.typen} Typen · ${r.ergebnis.durchlaeufe} Durchläufe im Finale<br>${flug} · Netto: <b>${fmt(r.netto)} RS</b><br>${r.sicher ? '✅' : '⚠️'} ${esc(r.hinweis)}`;
+    letzteSim = r.ergebnis;
+    zeigeSimErgebnis(letzteSim);
+    ladeAngreiferPlaneten();
+  } catch (e) { status.textContent = '⚠️ ' + e.message; }
+  finally { $('#btn-sim-auto').disabled = false; }
 });
 
 /* ---------- Raid aus Simulation ---------- */
 const RAID_TAGE = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']];
-function raidHeuteTag() { return RAID_TAGE[(['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa']).indexOf(String(new Date().getDay()))][0]; }
+function raidHeuteTag() { return ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'][new Date().getDay()]; }
 
 $('#btn-raid-aus-sim').addEventListener('click', () => {
   if (!letzteSim) { melde('⚠️ Erst simulieren'); return; }
@@ -329,7 +395,7 @@ $('#btn-raid-aus-sim').addEventListener('click', () => {
       <label>Recycler-Geschw. %<input type="number" id="raid-recycler-prozent" value="100" min="10" max="100"></label>
       <label>Angriffs-Geschw. %<input type="number" id="raid-angriff-prozent" value="100" min="10" max="100"></label>
     </div>
-    <label>Startplanet<input type="text" id="raid-startplanet" placeholder="sys_42_11:6" value="sys_42_11:6"></label>
+    <label>Startplanet<input type="text" id="raid-startplanet" placeholder="sys_42_11:6" value="${esc($('#sim-angreifer-planet').value)}"></label>
     <label>Name<input type="text" id="raid-name" placeholder="optional"></label>
     <fieldset class="raid-zp-feld">
       <legend>🕵 Ablauf</legend>

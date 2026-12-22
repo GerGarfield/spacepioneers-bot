@@ -221,6 +221,7 @@ $('#konto-waehler').addEventListener('change', async e => {
     await ladeKontenUI();
     if ($('#seite-berichte').classList.contains('aktiv')) ladeBerichte();
     if ($('#seite-planung').classList.contains('aktiv')) ladePlanung();
+    if ($('#seite-simulator').classList.contains('aktiv')) simInit();
     ladeStatus(); ladeZentrale();
   } catch (err) { melde('⚠️ ' + err.message); }
 });

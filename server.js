@@ -14,6 +14,7 @@ const gameData = require('./lib/game-data');
 const { GameClient, anmelden } = require('./lib/game-client');
 const { Bot } = require('./lib/bot');
 const berichteFactory = require('./lib/berichte');
+const flottenEmpfehlung = require('./lib/flotten-empfehlung');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
 const updater = require('./lib/updater');
@@ -641,8 +642,10 @@ async function apiHandler(req, res, url) {
     try {
       const g = apiVon(k0);
       const schiffe = g.schiffDaten();
+      const angriffsTypen = new Set(g.angriffsTypen());
       const out = {};
       for (const kk in schiffe) out[kk] = {
+        angriffErlaubt: angriffsTypen.has(kk),
         name: schiffe[kk].name || kk,
         geschwindigkeit: schiffe[kk].geschwindigkeit || null,
         kosten: schiffe[kk].kosten || null,
@@ -668,48 +671,42 @@ async function apiHandler(req, res, url) {
     const k = k0;
     try {
       const b = await leseBody(req);
-      let verteidiger = b.verteidiger;
+      const g = apiVon(k);
+      const sp = k.client.zustand?.spieler?.[k.client.ich?.spielerId];
+      const planetKey = b.planetKey || sp?.aktiverPlanet;
+      if (!k.client.verbunden || !sp?.planeten || !Object.hasOwn(sp.planeten, planetKey)) {
+        return json(res, 400, { fehler: 'Kein aktueller Bestand – bitte verbinden und eigenen Startplaneten wählen.' });
+      }
+      const planet = sp.planeten[planetKey];
+      let verteidiger = b.verteidiger, dist = null, fehlt = [];
       if (b.ausBerichtId && !verteidiger) {
         const liste = k.berichte.hole('spionage', 200);
         const msg = liste.find(x => x.id === b.ausBerichtId);
         if (!msg) return json(res, 404, { fehler: 'Bericht nicht gefunden' });
-        const v = apiVon(k).ausSpionage({ typ: 'spionage', zielBesitzer: msg.zielBesitzer, bericht: msg.bericht });
-        verteidiger = { schiffe: v.schiffe, verteidigung: v.verteidigung, tech: v.tech || { waffen: 0, schild: 0, panzerung: 0 }, krieger: !!v.krieger, ressourcen: v.ressourcen };
+        verteidiger = g.ausSpionage(msg);
+        fehlt = Object.keys(verteidiger.fehlt || {}).filter(key => verteidiger.fehlt[key]);
+        if (msg.zielSys && msg.zielPos) dist = g.dist(planetKey, msg.zielSys, msg.zielPos);
       }
       if (!verteidiger) return json(res, 400, { fehler: 'verteidiger oder ausBerichtId erforderlich' });
-      let eigeneTech = b.eigeneTech;
-      if (!eigeneTech) {
-        const id = k.client.ich && k.client.ich.spielerId;
-        const sp = id && k.client.zustand ? k.client.zustand.spieler[id] : null;
-        const f = (sp && sp.forschung) || {};
-        eigeneTech = { waffen: f.waffensystem || 0, schild: f.schildsysteme || 0, panzerung: f.materialforschung || 0 };
-      }
-      const g = apiVon(k);
-      const laufZahlen = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500];
-      let bestes = null;
-      for (const n of laufZahlen) {
-        const r = g.simulieren({
-          angreifer: { schiffe: { grosser_frachter: n }, tech: eigeneTech, krieger: true },
-          verteidiger
-        }, 25);
-        if (!r.ok) continue;
-        const quote = r.quoten.angreifer;
-        const gut = quote >= 0.9 && r.bilanzMitTruemmern > 0;
-        if (!bestes || quote > bestes.quote) bestes = { n, quote, bilanz: r.bilanzMitTruemmern, gut };
-        if (gut) { bestes = { n, quote, bilanz: r.bilanzMitTruemmern, gut: true }; break; }
-      }
-      if (!bestes) return json(res, 200, { ok: false, grund: 'Simulation nicht möglich' });
-      return json(res, 200, {
-        ok: true,
-        schiff: 'grosser_frachter',
-        anzahl: bestes.n,
-        siegquote: Math.round(bestes.quote * 100),
-        bilanz: bestes.bilanz,
-        sicher: bestes.gut,
-        hinweis: bestes.gut
-          ? bestes.n + '× MFS erreichen ≥ 90 % Siegquote bei positiver Bilanz.'
-          : 'Auch mit 500 MFS keine sichere Siegquote — Verteidiger zu stark. Manuell nachrüsten (Zerstörer/Imperialkreuzer).'
-      });
+      const f = sp.forschung || {};
+      const tech = { waffen: f.waffensystem || 0, schild: f.schildsysteme || 0, panzerung: f.materialforschung || 0 };
+      if (k.simuliert) return json(res, 409, { fehler: 'Flottenberechnung läuft bereits.' });
+      k.simuliert = true;
+      try {
+        const r = await flottenEmpfehlung(g, { verteidiger, tech, krieger: sp.klasse === 'krieger',
+          planet, dist: Number.isFinite(dist) ? dist : null, durchlaeufe: b.durchlaeufe });
+        const aktuell = k.client.zustand?.spieler?.[k.client.ich?.spielerId]?.planeten?.[planetKey];
+        if (r.ok && (!k.client.verbunden || !aktuell ||
+            Object.entries(r.schiffe).some(([key, n]) => n > (aktuell.schiffe?.[key] || 0)) ||
+            r.flug?.tritium > (aktuell.ressourcen?.tritium || 0))) {
+          return json(res, 409, { fehler: 'Bestand hat sich geändert. Bitte neu berechnen.' });
+        }
+        if (r.ok && fehlt.length) {
+          r.sicher = false;
+          r.hinweis = 'Unvollständige Spionage – als 0 angenommen: ' + fehlt.join(', ');
+        }
+        return json(res, 200, { ...r, planetKey, planetName: planet.name });
+      } finally { k.simuliert = false; }
     } catch (e) { return json(res, 500, { fehler: e.message }); }
   }
 
