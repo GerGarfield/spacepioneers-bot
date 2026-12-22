@@ -203,7 +203,7 @@
   <section id="seite-zeitplaner" class="seite">
     <div class="panel">
       <h3>⏰ Zeitplaner</h3>
-      <p class="hinweis-text">Steuert den Bot-Rhythmus: <b>⚔️ Angriffsfenster</b> pro Wochentag (angegriffen wird nur da, und jeder Angriff ist vor dem Ende wieder zu Hause), <b>🌙 Nachtpause</b> (keine Angriffe/Kolonisationen) und <b>🛟 geplanter Saveflug</b> — dann werden <b>jede Planeten</b> evakuiert, bis zur eingestellten Uhrzeit, danach fliegen alle automatisch zurück.</p>
+      <p class="hinweis-text">Lege die Angriffszeiten pro Wochentag und die tägliche Nachtruhe fest. Beim Sammel-Saveflug ist die Rückkehr bereits in der Dauer enthalten.</p>
       <div class="steuerleiste">
         <label class="check-zeile" style="margin:0"><input type="checkbox" id="ztp-aktiv"> <b>Zeitplaner aktiv</b> (sonst gelten die normalen Regeln rund um die Uhr)</label>
       </div>
@@ -218,12 +218,14 @@
         <div class="klein-text" style="margin-top:6px">Ein Angriff wird nur gestartet, wenn <b>Hinflug + Rückflug</b> noch vor „Alle Flüge zuhause“ fertig sind. Eigene manuelle Raids werden nie angefasst.</div>
       </div>
       <div class="panel">
-        <h3>🛟 Geplanter Saveflug (Nachtfenster)</h3>
+        <h3>🌙 Sammel-Saveflug zur Nachtruhe</h3>
         <div class="ztp-saveflug">
           <label>Saveflug ab <input type="time" id="ztp-sf-start" value="22:00"></label>
-          <label>Saveflug bis <input type="time" id="ztp-sf-ende" value="08:00"></label>
+          <label>Zurück bis <input type="time" id="ztp-sf-ende" value="08:00"></label>
         </div>
-        <div class="klein-text" style="margin-top:8px">Im Fenster startet der Bot für <b>jeden Planeten mit schiffbaren Schiffen</b> einen Saveflug zum weitesten eigenen Planeten — aber nur, wenn <b>Hin- und Rückflug (+ Puffer) bis zum Fenster-Ende</b> schaffen. Der Rückflug startet dann automatisch so, dass die Flotte <b>pünktlich zum Ende der Nachtruhe wieder zu Hause</b> ist. Fenster darf über Mitternacht laufen (z. B. 22:00 → 08:00).</div>
+        <p id="ztp-dauer" class="klein-text"></p>
+        <div class="klein-text">Ein Start pro Nacht für alle flugfähigen Schiffe zu Hause. Planeten mit zu wenig Tritium werden übersprungen. Das Spiel bringt die Flotten automatisch zurück. Bei spätem Start zählt die Restzeit, abgerundet auf 10 Minuten (mindestens 60).</div>
+        <p id="ztp-nachtflug" role="status"></p>
       </div>
     </div>
     <div class="steuerleiste" style="margin-top:12px">

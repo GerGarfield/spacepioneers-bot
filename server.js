@@ -442,7 +442,7 @@ async function apiHandler(req, res, url) {
       punkte: sp && sp.punkte ? sp.punkte.gesamt : null,
       verbunden: k.client.verbunden,
       version: k.client.version || (k.client.zustand ? k.client.zustand.version : null),
-      bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf } : null,
+      bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf, nachtflug: k.bot.state.nachtflug } : null,
       raidAktiv: raid.lade().filter(r => r.status === 'aktiv' && (r.konto || null) === k.id).length,
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
@@ -912,7 +912,10 @@ async function apiHandler(req, res, url) {
 
     if (methode === 'POST' && p === '/api/aktion/sammel-saveflug') {
       const b = await leseBody(req);
-      const minuten = Math.max(5, Math.min(1440, Number(b.minuten) || 60));
+      const minuten = Number(b.minuten);
+      if (!Number.isInteger(minuten) || minuten < 60 || minuten > 2880 || minuten % 10 !== 0) {
+        return json(res, 400, { fehler: '60 bis 2880 Minuten in 10-Minuten-Schritten angeben.' });
+      }
       try {
         const r = await k.client.befehl('sammelsaveflug', { minuten });
         return json(res, 200, r);

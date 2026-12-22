@@ -50,6 +50,7 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 
 - Angriff nur auf **NPC-Position-4** („Unbekannt"), immer **genau 10 Mittlere Frachtschiffe**, nie auf Spieler
 - **1 Freier Flottenplatz bleibt immer** als Saveflug-Reserve
+- **Nachtruhe:** Zeitplaner und Saveflüge aktivieren, Start und Rückkehr einstellen. Ein Sammel-Saveflug pro Konto und Nacht sichert alle verfügbaren Schiffe auf Planeten mit genug Tritium. Das Spiel übernimmt die Rückkehr (21:00–04:30 = 450 Minuten). Bei verspätetem Start wird die Restzeit auf 10 Minuten abgerundet, unter 60 Minuten entfällt der Start. Laufende Sammelflüge zählen bereits für die Nacht. Übersprungene Planeten stehen im Zeitplaner und im Log.
 - Bei incoming attack: Saveflug aller Schiffe auf den weitesten unbedrohten Planeten, Rückflug 15 min nach Impact
 - Forschung nur **Waffensystem / Schildsysteme / Materialforschung**, nur wenn Labor frei, nie Abbrechen
 - Bau: max. 1 Bezahlbares pro Kolonie pro Lauf; Alpha nur Werft/Produktionsanlage (Ziel Lv. 6)

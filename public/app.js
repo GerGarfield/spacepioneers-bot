@@ -229,6 +229,8 @@ async function ladeStatus() {
     const s = await api('/api/status');
     $('#led-verbindung').className = 'led ' + (s.verbunden ? 'aktiv' : 'fehler');
     const b = s.bot || {};
+    $('#ztp-nachtflug').textContent = b.nachtflug?.bis > Date.now() ? b.nachtflug.text :
+      (!s.verbunden || !s.bot || b.gestoppt || b.pausiert ? 'Für den automatischen Start muss der Bot laufen und verbunden sein.' : '');
     $('#led-bot').className = 'led ' + (!b.gestoppt ? (b.pausiert ? 'warn' : 'aktiv') : '');
     $('#spieler-info').textContent = s.spielerName ? s.spielerName + (s.punkte != null ? ' · ' + fmt(s.punkte) + ' P' : '') : '— nicht verbunden —';
     $('#bot-status').textContent = b.gestoppt ? 'Bot gestoppt' : (b.pausiert ? 'Bot pausiert' : 'Bot aktiv · letzter Lauf ' + (b.letzterLauf ? new Date(b.letzterLauf).toLocaleTimeString('de-DE') : '—'));
@@ -255,11 +257,17 @@ function aktionZeige(text, gut) {
   $('#aktionen-ergebnis').innerHTML = `<span style="color:${gut ? 'var(--gruen, #34d399)' : 'var(--rot, #fb7185)'}">${esc(text)}</span>`;
 }
 $('#btn-aktion-sammel-saveflug').addEventListener('click', async () => {
-  if (!confirm('Sammel-Saveflug starten? Alle Flotten werden in einem Zug gesichert.')) return;
-  const minuten = Number(prompt('Sammelflug: wie viele Minuten ins Ziel? (5–1440)', '60')) || 60;
+  const eingabe = prompt('Sammel-Saveflug für alle Planeten: Gesamtdauer bis zur Rückkehr (60–2880 Minuten, 10er-Schritte)', '60');
+  if (eingabe === null) return;
+  const minuten = Number(eingabe);
+  if (!Number.isInteger(minuten) || minuten < 60 || minuten > 2880 || minuten % 10) {
+    return aktionZeige('⚠️ Bitte 60–2880 Minuten in 10er-Schritten eingeben.', false);
+  }
+  if (!confirm(`Alle flugfähigen Schiffe auf Planeten mit genug Tritium für ${minuten} Minuten sichern?`)) return;
   try {
     const r = await api('/api/aktion/sammel-saveflug', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ minuten }) });
-    aktionZeige(r.ok === true ? '🚨 Sammel-Saveflug gestartet (' + minuten + ' min)' : '⚠️ ' + (r.grund || 'abgelehnt'), r.ok === true);
+    const fehlt = r.uebersprungen?.length ? ' · Übersprungen: ' + r.uebersprungen.join(', ') : '';
+    aktionZeige(r.ok === true ? '🚨 Sammel-Saveflug gestartet (' + minuten + ' min)' + fehlt : '⚠️ ' + (r.grund || 'abgelehnt'), r.ok === true);
   } catch (e) { aktionZeige('⚠️ ' + e.message, false); }
 });
 $('#btn-aktion-spionage').addEventListener('click', async () => {
@@ -475,8 +483,8 @@ const CONFIG_SECTIONS = [
     ['kaufSchwelle.tritium', 'Kaufschwelle Tritium', 'number']
   ] },
   { id: 'savefluege', icon: '🚨', titel: '🚨 Saveflüge', felder: [
-    ['savefluege', 'Saveflüge bei Bedrohung aktiv', 'bool'],
-    ['saveflugStufen', 'Reserve-Schwellen in % (kommagetrennt)', 'liste']
+    ['savefluege', 'Saveflüge bei Bedrohung und Sammel-Saveflug nach Zeitplan', 'bool'],
+    ['saveflugStufen', 'Geschwindigkeiten bei Bedrohung in % (kommagetrennt)', 'liste']
   ] },
   { id: 'zugang', icon: '🔐', titel: '🔐 Zugangsdaten', sonder: 'zugang', felder: [] },
   { id: 'system', icon: '⚙', titel: '⚙ System', felder: [

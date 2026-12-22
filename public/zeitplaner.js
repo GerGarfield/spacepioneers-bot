@@ -16,6 +16,7 @@ const ZTP_STANDARD = {
 
 let ztpDaten = JSON.parse(JSON.stringify(ZTP_STANDARD));
 let ztpTimer = null;
+let ztpSaveAktiv = false;
 
 function ztpKopie(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -23,6 +24,7 @@ async function ztpInit() {
   try {
     const j = await api('/api/config');
     const cfg = j.config || j || {};
+    ztpSaveAktiv = !!cfg.savefluege;
     if (cfg.zeitplaner) ztpDaten = Object.assign(ztpKopie(ZTP_STANDARD), cfg.zeitplaner);
   } catch (e) { /* Defaults behalten */ }
   ztpZeige();
@@ -46,7 +48,21 @@ function ztpZeige() {
   }
   $('#ztp-sf-start').value = (ztpDaten.saveflug || {}).start || '22:00';
   $('#ztp-sf-ende').value = (ztpDaten.saveflug || {}).ende || '08:00';
+  ztpDauer();
 }
+
+function ztpDauer() {
+  const start = ztpMin($('#ztp-sf-start').value);
+  const ende = ztpMin($('#ztp-sf-ende').value);
+  const dauer = (ende - start + 1440) % 1440;
+  const minuten = dauer - dauer % 10;
+  $('#ztp-dauer').textContent = !ztpSaveAktiv ? 'Saveflüge sind in den Einstellungen ausgeschaltet.' :
+    !dauer ? 'Kein Nachtfenster eingestellt.' :
+    minuten < 60 ? 'Zu kurz: Für den Sammel-Saveflug sind mindestens 60 Minuten nötig.' :
+    `Geplante Flugdauer: ${minuten} Minuten` + (dauer % 10 ? ` · Rückkehr ${dauer % 10} Minuten früher` : '');
+}
+$('#ztp-sf-start').addEventListener('input', ztpDauer);
+$('#ztp-sf-ende').addEventListener('input', ztpDauer);
 
 $('#ztp-speichern').addEventListener('click', async () => {
   ztpDaten.aktiv = $('#ztp-aktiv').checked;
@@ -93,7 +109,7 @@ function ztpStatusZeige() {
   const phase = imAngriff
     ? `<span class="ztp-phase angriff">⚔️ ANGRIFFSFENSTER</span> bis ${esc(ang.ende)} Uhr — Angriffe nur noch mit garantierten Rückflug davor.`
     : (imSave
-      ? `<span class="ztp-phase saveflug">🛟 SAVEFLUG-FENSTER</span> bis ${esc(sf.ende)} Uhr — jeder Planet wird evakuiert, danach (+15 min) Rückflug.`
+      ? `<span class="ztp-phase saveflug">🌙 NACHTRUHE</span> bis ${esc(sf.ende)} Uhr`
       : '<span class="ztp-phase nachtpause">🌙 NACHTPAUSE</span> — keine Angriffe, keine Kolonisationen.');
   /* nächste Umschaltung berechnen */
   const kandi = [];
@@ -105,8 +121,8 @@ function ztpStatusZeige() {
   };
   if (aS != null) kandi.push({ d: tsHeute(Math.floor(aS / 60), aS % 60), t: '⚔️ Angriffsfenster startet' });
   if (aE != null) kandi.push({ d: tsHeute(Math.floor(aE / 60), aE % 60), t: '🏠 Angriffs-Ende (alle zurück)' });
-  if (sS != null) kandi.push({ d: tsHeute(Math.floor(sS / 60), sS % 60), t: '🛟 Saveflug startet' });
-  if (sE != null) kandi.push({ d: tsHeute(Math.floor(sE / 60), sE % 60), t: '🛟 Saveflug-Ende → Rückflug' });
+  if (sS != null && sS !== sE) kandi.push({ d: tsHeute(Math.floor(sS / 60), sS % 60), t: '🌙 Beginn der Nachtruhe' });
+  if (sE != null && sS !== sE) kandi.push({ d: tsHeute(Math.floor(sE / 60), sE % 60), t: '🏠 Ende der Nachtruhe' });
   kandi.sort((a, b) => a.d - b.d);
   const naechste = kandi[0];
   el.innerHTML = phase + (naechste ? `<div class="klein-text" style="margin-top:4px">Nächste Umschaltung: ${naechste.t} — ${naechste.d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr</div>` : '');
