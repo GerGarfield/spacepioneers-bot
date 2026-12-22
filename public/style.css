@@ -398,10 +398,13 @@ input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow
 
 /* ---------- Bedrohungen: Banner + Symbole ---------- */
 .bedrohung-banner {
-  background: rgba(251,113,133,.12); border: 1px solid var(--rot); border-radius: 8px;
+  background: #351827; border: 1px solid var(--rot); border-radius: 8px;
   padding: 10px 14px; margin-bottom: 10px; font: 12px var(--mono); color: var(--rot);
-  animation: bedrohung-puls 1.4s infinite;
+  line-height: 1.7; overflow-wrap: anywhere;
 }
+#bedrohung-banner { position: sticky; top: 6px; z-index: 8; max-height: 32vh; overflow: auto; box-shadow: 0 0 16px rgba(251,113,133,.35); }
+.bedrohung-banner .warn-details { color: #ffe2e6; }
+.bedrohung-banner .warn-zeile + .warn-zeile { margin-top: 5px; border-top: 1px solid #884756; }
 @keyframes bedrohung-puls { 50% { background: rgba(251,113,133,.25); box-shadow: 0 0 16px rgba(251,113,133,.35); } }
 .bedrohung-badge { display: inline-block; font-size: 15px; animation: bedrohung-puls 1s infinite; vertical-align: middle; }
 .planet-karte.unter-angriff { border-color: var(--rot); box-shadow: 0 0 12px rgba(251,113,133,.3); }

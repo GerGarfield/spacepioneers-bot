@@ -52,11 +52,12 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 - Angriff nur auf **NPC-Position-4** („Unbekannt"), immer **genau 10 Mittlere Frachtschiffe**, nie auf Spieler
 - **1 Freier Flottenplatz bleibt immer** als Saveflug-Reserve
 - **Nachtruhe:** Zeitplaner und Saveflüge aktivieren, Start und Rückkehr einstellen. Ein Sammel-Saveflug pro Konto und Nacht sichert alle verfügbaren Schiffe auf Planeten mit genug Tritium. Das Spiel übernimmt die Rückkehr (21:00–04:30 = 450 Minuten). Bei verspätetem Start wird die Restzeit auf 10 Minuten abgerundet, unter 60 Minuten entfällt der Start. Laufende Sammelflüge zählen bereits für die Nacht. Übersprungene Planeten stehen im Zeitplaner und im Log.
-- Bei incoming attack: Saveflug aller Schiffe auf den weitesten unbedrohten Planeten, Rückflug 15 min nach Impact
+- **Einstellungen → Saveflüge:** Notfallstart standardmäßig spätestens 30 Sekunden vor dem Einschlag (3 Sekunden Vorlauf für Wechsel und Netz), Rückruf 3 Minuten **nach dem Einschlag**. Der Rückflug dauert nochmals so lange wie der bisherige Hinflug. Bei nahen Wellen verschiebt sich der Rückruf. Voraussetzung: laufender, verbundener Bot, freier Platz und bezahlbare Route. Spät erkannte Angriffe lösen sofort einen Versuch aus.
+- **Warnungen:** Oben auf jeder Seite stehen Zielplanet, Angreifer, Ankunft, Restzeit und Schutzstatus. Zusätzlich sind betroffene Planetenkarten markiert. Spionage löst keinen Saveflug aus. Unter Einstellungen → Saveflüge gibt es eine lokale Vorschau.
 - Forschung nur **Waffensystem / Schildsysteme / Materialforschung**, nur wenn Labor frei, nie Abbrechen
 - Bau: max. 1 Bezahlbares pro Kolonie pro Lauf; Alpha nur Werft/Produktionsanlage (Ziel Lv. 6)
 - Meldung nur bei Beute/Aktion/Bedrohung/neuem Blocker — sonst Stille
-- Harte Befehls-Whitelist im Client: nur `planetWechseln, angriff, transport, saveflug, recyclen, bauen, forschen, spionage, kolonisieren, verteidigungBauen, minenLeistung, sammelsaveflug, anPostenVerkaufen, schiffeBauen`
+- Befehls-Whitelist im Client. `flugAbbrechen` ist ausschließlich intern für eindeutig zugeordnete Notfall-Hinflüge freigegeben, nicht über die allgemeine Flotten-API.
 
 ## Automatik-Module (pro Lauf)
 

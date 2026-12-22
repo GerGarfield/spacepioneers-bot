@@ -222,6 +222,7 @@ $('#konto-waehler').addEventListener('change', async e => {
     if ($('#seite-berichte').classList.contains('aktiv')) ladeBerichte();
     if ($('#seite-planung').classList.contains('aktiv')) ladePlanung();
     if ($('#seite-simulator').classList.contains('aktiv')) simInit();
+    if ($('#seite-einstellungen').classList.contains('aktiv')) ladeConfig();
     ladeStatus(); ladeZentrale();
   } catch (err) { melde('⚠️ ' + err.message); }
 });
@@ -229,7 +230,10 @@ $('#konto-waehler').addEventListener('change', async e => {
 /* ---------- Status-Polling ---------- */
 async function ladeStatus() {
   try {
+    const konto = aktivesKontoId;
     const s = await api('/api/status');
+    if (konto && konto !== aktivesKontoId) return;
+    zeigeWarnungen(s);
     $('#led-verbindung').className = 'led ' + (s.verbunden ? 'aktiv' : 'fehler');
     const b = s.bot || {};
     $('#ztp-nachtflug').textContent = b.nachtflug?.bis > Date.now() ? b.nachtflug.text :
@@ -334,6 +338,41 @@ if (btnDatenUpdate) {
 const RES_ICON = { metall: '🪨', kristall: '💎', tritium: '☄' };
 
 /* Bedrohungs-Hilfe: Symbole + Banner für Planeten unter Angriff/Spionage */
+function warnHtml(s, demo = false) {
+  const uhr = ms => new Date(ms).toLocaleTimeString('de-DE', { hour12: false });
+  const aus = !s.verbunden || !s.config?.savefluege || !s.bot || s.bot.gestoppt || s.bot.pausiert;
+  const zeilen = [];
+  for (const [pk, liste] of Object.entries(s.bedrohungen || {})) {
+    for (const f of liste) {
+      const spionage = f.zweck === 'spionage';
+      const sek = Math.max(0, Math.ceil((f.ankunft - s.spielzeit) / 1000));
+      const rest = `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')} min`;
+      const schiffe = Object.entries(f.schiffe || {}).filter(([, n]) => n > 0).map(([k, n]) => `${fmt(n)}× ${esc(k)}`).join(', ');
+      const flug = s.notfallfluege?.find(x => x.planetKey === pk);
+      let save = '';
+      if (!spionage) {
+        if (aus) save = '⚠ Notfall-Automatik inaktiv';
+        else if (flug) save = '🛟 Saveflug unterwegs · Rückruf geplant ' + uhr(flug.rueckAbTs);
+        else if (s.saveFehler?.[pk]) save = '⚠ ' + esc(s.saveFehler[pk]);
+        else save = '🛟 Start geplant bis ' + uhr(f.ankunft - s.config.saveVorlaufSekunden * 1000);
+      }
+      zeilen.push(`<div class="warn-zeile"><b>${spionage ? '🕵️ SPIONAGE' : '🚨 ANGRIFF'} → ${esc(f.planet)} (${esc(pk)}) · in ${rest}</b>
+        <div class="warn-details">Von ${esc(f.besitzer)} · Ankunft ${uhr(f.ankunft)}${schiffe ? ' · ' + schiffe : ''}${save ? '<br>' + save : ''}</div></div>`);
+    }
+  }
+  for (const flug of s.notfallfluege || []) {
+    if (s.bedrohungen?.[flug.planetKey]?.some(f => f.zweck === 'angriff')) continue;
+    zeilen.push(`<div class="warn-zeile">🛟 Notfallflug ${esc(flug.planetKey)} · ${aus ? 'Automatik inaktiv' : flug.fehler ? 'Rückruf fehlgeschlagen' : 'Rückruf geplant ' + uhr(flug.rueckAbTs)}</div>`);
+  }
+  return (demo ? '<b>VORSCHAU · KEIN ECHTER ANGRIFF</b>' : '') + zeilen.join('');
+}
+function zeigeWarnungen(s) {
+  const banner = $('#bedrohung-banner');
+  const html = warnHtml(s);
+  if (banner.innerHTML !== html) banner.innerHTML = html;
+  banner.style.display = html ? '' : 'none';
+}
+
 function bedrohungInfo(s) {
   const bd = s.bedrohungen || {};
   const out = { jePlanet: {}, alle: [] };
@@ -356,16 +395,9 @@ function bedrohungInfo(s) {
 async function ladeZentrale() {
   try {
     const s = await api('/api/spielstand');
-    if (s.leer) { $('#planeten-raster').innerHTML = '<div class="panel">Noch kein Spielstand — bitte anmelden.</div>'; $('#bedrohung-banner').style.display = 'none'; return; }
+    if (s.leer) { $('#planeten-raster').innerHTML = '<div class="panel">Noch kein Spielstand — bitte anmelden.</div>'; return; }
     /* Bedrohungs-Banner */
     const bed = bedrohungInfo(s);
-    const banner = $('#bedrohung-banner');
-    if (bed.alle.length) {
-      banner.style.display = '';
-      banner.innerHTML = '🚨 <b>EINGEHENDE GEFÄHRDE:</b> ' + bed.alle.map(t =>
-        `${t.symbol} ${esc(t.planet)} — ${esc(t.text)}${Object.keys(t.schiffe).length ? ' (' + Object.entries(t.schiffe).map(([k, n]) => fmt(n) + '× ' + k).join(', ') + ')' : ''}`
-      ).join(' · ');
-    } else banner.style.display = 'none';
     /* Planeten — Karten sind ANKLICKBAR (Auswahl für Schnellaktionen wie NPC-Raid).
        Auswahl liegt in zentraleAuswahl und überlebt den 5-s-Re-Render. */
     $('#planeten-raster').innerHTML = s.planeten.map(p => {
@@ -487,6 +519,8 @@ const CONFIG_SECTIONS = [
   ] },
   { id: 'savefluege', icon: '🚨', titel: '🚨 Saveflüge', felder: [
     ['savefluege', 'Saveflüge bei Bedrohung und Sammel-Saveflug nach Zeitplan', 'bool'],
+    ['saveVorlaufSekunden', 'Spätestens so viele Sekunden vor dem Einschlag starten (1–3600)', 'number'],
+    ['saveRueckrufMinuten', 'Rückruf nach dem Einschlag in Minuten (0–1440)', 'number'],
     ['saveflugStufen', 'Geschwindigkeiten bei Bedrohung in % (kommagetrennt)', 'liste']
   ] },
   { id: 'zugang', icon: '🔐', titel: '🔐 Zugangsdaten', sonder: 'zugang', felder: [] },
@@ -554,6 +588,27 @@ function zeigeConfigSection(id) {
   if (s.sonder === 'forschung') zeigeForschungZusatz();
   if (s.sonder === 'bauPlan') zeigeBauPlanZusatz();
   if (s.sonder === 'zugang') zeigeZugangZusatz();
+  if (s.id === 'savefluege') {
+    const vor = f.querySelector('[data-k="saveVorlaufSekunden"]');
+    const nach = f.querySelector('[data-k="saveRueckrufMinuten"]');
+    Object.assign(vor, { min: 1, max: 3600, required: true });
+    Object.assign(nach, { min: 0, max: 1440, required: true });
+    $('#config-zusatz').innerHTML = `<p class="klein-text">Der Bot beginnt den Start 3 Sekunden früher. Der Rückruf leitet die Umkehr ein. Die Rückreise dauert so lange wie der bisherige Hinflug. Bei nahen Angriffswellen verschiebt sich der Rückruf.</p>
+      <h3>Warnung auf allen Seiten</h3><div id="warn-demo" class="bedrohung-banner"></div><p id="warn-zeiten" class="klein-text"></p>`;
+    const vorschau = () => {
+      const ankunft = new Date().setHours(22, 0, 0, 0);
+      const start = ankunft - Number(vor.value) * 1000;
+      const umkehr = ankunft + Number(nach.value) * 60000;
+      const uhr = ms => new Date(ms).toLocaleTimeString('de-DE');
+      $('#warn-demo').innerHTML = warnHtml({ spielzeit: ankunft - 102000, verbunden: true, bot: {},
+        config: { savefluege: true, saveVorlaufSekunden: Number(vor.value) },
+        bedrohungen: { 'sys_38_5:5': [{ planet: 'Gamma', besitzer: 'Beispielgegner', zweck: 'angriff', ankunft, schiffe: { zerstoerer: 12 } }] }
+      }, true);
+      $('#warn-zeiten').textContent = `Beispiel: Start um ${uhr(start - 3000)} · Rückruf um ${uhr(umkehr)} · zu Hause ca. ${uhr(2 * umkehr - start + 3000)} Uhr.`;
+    };
+    vor.oninput = nach.oninput = vorschau;
+    vorschau();
+  }
 }
 
 function leseConfigFormular() {
@@ -677,6 +732,7 @@ async function zeigeZugangZusatz() {
 }
 
 $('#btn-config-speichern').addEventListener('click', async () => {
+  if ($$('#config-formular input[required]').some(el => !el.reportValidity())) return;
   leseConfigFormular();
   const c = JSON.parse(JSON.stringify(configAktuell));
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */

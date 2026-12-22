@@ -15,6 +15,7 @@ const { GameClient, anmelden } = require('./lib/game-client');
 const { Bot } = require('./lib/bot');
 const berichteFactory = require('./lib/berichte');
 const flottenEmpfehlung = require('./lib/flotten-empfehlung');
+const notfall = require('./lib/notfall');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
 const updater = require('./lib/updater');
@@ -24,6 +25,7 @@ const PUBLIC = path.join(__dirname, 'public');
 
 /* ---------- Konfiguration (Standard je Account) ---------- */
 const CONFIG_DEFAULTS = {
+  ...notfall.STANDARD,
   spielerName: '',
   intervallSekunden: 60,
   autoStart: false,
@@ -90,8 +92,7 @@ function kontoNeu(info) {
     apiInst: null,                         /* zusätzliche Sandbox (ab Konto 2) */
     bot: null,
     berichte: berichteFactory(s.pfade.berichte),
-    startVersuch: null,
-    letzteBedrohungsPruefung: 0
+    startVersuch: null
   };
   konten[info.id] = k;
   /* events des Clients verdrahten */
@@ -121,6 +122,8 @@ function apiProxyVon(k) {
     gebaeudeBauzeitBei: (bk, p, l) => g().gebaeudeBauzeitBei(bk, p, l),
     forschungKosten: fk => g().forschungKosten(fk),
     forschungDaten: () => g().forschungDaten(),
+    schiffDaten: () => g().schiffDaten(),
+    saveflugKosten: (schiffe, dist, prozent) => g().saveflugKosten(schiffe, dist, prozent),
     forschungBauzeit: fk => g().forschungBauzeit(fk),
     energie: pk => g().energie(pk),
     stundenProduktion: pk => g().stundenProduktion(pk),
@@ -159,12 +162,7 @@ function zustandBehandeln(k, m, typ) {
       k.berichte.addNeu(sp.nachrichten);
       angriffsplan.migriere(sp, k.id);   /* alte Ziel-Koordinaten-Einträge → Planeten-Auswahl (einmalig, billig) */
     }
-    /* Bedrohungen schnell prüfen (max. alle 5 s) — Saveflüge sollen sofort reagieren */
-    const jetzt = Date.now();
-    if (k.bot && !k.bot.gestoppt && !k.bot.pausiert && jetzt - k.letzteBedrohungsPruefung > 5000) {
-      k.letzteBedrohungsPruefung = jetzt;
-      k.bot._pruefeBedrohungen(z => log.aktion(z)).catch(e => log.fehler('Bedrohung: ' + e.message));
-    }
+    if (k.bot) k.bot.notfallTick();
   } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
 }
 
@@ -306,21 +304,7 @@ function kontoStatus(k) {
 
 /* Bedrohungen: feindliche Flotten auf eigene Planeten (angriff/spionage) */
 function bedrohungenVon(k) {
-  const z = k.client.zustand;
-  const id = k.client.ich && k.client.ich.spielerId;
-  const sp = z && id ? z.spieler[id] : null;
-  if (!z || !sp) return {};
-  const eigene = new Set(Object.keys(sp.planeten || {}));
-  const out = {};
-  for (const f of z.flotten || []) {
-    if (f.besitzer === id) continue;
-    if (!f.zielPlanetKey || !eigene.has(f.zielPlanetKey)) continue;
-    (out[f.zielPlanetKey] = out[f.zielPlanetKey] || []).push({
-      id: f.id, besitzer: f.besitzer || '?', zweck: f.zweck || 'angriff',
-      schiffe: f.schiffe || {}, ankunft: f.ankunft || null, abflug: f.abflug || null
-    });
-  }
-  return out;
+  return notfall.bedrohungen(k.client, k.client.jetzt());
 }
 
 /* ---------- API-Routen ---------- */
@@ -442,6 +426,11 @@ async function apiHandler(req, res, url) {
       angemeldet: !!(k.client.ich && k.client.cookie),
       spielerName: (k.client.ich && k.client.ich.name) || (k.config.spielerName || null),
       spielerId: id,
+      spielzeit: k.client.jetzt(),
+      bedrohungen: bedrohungenVon(k),
+      notfallfluege: (k.bot?.state.savefluege || []).filter(s => s.notfall && !s.zurueck)
+        .map(s => ({ planetKey: s.planetKey, rueckAbTs: s.rueckAbTs, fehler: s.fehler })),
+      saveFehler: Object.fromEntries(Array.from(k.bot?._saveVersuche || [], ([pk, v]) => [pk, v.text])),
       punkte: sp && sp.punkte ? sp.punkte.gesamt : null,
       verbunden: k.client.verbunden,
       version: k.client.version || (k.client.zustand ? k.client.zustand.version : null),
@@ -1136,6 +1125,14 @@ async function apiHandler(req, res, url) {
     if (p === '/api/config' && k0) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
+      if (b.saveVorlaufSekunden !== undefined && (!Number.isInteger(b.saveVorlaufSekunden) ||
+          b.saveVorlaufSekunden < 1 || b.saveVorlaufSekunden > 3600)) {
+        return json(res, 400, { fehler: 'Startvorlauf: 1 bis 3600 ganze Sekunden eingeben.' });
+      }
+      if (b.saveRueckrufMinuten !== undefined && (!Number.isInteger(b.saveRueckrufMinuten) ||
+          b.saveRueckrufMinuten < 0 || b.saveRueckrufMinuten > 1440)) {
+        return json(res, 400, { fehler: 'Rückruf: 0 bis 1440 ganze Minuten eingeben.' });
+      }
       if (b.forschungsZiele !== undefined) {
         const ziele = b.forschungsZiele;
         const katalog = apiVon(k0).forschungDaten();
