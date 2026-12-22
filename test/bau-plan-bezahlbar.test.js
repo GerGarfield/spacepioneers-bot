@@ -96,10 +96,14 @@ const gammaKey = 'sys_38_5:5';
     console.log('✓ Fall 3: erfüllter Bau-Plan → kein Befehl');
   }
 
-  /* --- Fall 4: unbezahlbarer Plan-Planet blockiert andere Kolonien NICHT --- */
+  /* --- Fall 4: unbezahlbarer Plan-Planet blockiert andere Kolonien NICHT
+         (Gamma braucht dafuer einen EXPLIZITTEN Plan — ohne Plan wird nicht gebaut) --- */
   {
     const { bot, aufrufe } = mockBot({
-      bauPlan: { [alphaKey]: [{ key: 'raumschiffswerft', bis: 12 }] },
+      bauPlan: {
+        [alphaKey]: [{ key: 'raumschiffswerft', bis: 12 }],
+        [gammaKey]: [{ key: 'metallmine', bis: 6 }]
+      },
       planeten: {
         [alphaKey]: planetMock(alphaKey, 'Alpha', { raumschiffswerft: 9 }, { metall: 0, kristall: 0, tritium: 0 }),
         [gammaKey]: planetMock(gammaKey, 'Gamma', { metallmine: 5, kristallmine: 5, tritiummine: 2 }, { metall: 5000, kristall: 0, tritium: 0 })
@@ -108,8 +112,8 @@ const gammaKey = 'sys_38_5:5';
     await bot._pruefeBau(() => {});
     const bauen = aufrufe.filter(a => a.typ === 'bauen');
     assert.strictEqual(bauen.length, 1, 'nur Gamma baut');
-    assert.strictEqual(bauen[0].daten.key, 'tritiummine', 'Gamma: niedrigste Mine (Regression Kolonie-Logik)');
-    console.log('✓ Fall 4: unbezahlbarer Plan-Planet lässt andere Kolonien weiterbauen (tritiummine)');
+    assert.strictEqual(bauen[0].daten.key, 'metallmine', 'Gamma: explizit eingeplanter Plan-Eintrag (metallmine)');
+    console.log('✓ Fall 4: unbezahlbarer Plan-Planet lässt andere Kolonien weiterbauen (expliziter Plan)');
   }
 
   /* --- Fall 5: Regression Alpha-Standard-Pfad (ohne Bau-Plan) bleibt gegated --- */
@@ -123,5 +127,19 @@ const gammaKey = 'sys_38_5:5';
     console.log('✓ Fall 5: Alpha-Standard-Pfad bleibt korrekt gegated');
   }
 
-  console.log('\nAlle 5 Fälle bestanden — Bau-Plan-Spam-Fix verifiziert.');
+  /* --- Fall 6: Kolonie OHNE Bau-Plan → es wird NIEMALS automatisch gebaut
+         (Regression: frühere Auto-Minen-Auffüllung baute ungefragt auf Gamma) --- */
+  {
+    const { bot, aufrufe } = mockBot({
+      bauPlan: {},
+      planeten: {
+        [gammaKey]: planetMock(gammaKey, 'Gamma', { metallmine: 5, kristallmine: 5, tritiummine: 2 }, { metall: 999999, kristall: 999999, tritium: 999999 })
+      }
+    });
+    await bot._pruefeBau(() => {});
+    assert.strictEqual(aufrufe.length, 0, 'ohne Bau-Plan darf kein einziger Befehl (bauen/planetWechseln) gesendet werden');
+    console.log('✓ Fall 6: Kolonie ohne Bau-Plan → gar kein Bau (kein Auto-Minen-Fallback mehr)');
+  }
+
+  console.log('\nAlle 6 Fälle bestanden — Bau-Plan-Spam-Fix + „nur Ausgewähltes bauen" verifiziert.');
 })().catch(e => { console.error('FEHLER:', e.message); process.exit(1); });

@@ -840,6 +840,8 @@ function zeigePlanungGebaeude() {
     }).join('');
     autoHtml = `<div class="klein-text" style="margin:8px 0 4px">Auto-Bau-Plan (Bot baut der Reihe nach, max. 1 Bau/Lauf, nie in laufende Aufträge):</div>${zeilen}
       <div class="bauplan-zeile" style="border-color:var(--rand-hell)"><span><b>Gesamt</b></span><span class="klein-text"><b>${fmt(gesKosten.metall)} M · ${fmt(gesKosten.kristall)} K · ${fmt(gesKosten.tritium)} T · ${fmtDauer(gesZeit)}</b></span></div>`;
+  } else {
+    autoHtml = '<div class="klein-text" style="margin:8px 0 4px;color:var(--amber)">⚠️ Kein Auto-Bau-Plan für ' + esc(pl.name) + ' — der Bot baut auf diesem Planeten <b>nichts</b>. Unten bei gewünschten Gebäuden das Häkchen + Zielstufe setzen und dann „💾 Auto-Bau-Plan speichern“.</div>';
   }
   $('#planung-zusammenfassung').innerHTML =
     `<div class="klein-text" style="margin-bottom:6px">${zeitInfo} · 💳 ${fmt(p.credits)} Credits</div>${autoHtml}`;
