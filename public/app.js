@@ -220,6 +220,7 @@ $('#konto-waehler').addEventListener('change', async e => {
     katalogCache = null;
     await ladeKontenUI();
     if ($('#seite-berichte').classList.contains('aktiv')) ladeBerichte();
+    if ($('#seite-planung').classList.contains('aktiv')) ladePlanung();
     ladeStatus(); ladeZentrale();
   } catch (err) { melde('⚠️ ' + err.message); }
 });
@@ -678,6 +679,7 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   leseConfigFormular();
   const c = JSON.parse(JSON.stringify(configAktuell));
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
+  delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   c.bauPlan = bauPlanLokal;
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
@@ -796,8 +798,11 @@ function planungNavRegister() {
 }
 
 async function ladePlanung() {
+  const konto = aktivesKontoId;
+  $('#btn-forschplan-speichern').disabled = true;
   try {
     const [p, c] = await Promise.all([api('/api/planung'), api('/api/config')]);
+    if (konto !== aktivesKontoId) return;
     if (p.leer) {
       $('#planung-gebaeude-liste').innerHTML = '<div class="panel">Noch kein Spielstand — bitte zuerst anmelden.</div>';
       return;
@@ -819,7 +824,10 @@ async function ladePlanung() {
     planungWerftPlanet = planungWerftPlanet && werftListe.includes(planungWerftPlanet) ? planungWerftPlanet : werftListe[0] || '';
     wsel.value = planungWerftPlanet;
     zeigePlanungGebaeude();
-    zeigePlanungForschung();
+    zeigePlanungForschung(c.forschungsZiele || {});
+    $('#btn-forschplan-speichern').dataset.konto = konto;
+    $('#btn-forschplan-speichern').disabled = false;
+    $('#forschplan-status').textContent = c.forschung ? '' : 'Auto-Forschung ist in den Einstellungen ausgeschaltet.';
     zeigePlanungWerft();
     $('#planung-info').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE');
   } catch (e) { /* ignore */ }
@@ -918,14 +926,14 @@ $('#btn-bauplan-speichern').addEventListener('click', async () => {
   } catch (e) { $('#bauplan-status').textContent = '⚠️ ' + e.message; }
 });
 
-function zeigePlanungForschung() {
+function zeigePlanungForschung(ziele) {
   const p = planungDaten;
   const fa = p.forschungsauftrag;
   $('#planung-forschung-kopf').innerHTML = fa
     ? `<div class="klein-text">🔬 Labor: <b>${esc(fa.key || '?')}</b>${fa.fertigUm ? ' · fertig ' + fmtZeit(fa.fertigUm) : ''} — Bot forscht erst, wenn das Labor wieder frei ist (wird nie abgebrochen).</div>`
     : '<div class="klein-text" style="color:var(--gruen)">🔬 Labor frei — der Bot kann sofort forschen.</div>';
   $('#planung-forschung-liste').innerHTML = `<table class="daten">
-    <tr><th>🤖 Auto</th><th>Technologie</th><th>Stufe</th><th>Kosten (nächste Stufe)</th><th>Fehlen</th><th>Dauer</th></tr>
+    <tr><th>🤖 Auto</th><th>Technologie</th><th>Stufe</th><th>Bis Stufe</th><th>Kosten (nächste Stufe)</th><th>Fehlen</th><th>Dauer</th></tr>
     ${p.forschung.map(f => {
       const maxOk = f.max && f.stufe >= f.max;
       const imPlan = forschplanCache.includes(f.key);
@@ -938,15 +946,31 @@ function zeigePlanungForschung() {
         <td>${autoZelle}</td>
         <td>${f.icon || '🔬'} ${esc(f.name)}</td>
         <td>${f.stufe}${f.max ? ' / ' + f.max : ''}</td>
+        <td>${maxOk ? '✔' : `<input type="number" min="1" ${f.max ? `max="${f.max}"` : ''} step="1"
+          data-af-bis="${esc(f.key)}" aria-label="${esc(f.name)} bis Stufe" style="width:72px"
+          value="${esc(ziele[f.key] ?? '')}" placeholder="Max" ${imPlan ? '' : 'disabled'}>
+          <span class="klein-text" style="color:var(--gruen)"></span>`}</td>
         <td class="klein-text">${maxOk ? '<span style="color:var(--gruen)">maximal</span>' : kostenStr}</td>
         <td class="klein-text">${maxOk ? '—' : fehlenStr}</td>
         <td class="klein-text">${f.zeit ? fmtDauer(f.zeit) : '—'}</td>
       </tr>`;
     }).join('')}
   </table>
-  <div class="klein-text" style="margin-top:6px">„Fehlen“ = Differenz zum Bestand des aktiven Planeten (${esc((p.planeten.find(x => x.key === p.aktiverPlanet) || {}).name || '?')}). 🤖 <b>Haken setzen = der Bot forscht diese Technologie automatisch</b> (niedrigste Stufe zuerst, nur wenn das Labor frei und alles bezahlbar ist — sonst warten). Änderungen erst mit „💾 Auto-Forschungs-Plan speichern“ übernehmen.</div>`;
+  <div class="klein-text" style="margin-top:6px">Haken setzen und <b>Bis Stufe</b> eintragen (leer = Spielmaximum). Die Auto-Forschung beginnt mit der niedrigsten offenen Stufe und wartet bei fehlenden Ressourcen auf dem aktiven Planeten (${esc((p.planeten.find(x => x.key === p.aktiverPlanet) || {}).name || '?')}). Einzelaufträge in der Warteschlange haben Vorrang und sind unabhängig vom Ziel.</div>`;
   $('#planung-forschung-liste').querySelectorAll('[data-af]').forEach(chk => {
+    const feld = chk.closest('tr').querySelector('[data-af-bis]');
+    const stufe = p.forschung.find(f => f.key === chk.dataset.af).stufe;
+    function aktualisiere() {
+      feld.disabled = !chk.checked;
+      feld.nextElementSibling.textContent = chk.checked && feld.valueAsNumber <= stufe ? '✔ erreicht' : '';
+    }
+    aktualisiere();
+    feld.addEventListener('input', () => {
+      aktualisiere();
+      $('#forschplan-status').textContent = 'Änderung noch nicht gespeichert';
+    });
     chk.addEventListener('change', () => {
+      aktualisiere();
       const k = chk.dataset.af;
       const i = forschplanCache.indexOf(k);
       if (chk.checked && i === -1) forschplanCache.push(k);
@@ -956,9 +980,15 @@ function zeigePlanungForschung() {
   });
 }
 
-$('#btn-forschplan-speichern').addEventListener('click', async () => {
+$('#btn-forschplan-speichern').addEventListener('click', async e => {
+  if (e.currentTarget.dataset.konto !== aktivesKontoId) return ladePlanung();
+  const forschungsZiele = {};
+  for (const feld of $$('#planung-forschung-liste [data-af-bis]')) {
+    if (!feld.disabled && !feld.reportValidity()) return;
+    if (feld.value && feld.validity.valid) forschungsZiele[feld.dataset.afBis] = feld.valueAsNumber;
+  }
   try {
-    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forschungsReihenfolge: forschplanCache }) });
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forschungsReihenfolge: forschplanCache, forschungsZiele }) });
     $('#forschplan-status').textContent = '✅ Auto-Forschungs-Plan gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('🔬 Auto-Forschungs-Plan gespeichert (' + forschplanCache.length + ' Technologien)');
   } catch (e) { $('#forschplan-status').textContent = '⚠️ ' + e.message; }

@@ -35,6 +35,7 @@ const CONFIG_DEFAULTS = {
   saveflugStufen: [100, 75, 50, 25, 10, 5],
   forschung: true,
   forschungsReihenfolge: ['waffensystem', 'schildsysteme', 'materialforschung'],
+  forschungsZiele: {},
   bauen: true,
   spionage: true,
   sondenProZiel: 3,
@@ -118,6 +119,7 @@ function apiProxyVon(k) {
     gebaeudeKostenBei: (bk, p, l) => g().gebaeudeKostenBei(bk, p, l),
     gebaeudeBauzeitBei: (bk, p, l) => g().gebaeudeBauzeitBei(bk, p, l),
     forschungKosten: fk => g().forschungKosten(fk),
+    forschungDaten: () => g().forschungDaten(),
     forschungBauzeit: fk => g().forschungBauzeit(fk),
     energie: pk => g().energie(pk),
     stundenProduktion: pk => g().stundenProduktion(pk),
@@ -1137,6 +1139,15 @@ async function apiHandler(req, res, url) {
     if (p === '/api/config' && k0) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
+      if (b.forschungsZiele !== undefined) {
+        const ziele = b.forschungsZiele;
+        const katalog = apiVon(k0).forschungDaten();
+        if (!ziele || typeof ziele !== 'object' || Array.isArray(ziele) ||
+            Object.entries(ziele).some(([key, bis]) => !Object.hasOwn(katalog, key) ||
+              !Number.isSafeInteger(bis) || bis < 1 || bis > (katalog[key].maxLevel || Infinity))) {
+          return json(res, 400, { fehler: 'Ungültige Zielstufe im Forschungsplan.' });
+        }
+      }
       for (const kk in CONFIG_DEFAULTS) if (kk !== 'zugang' && b[kk] !== undefined) k0.config[kk] = b[kk];
       k0.sStore.saveConfig(k0.config);
       if (k0.bot) k0.bot.config = Object.assign({}, k0.bot.config, k0.config);
