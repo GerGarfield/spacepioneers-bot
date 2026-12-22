@@ -714,7 +714,24 @@ async function apiHandler(req, res, url) {
   if (methode === 'GET' && p === '/api/berichte' && k0) {
     const typ = url.searchParams.get('typ') || null;
     const limit = Math.min(200, Number(url.searchParams.get('limit') || 60));
-    return json(res, 200, { berichte: k0.berichte.hole(typ, limit) });
+    const ids = typ ? k0.berichte.hole(typ, Infinity).map(b => b.id) : undefined;
+    return json(res, 200, { konto: k0.id, ids, berichte: k0.berichte.hole(typ, limit) });
+  }
+
+  if (methode === 'POST' && p === '/api/berichte/loeschen' && k0) {
+    const { konto, typ, ids } = await leseBody(req);
+    if (konto !== k0.id || url.searchParams.get('konto') !== konto) {
+      return json(res, 409, { fehler: 'Konto gewechselt – bitte Berichte neu laden.' });
+    }
+    if (!['kampf', 'spionage'].includes(typ) || !Array.isArray(ids) || !ids.length || ids.length > 400) {
+      return json(res, 400, { fehler: 'Ungültige Berichtsauswahl.' });
+    }
+    const aktiv = raid.lade().filter(r => r.konto === konto && r.status === 'aktiv' && r.ablauf === 'spionage');
+    const belegt = b => typ === 'spionage' && aktiv.some(r =>
+      (r.phase === 'siegcheck' && r.spionageBerichtId === b.id) ||
+      (r.phase === 'bericht' && r.zielSys === b.zielSys && r.zielPos === b.zielPos &&
+        (b.zeit || b.gespeichert || 0) >= (r.sondenGesendetAm || 0) - 120000));
+    return json(res, 200, k0.berichte.loesche(typ, ids, belegt));
   }
 
   if (methode === 'POST' && p === '/api/simulieren' && k0) {

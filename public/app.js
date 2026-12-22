@@ -219,6 +219,7 @@ $('#konto-waehler').addEventListener('change', async e => {
     aktivesKontoId = id;
     katalogCache = null;
     await ladeKontenUI();
+    if ($('#seite-berichte').classList.contains('aktiv')) ladeBerichte();
     ladeStatus(); ladeZentrale();
   } catch (err) { melde('⚠️ ' + err.message); }
 });

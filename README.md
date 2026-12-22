@@ -37,7 +37,7 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 | Bereich | Was er tut |
 |---|---|
 | **Zentrale** | Planeten (Reserven, Energie, Schiffe, Bauaufträge), Flotten, Labor-Status; Bot-Steuerung; **Planeten per Klick auswählen** (Startplanet für Schnellaktionen); **Schnellaktionen** (Sammel-Saveflug, Spionage → NPC-4, **NPC-Raid: 10× Mittlerer Frachter → NPC-4**, Kolonisation, Minen-Check) |
-| **Berichte** | Kampf- & Spionageberichte werden automatisch abgerufen + gespeichert (`berichte.json`) |
+| **Berichte** | Kampf- und Spionageberichte einzeln aufklappen und löschen oder den gewählten Reiter leeren. Nur im Bot, pro Konto. Gelöschte IDs verhindern erneuten Import. Für aktive Raids benötigte Berichte bleiben erhalten. |
 | **Simulator** | Echte Spiel-Kampf-Simulation (durchschnitt aus bis zu 100 Durchläufen); Verteidiger direkt aus Spionagebericht; **⚡ Auto-Flottenstärke** (rechnet kleinste Menge mit ≥90 % Sieg + positiver Bilanz) |
 | **Warteschlange** | Explizite Queue für **Forschung / Gebäude / Schiffe / Verteidigung** — wird abgearbeitet, wenn Labor/Bauplatz/Werft frei; Unbezahlbares wird **gewartet**, nie übersprungen |
 | **Raids** | **Spionage-First** (Standard): Sonden → Bericht → echte Sieg-Simulation → Angriff nur bei Sieg ≥ Schwelle · alternativ klassischer Zeitplan-Modus (Recycler zuerst, Angriffsflotte trifft kurz vor den Recyclern ein) |

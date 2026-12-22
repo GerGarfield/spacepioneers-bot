@@ -69,10 +69,38 @@ $$('.bernicht-filter').forEach(b => b.addEventListener('click', () => {
 }));
 $('#btn-berichte-aktualisieren').addEventListener('click', ladeBerichte);
 
+let berichtAbruf = 0;
 async function ladeBerichte() {
+  const abruf = ++berichtAbruf;
+  const typ = bernichtTyp;
+  const name = typ === 'kampf' ? 'Kampfberichte' : 'Spionageberichte';
+  const alle = $('#btn-berichte-leeren');
+  const status = $('#berichte-status');
+  alle.disabled = true;
+  alle.textContent = `Alle ${name} löschen`;
+  status.textContent = '';
+  $('#berichte-liste').textContent = 'Berichte werden geladen…';
   try {
-    const j = await api('/api/berichte?typ=' + bernichtTyp + '&limit=80');
+    const j = await api('/api/berichte?typ=' + typ + '&limit=80');
+    if (abruf !== berichtAbruf) return;
     const liste = j.berichte || [];
+    async function loeschen(ids) {
+      if (abruf !== berichtAbruf || j.konto !== aktivesKontoId) return ladeBerichte();
+      const frage = ids.length === 1 ? 'Diesen Bericht' : `Alle ${ids.length} ${name} (auch ältere)`;
+      if (!confirm(`${frage} aus dem Bot löschen? Im Hauptspiel bleiben die Nachrichten erhalten.`)) return;
+      try {
+        const r = await api('/api/berichte/loeschen', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ konto: j.konto, typ, ids })
+        });
+        if (abruf !== berichtAbruf) return;
+        melde(`${r.geloescht} gelöscht` + (r.belegt ? ` · ${r.belegt} für laufende Raids behalten` : ''));
+        await ladeBerichte();
+      } catch (e) { status.textContent = '⚠️ ' + e.message; }
+    }
+    alle.disabled = !j.ids?.length;
+    alle.onclick = () => loeschen(j.ids);
+    if (j.ids?.length) status.textContent = `${liste.length} von ${j.ids.length} angezeigt`;
     const resStr = o => o ? `${fmt(o.metall || 0)} 🪨 · ${fmt(o.kristall || 0)} 💎 · ${fmt(o.tritium || 0)} ☄` : null;
     const schiffStr = o => o && Object.keys(o).length ? Object.entries(o).map(([k, n]) => fmt(n) + '× ' + k).join(', ') : null;
     $('#berichte-liste').innerHTML = liste.length ? liste.map(b => {
@@ -101,15 +129,21 @@ async function ladeBerichte() {
           ${details.join('') || '<div class="klein-text">Keine Detaildaten in diesem Bericht.</div>'}
           <div class="steuerleiste" style="margin-top:8px">
             <button class="knopf knopf-geistig klein" data-detail="${esc(b.id)}">📋 Vollständiger Bericht</button>
+            <button class="knopf knopf-rot klein" data-bericht-loeschen>🗑 Löschen</button>
             ${b.typ === 'spionage' ? `<button class="knopf knopf-cyan klein" data-sim="${esc(b.id)}">⚔ Direkt simulieren</button>` : ''}
           </div>
         </div>
       </details>`;
-    }).join('') : '<div class="panel">Noch keine ' + bernichtTyp + 'berichte — der Bot sammelt sie automatisch.</div>';
+    }).join('') : `<div class="panel">Keine ${name} vorhanden.</div>`;
+    $$('#berichte-liste [data-bericht-loeschen]').forEach((btn, i) => {
+      btn.onclick = () => loeschen([liste[i].id]);
+    });
     $$('#berichte-liste [data-detail]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); zeigeBerichtDetail(btn.dataset.detail); }));
     $$('#berichte-liste [data-sim]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); zurSimMitBericht(_berichtCache[btn.dataset.sim]); }));
     window._berichtCache = Object.fromEntries(liste.map(b => [b.id, b]));
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    if (abruf === berichtAbruf) $('#berichte-liste').textContent = '⚠️ ' + e.message;
+  }
 }
 
 function zeigeBerichtDetail(id) {
