@@ -16,6 +16,7 @@ const { Bot } = require('./lib/bot');
 const berichteFactory = require('./lib/berichte');
 const flottenEmpfehlung = require('./lib/flotten-empfehlung');
 const notfall = require('./lib/notfall');
+const kampfConfig = require('./lib/kampf-config');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
 const updater = require('./lib/updater');
@@ -25,6 +26,7 @@ const PUBLIC = path.join(__dirname, 'public');
 
 /* ---------- Konfiguration (Standard je Account) ---------- */
 const CONFIG_DEFAULTS = {
+  ...kampfConfig.standard,
   ...notfall.STANDARD,
   spielerName: '',
   intervallSekunden: 60,
@@ -656,7 +658,7 @@ async function apiHandler(req, res, url) {
       for (const kk in vd) verteidigung[kk] = { name: vd[kk].name || kk, icon: vd[kk].icon || '' };
       let posten = null;
       try { posten = g.postenDaten(); } catch (e) { /* offline */ }
-      return json(res, 200, { schiffe: out, gebaeude, forschung, verteidigung, posten });
+      return json(res, 200, { schiffe: out, gebaeude, forschung, verteidigung, posten, kampfFelder: kampfConfig.felder });
     } catch (e) { return json(res, 500, { fehler: e.message }); }
   }
 
@@ -816,6 +818,7 @@ async function apiHandler(req, res, url) {
   }
   const apMatch = p.match(/^\/api\/angriffsplan\/([\w]+)$/);
   if (apMatch) {
+    if (!k0 || angriffsplan.hole(apMatch[1])?.konto !== k0.id) return json(res, 404, { fehler: 'Plan nicht gefunden' });
     if (methode === 'DELETE' && k0) {
       return angriffsplan.loesche(apMatch[1]) ? json(res, 200, { ok: true }) : json(res, 404, { fehler: 'nicht gefunden' });
     }
@@ -1131,6 +1134,8 @@ async function apiHandler(req, res, url) {
     if (p === '/api/config' && k0) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
+      const kampfFehler = kampfConfig.pruefe(b, apiVon(k0).angriffsTypen());
+      if (kampfFehler) return json(res, 400, { fehler: kampfFehler });
       if (b.autoFightModus !== undefined && !['npc', 'ki', 'auto'].includes(b.autoFightModus)) {
         return json(res, 400, { fehler: 'Ungültiger Auto-Fight-Modus.' });
       }

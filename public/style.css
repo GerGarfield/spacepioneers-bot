@@ -335,6 +335,13 @@ input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow
 
 /* ---------- Config ---------- */
 .config-formular { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 9px; }
+.kampf-form { grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); }
+.kampf-form label { display: flex; flex-direction: column; font-size: 12px; gap: 5px; min-width: 0; }
+.kampf-form small { color: var(--text-swach); font: 10px var(--mono); }
+.kampf-form input:invalid { border-color: var(--rot); }
+.kampf-gruppe { grid-column: 1 / -1; color: var(--text-swach); line-height: 1.6; font-size: 12px; padding: 10px 0 3px; border-top: 1px solid var(--rand); }
+.kampf-gruppe b { color: var(--cyan); margin-right: 10px; font-size: 13px; }
+.kampf-form ~ .steuerleiste { position: sticky; bottom: 0; background: #101a2b; padding: 8px; z-index: 2; }
 
 /* ---------- Warteschlange ---------- */
 .ws-liste { min-height: 30px; }

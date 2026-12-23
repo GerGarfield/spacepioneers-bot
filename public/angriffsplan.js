@@ -10,9 +10,9 @@ let apKI = false;
 /* Live-Status mit Kopplung zum Zeitplaner (nutzt ztpInFenster aus zeitplaner.js) */
 function apStatusZeige(cfg) {
   $('#ap-modus').textContent = apKI
-    ? `KI-Auto-Fight ${cfg.angreifen ? 'aktiv' : 'aus'} · ${cfg.sondenProZiel} Sonden pro KI-Ziel. Nur mit vollständigem Bericht, mindestens 90 % simulierten Siegen und positiver Nettobilanz. ` +
-      (apDaten.length ? 'Nur markierte Startplaneten sind freigegeben.' : `Ohne Planeinträge: ${cfg.angriffsPlanet}, Radius 15, 30 Minuten Pause.`)
-    : 'NPC-Modus · Markierte Planeten greifen NPCs auf Position 4 im eingestellten Umkreis an. Ab 35.000 Punkten gesperrt.';
+    ? `KI-Auto-Fight ${!cfg.angreifen ? 'aus' : cfg.kiNurTest ? '· nur Sonden und Simulation' : 'aktiv'} · ${cfg.sondenProZiel} Sonden · Bericht max. ${cfg.kiBerichtMin} Min. · mindestens ${cfg.kiSieg} % Siege in ${cfg.kiLaeufe} Läufen · Netto ab ${fmt(cfg.kiNetto)} RS. ` +
+      (apDaten.length ? 'Nur markierte Startplaneten sind freigegeben.' : `Ohne Planeinträge: ${cfg.angriffsPlanet}, Radius ${cfg.kiRadius}, ${cfg.kiPause} Minuten Pause.`)
+    : `NPC-Modus ${cfg.angreifen ? 'aktiv' : 'aus'} · Position 4 · bis ${fmt(cfg.maxPunkte)} Punkte, ab 35.000 gesperrt.`;
   const el = $('#ap-status');
   if (!el) return;
   const zt = cfg && cfg.zeitplaner;
@@ -73,7 +73,9 @@ function apZeige() {
       <span class="planet-name">🪐 ${esc(p.name)} <span class="klein-text">(${esc(p.sysId)}:${p.position})</span></span>
       <span class="klein-text">${apKI ? `🛰 ${p.schiffe?.spionagesonde || 0} Sonden · Flotte nach Simulation` :
         (e ? '⚔ ' + esc(apSchiffText(e.schiffe)) : '⚔ 10× Mittlerer Frachter (Standard)') + (e && mfs < benoetigt ? ' · <span class="ap-cd">nur ' + mfs + '/' + benoetigt + ' am Planeten</span>' : '')}</span>
-      <span class="klein-text ap-fein">Umkreis <input type="number" data-ap-umkreis value="${umkreis}" min="1" max="100"> Sys · Cooldown <input type="number" data-ap-abstand value="${abstand}" min="5" step="5"> min</span>
+      <span class="klein-text ap-fein">Umkreis <input type="number" required data-ap-umkreis value="${umkreis}" min="1" max="100"> Sys · Cooldown <input type="number" required data-ap-abstand value="${abstand}" min="5" max="43200"> min</span>
+      <span class="klein-text ap-fein">Priorität <input type="number" required data-ap-prio value="${e?.prioritaet || 2}" min="1" max="3" title="1 = zuerst, 3 = zuletzt">
+      ${!e || Object.keys(e.schiffe).every(k => k === 'grosser_frachter') ? `NPC-MFS <input type="number" required data-ap-mfs value="${benoetigt}" min="1" max="100000">` : ''}</span>
       <span class="ap-status-zeile">${e ? apCooldownText(e) + ' · geflogen: ' + (e.angriffe || 0) + '×' : ''}</span>
       ${e ? `<button class="knopf knopf-rot" data-ap-loesche="${esc(e.id)}" title="Ganz aus der Planung entfernen">🗑</button>` : ''}
     </div>`;
@@ -86,8 +88,11 @@ function apZeige() {
     const key = zeile.dataset.apPlanet;
     try {
       if (c.checked) {
+        if ([...zeile.querySelectorAll('input[type=number]')].some(i => !i.reportValidity())) { c.checked = false; return; }
         await api('/api/angriffsplan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
           planetKey: key,
+          prioritaet: Number(zeile.querySelector('[data-ap-prio]').value),
+          schiffe: { grosser_frachter: Number(zeile.querySelector('[data-ap-mfs]')?.value || 10) },
           umkreis: Number(zeile.querySelector('[data-ap-umkreis]').value) || 15,
           abstandMinuten: Number(zeile.querySelector('[data-ap-abstand]').value) || 360
         }) });
@@ -100,13 +105,15 @@ function apZeige() {
     } catch (err) { melde('⚠️ ' + err.message); c.checked = !c.checked; }
   }));
   /* Umkreis / Cooldown: Änderung sofort speichern (nur für vorhandene Einträge) */
-  ['ap-umkreis', 'ap-abstand'].forEach(feld => box.querySelectorAll('[data-' + feld + ']').forEach(inp => {
+  const keys = { 'ap-umkreis': 'umkreis', 'ap-abstand': 'abstandMinuten', 'ap-prio': 'prioritaet', 'ap-mfs': 'schiffe' };
+  Object.keys(keys).forEach(feld => box.querySelectorAll('[data-' + feld + ']').forEach(inp => {
     inp.addEventListener('change', async () => {
+      if (!inp.reportValidity()) return;
       const id = (apDaten.find(x => x.planetKey === inp.closest('[data-ap-planet]').dataset.apPlanet) || {}).id;
-      if (!id) { melde('⚠️ Erst ankreuzen — dann gelten individuelle Werte.'); return; }
+      if (!id) return;
       try {
         await api('/api/angriffsplan/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(feld === 'ap-umkreis' ? { umkreis: Number(inp.value) } : { abstandMinuten: Number(inp.value) }) });
+          body: JSON.stringify({ [keys[feld]]: feld === 'ap-mfs' ? { grosser_frachter: Number(inp.value) } : Number(inp.value) }) });
         await ladeAngriffsplan();
       } catch (err) { melde('⚠️ ' + err.message); }
     });
@@ -122,7 +129,7 @@ async function ladeAngriffsplan() {
   try {
     const [j, cfg, sp] = await Promise.all([api('/api/angriffsplan'), api('/api/config'), api('/api/spielstand')]);
     apDaten = j.eintraege || [];
-    apKI = cfg.autoFightModus === 'ki' || (cfg.autoFightModus === 'auto' && (sp.punkte?.gesamt ?? sp.punkte) >= 35000);
+    apKI = cfg.autoFightModus === 'ki' || (cfg.autoFightModus === 'auto' && (sp.punkte?.gesamt ?? sp.punkte) >= cfg.kiAbPunkte);
     apPlaneten = sp.leer ? [] : (sp.planeten || []);
     apZeige();
     apStatusZeige(cfg && (cfg.config || cfg));

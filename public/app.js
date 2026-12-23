@@ -464,15 +464,7 @@ let configSection = 'system';
 let bauPlanLokal = {};
 
 const CONFIG_SECTIONS = [
-  { id: 'angriff', icon: '⚔', titel: '⚔ Angriff & Kampagne', felder: [
-    ['angreifen', 'Auto-Fight aktiv', 'bool'],
-    ['autoFightModus', 'Auto-Fight: Zielauswahl', 'select:kampf'],
-    ['angriffsPlanet', 'Angriffsplanet', 'text'],
-    ['angriffsSchiffe.grosser_frachter', 'Nur NPC-Modus: MFS-Stückzahl', 'number'],
-    ['maxFlugzeitSekunden', 'Max. Flugzeit Angriff (Sekunden)', 'number'],
-    ['maxPunkte', 'Punktegrenze nur für NPC-Angriffe', 'number'],
-    ['raid.kapitulation', 'Kapitulationsangebot vorschlagen', 'bool']
-  ] },
+  { id: 'angriff', icon: '⚔', titel: '⚔ Auto-Fight & Kampagne', felder: [] },
   { id: 'forschung', icon: '🔬', titel: '🔬 Forschung', sonder: 'forschung', felder: [
     ['forschung', 'Auto-Forschung aktiv (Labor frei → nächste Tech)', 'bool'],
     ['forschungsReihenfolge', 'Priorität (Keys, kommagetrennt)', 'keys']
@@ -570,7 +562,7 @@ function feldHtml(k, label, typ, wert) {
     return `<label>${label}<select data-k="${k}"><option value="true"${wert ? ' selected' : ''}>Ja</option><option value="false"${!wert ? ' selected' : ''}>Nein</option></select></label>`;
   }
   if (typ === 'select:kampf') {
-    const modi = { auto: 'Automatisch · ab 35.000 KI', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation' };
+    const modi = { auto: 'Automatisch nach Punkten', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation' };
     return `<label>${label}<select data-k="${k}">${Object.entries(modi).map(([v, text]) => `<option value="${v}"${v === wert ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
   }
   if (typ === 'select:verteidigung') {
@@ -582,16 +574,57 @@ function feldHtml(k, label, typ, wert) {
   return `<label>${label}<input type="${art === 'number' ? 'number' : 'text'}" data-k="${k}"${extra} value="${esc(wertStr)}"></label>`;
 }
 
+function zeigeKampfFormular(f) {
+  const schema = katalogCache?.kampfFelder;
+  if (!schema) {
+    f.textContent = 'Kampfeinstellungen nicht geladen. Bitte neu laden.';
+    return;
+  }
+  const feld = (k, label, typ = 'bool') => feldHtml(k, label, typ, holePfad(configAktuell, k));
+  const gruppe = (titel, info = '') => `<div class="kampf-gruppe"><b>${titel}</b> ${info}</div>`;
+  const zahl = (k, [name, min, max, vorgabe] = schema[k]) => {
+    const optional = vorgabe === null;
+    return `<label>${esc(name)}<input type="number" min="${min}" max="${max}" step="1" data-k="${k}"
+      ${optional ? 'placeholder="Kein Limit" data-optional="1"' : 'required'}
+      value="${esc(String(holePfad(configAktuell, k) ?? ''))}"><small>${fmt(min)} – ${fmt(max)}</small></label>`;
+  };
+  const zahlen = (...keys) => keys.map(k => zahl(k)).join('');
+  const typen = Object.entries(katalogCache.schiffe).filter(([, d]) => d.angriffErlaubt);
+  f.innerHTML = gruppe('Zielauswahl', 'Startplaneten, Umkreis, Priorität und Abstände unter Angriffsplan festlegen.') +
+    feld('angreifen', 'Auto-Fight aktiv') + feld('autoFightModus', 'Modus', 'select:kampf') +
+    zahlen('kiAbPunkte', 'flotteReserve') +
+    zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 150 Min.)', 1, 9000]) +
+    gruppe('KI · Aufklärung', 'Auch im Testmodus fliegen echte Sonden. Der Testmodus sendet keine KI-Angriffe.') +
+    feld('kiNurTest', 'Nur scannen und simulieren') +
+    zahl('sondenProZiel', ['Sonden pro Ziel (KI und NPC)', 1, 9999]) +
+    zahlen('kiBerichtMin', 'kiScanMin', 'kiPuffer') +
+    gruppe('KI · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
+    zahlen('kiSieg', 'kiLaeufe', 'kiNetto', 'kiVerlust', 'kiTritium', 'kiReserve', 'kiAnzahl', 'kiParallel') +
+    gruppe('KI · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
+    typen.map(([k, d]) => zahl('kiLimits.' + k, [d.name, 0, 100000, null])).join('') +
+    gruppe('NPC & Kampagne', 'NPC-Angriffe sind ab 35.000 Punkten gesperrt. Die separate NPC-Spionage ist unabhängig von Auto-Fight.') +
+    feld('spionage', 'Separate NPC-Spionage') + zahl('maxPunkte', ['NPC bis einschließlich Punkte', 0, 35000]) +
+    feld('raid.kapitulation', 'Kapitulationsangebot vorschlagen') +
+    gruppe('Start ohne Angriffsplan', 'Nur wenn kein einziger Planeintrag existiert. Deaktivierte Einträge zählen mit.') +
+    feld('angriffsPlanet', 'Startplanet (Name oder Schlüssel)', 'text') +
+    zahl('angriffsSchiffe.grosser_frachter', ['NPC: Mittlere Frachter', 1, 100000]) + zahlen('kiRadius', 'kiPause');
+  const status = $('#config-status');
+  f.oninput = () => { status.textContent = 'Änderungen noch nicht gespeichert'; };
+}
+
 function zeigeConfigSection(id) {
   const s = CONFIG_SECTIONS.find(x => x.id === id) || CONFIG_SECTIONS[0];
   if (!configAktuell) return;
   $('#config-titel').textContent = s.titel;
   const f = $('#config-formular');
+  f.oninput = null;
+  f.classList.toggle('kampf-form', s.id === 'angriff');
+  $('#config-status').textContent = '';
   $('#config-zusatz').innerHTML = '';
   f.innerHTML = s.felder.map(([k, label, typ]) => feldHtml(k, label, typ, holePfad(configAktuell, k))).join('');
   f.dataset.laden = '1';
   if (s.id === 'angriff') {
-    $('#config-zusatz').textContent = 'Automatisch: unter 35.000 Punkten NPC-4, ab 35.000 nur KI. KI-Angriffe benötigen einen vollständigen Sondenbericht, mindestens 90 % simulierte Siege und eine positive Nettobilanz. Startplaneten unter Angriffsplan auswählen.';
+    zeigeKampfFormular(f);
   }
   if (s.sonder === 'forschung') zeigeForschungZusatz();
   if (s.sonder === 'bauPlan') zeigeBauPlanZusatz();
@@ -622,6 +655,11 @@ function zeigeConfigSection(id) {
 function leseConfigFormular() {
   $$('#config-formular [data-k]').forEach(el => {
     let roh;
+    if (el.dataset.optional && el.value === '') {
+      if (el.dataset.k.startsWith('kiLimits.')) delete configAktuell.kiLimits[el.dataset.k.split('.')[1]];
+      else setzePfad(configAktuell, el.dataset.k, null);
+      return;
+    }
     if (el.tagName === 'SELECT') roh = el.value === 'true' ? true : (el.value === 'false' ? false : el.value);
     else if (el.type === 'number') roh = Number(el.value);
     else roh = el.value;
@@ -740,12 +778,16 @@ async function zeigeZugangZusatz() {
 }
 
 $('#btn-config-speichern').addEventListener('click', async () => {
-  if ($$('#config-formular input[required]').some(el => !el.reportValidity())) return;
+  if (!$('#config-formular').reportValidity()) return;
   leseConfigFormular();
   const c = JSON.parse(JSON.stringify(configAktuell));
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   c.bauPlan = bauPlanLokal;
+  if (configSection === 'angriff') {
+    const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
+    for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
+  }
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
     $('#config-status').textContent = '✅ Gespeichert ' + new Date().toLocaleTimeString('de-DE');

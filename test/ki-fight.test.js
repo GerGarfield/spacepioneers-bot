@@ -114,3 +114,51 @@ test('deaktivierter Plan und zu kurzes Zeitfenster blockieren bereits die Sonden
   await s.lauf();
   assert.equal(s.befehle.length, 0);
 });
+
+test('einstellbare Punkteschwelle, Plätze, Treibstoff und Schiffsausschlüsse greifen vor Sondenstart', async () => {
+  const s = szene();
+  s.sp.punkte.gesamt = 20000;
+  Object.assign(s.bot.config, { kiAbPunkte: 20000, flotteReserve: 3 });
+  assert.equal(s.bot._kampfModus(), 'ki');
+  await s.lauf();
+  Object.assign(s.bot.config, { flotteReserve: 1, kiReserve: 10000 });
+  await s.lauf();
+  Object.assign(s.bot.config, { kiReserve: 0, kiLimits: { zerstoerer: 0, grosser_frachter: 0 } });
+  await s.lauf();
+  assert.equal(s.befehle.length, 0);
+});
+
+test('KI-Limits beschränken den endgültigen Mix; Mindestgewinn und Testmodus verhindern Starts', async () => {
+  for (const extra of [{}, { kiNetto: 10000000 }, { kiNurTest: true }]) {
+    const s = szene();
+    Object.assign(s.bot.config, { kiLaeufe: 10, kiSieg: 100, kiAnzahl: 1, kiLimits: { zerstoerer: 0 }, ...extra });
+    await s.lauf();
+    s.bericht();
+    if (extra.kiNurTest) s.bot.config.kiNurTest = false;
+    await s.lauf();
+    if (extra.kiNetto || extra.kiNurTest) assert.equal(s.befehle.length, 1);
+    else assert.deepEqual(s.befehle[1].schiffe, { grosser_frachter: 1 });
+  }
+});
+
+test('parallele KI-Hinflüge blockieren neue Scans nur bis zur Umkehr', async () => {
+  const s = szene();
+  s.bot.config.kiParallel = 1;
+  s.ziele[10] = { besitzer: 'ki:ki_2' };
+  s.flotten.push({ besitzer: 'ich', zweck: 'angriff', zielSys: 'sys_1_1', zielPos: 10 });
+  await s.lauf();
+  assert.equal(s.befehle.length, 0);
+  s.flotten[0].zweck = 'angriff-rueckflug';
+  await s.lauf();
+  assert.equal(s.befehle[0].typ, 'spionage');
+});
+
+test('Konfiguration unterscheidet leere Limits von Null und weist ungültige Werte ab', () => {
+  const { pruefe, standard } = require('../lib/kampf-config');
+  const typen = g.angriffsTypen();
+  assert.equal(pruefe({ ...standard, kiLimits: { zerstoerer: 0 }, kiVerlust: 0 }, typen), undefined);
+  for (const b of [{ kiSieg: 0 }, { kiLaeufe: 101 }, { kiNetto: null }, { flotteReserve: 0 },
+    { kiAbPunkte: 35001 }, { kiLimits: { spionagesonde: 3 } }, { kiLimits: { zerstoerer: -1 } }]) {
+    assert.ok(pruefe(b, typen));
+  }
+});
