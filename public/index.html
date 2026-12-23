@@ -5,17 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEBULA-KOMMANDO · SpacePioneers Bot</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kommando.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🛸</text></svg>">
 </head>
 <body>
-<canvas id="sternenhimmel"></canvas>
 
 <header id="kopfzeile">
   <div class="logo">
     <span class="logo-glyph">◢◤</span>
     <span class="logo-text">NEBULA<span class="logo-aczent">-KOMMANDO</span></span>
-    <span class="logo-unter">SpacePioneers Autonomes Kommandozentrum</span>
   </div>
+  <nav id="hauptnav" aria-label="Hauptbereiche">
+    <button data-zu="zentrale" class="aktiv">Bot</button>
+    <button data-zu="imperium">Imperium</button>
+    <button data-zu="scanner">Galaxie</button>
+    <button data-zu="fluege">Flüge</button>
+    <button data-zu="simulator">Simulator</button>
+    <button data-zu="zeitplaner">Zeitplan</button>
+    <button data-zu="hauptspiel">Spiel</button>
+  </nav>
   <div class="kopf-rechts">
     <div class="led-gruppe">
       <span class="led" id="led-verbindung"></span><span class="led-label">LINK</span>
@@ -26,45 +34,54 @@
       <select id="konto-waehler" title="Aktives Konto wählen"></select>
       <button id="btn-konto-neu" class="knopf knopf-geistig klein" title="Weiteres Konto anmelden">＋</button>
     </div>
-    <span id="spieler-info" class="spieler-info"></span>
     <button id="btn-anmelden-offen" class="knopf knopf-geistig" title="Anders anmelden">⇄</button>
+    <button id="ansicht-theme" title="Helle oder dunkle Ansicht" aria-label="Farbschema umschalten">◐</button>
   </div>
 </header>
 
 <div id="layout">
-<aside id="seitenleiste">
-  <div class="seitenkopf">◢◤ NAVIGATION</div>
-  <button class="nav-knopf aktiv" data-seite="zentrale">◈ Zentrale</button>
-  <button class="nav-knopf" data-seite="planung">🏗 Bau &amp; Forschung</button>
-  <button class="nav-knopf" data-seite="hauptspiel">🎮 Hauptspiel</button>
-  <button class="nav-knopf" data-seite="berichte">✉ Berichte</button>
-  <button class="nav-knopf" data-seite="scanner">🔭 Scanner</button>
-  <button class="nav-knopf" data-seite="zeitplaner">⏰ Zeitplaner</button>
-  <button class="nav-knopf" data-seite="angriffsplan">🎯 Angriffsplan</button>
-  <button class="nav-knopf" data-seite="simulator">⚔ Simulator</button>
-  <button class="nav-knopf" data-seite="raids">☄ Raids</button>
-  <button class="nav-knopf" data-seite="warteschlange">⛓ Warteschlange</button>
-  <button class="nav-knopf" data-seite="log">≡ Log</button>
-  <button class="nav-knopf" data-seite="einstellungen">⚙ Einstellungen</button>
+<aside id="seitenleiste" aria-label="Bot-Module">
+  <div class="profil"><span id="spieler-info" class="spieler-info"></span><span id="bot-status" class="bot-status"></span></div>
+  <div class="seitenkopf">Kommando</div>
+  <button class="nav-knopf aktiv" data-seite="zentrale">Übersicht</button>
+  <button class="nav-knopf" data-seite="planung">Aufbau<span data-licht="bauen"></span></button>
+  <button class="nav-knopf" data-seite="warteschlange">Warteschlange</button>
+  <button class="nav-knopf" data-seite="schutz">Defender<span data-licht="savefluege"></span></button>
+  <button class="nav-knopf" data-seite="angriffsplan">Farmer<span data-licht="angreifen"></span></button>
+  <button class="nav-knopf" data-seite="ziele">Zielauswertung</button>
+  <button class="nav-knopf" data-seite="raids">Raids<span id="nav-raids"></span></button>
+  <div class="seitenkopf">Auswertung</div>
+  <button class="nav-knopf" data-seite="aktivitaet">Aktivität</button>
+  <button class="nav-knopf" data-seite="berichte">Berichte</button>
+  <button class="nav-knopf" data-seite="log">Protokoll</button>
+  <div class="seitenkopf">Verwaltung</div>
+  <button class="nav-knopf" data-seite="konten">Konten<span id="konten-anzahl" class="zaehler"></span></button>
+  <button class="nav-knopf" data-seite="einstellungen">Einstellungen</button>
+  <div class="bot-schalter">
+    <button id="btn-bot-start" class="knopf knopf-gruen">▶ Start</button>
+    <button id="btn-bot-pause" class="knopf knopf-amber">Ⅱ Pause</button>
+    <button id="btn-bot-weiter" class="knopf knopf-gruen" style="display:none">▶ Weiter</button>
+    <button id="btn-bot-stop" class="knopf knopf-rot">■ Stopp</button>
+  </div>
 </aside>
 
 <main>
   <div id="bedrohung-banner" class="bedrohung-banner" role="alert" style="display:none"></div>
-  <!-- ZENTRALE -->
-  <section id="seite-zentrale" class="seite aktiv">
+  <div class="bereich-kopf"><h1 id="bereich-titel">Übersicht</h1><div id="bereich-links"></div></div>
+  <section id="seite-konten" class="seite">
     <div class="panel konten-panel">
-      <h3>👥 Konten <span id="konten-anzahl" class="zaehler"></span></h3>
+      <h3>Verbindungen</h3>
       <div id="konten-liste" class="konten-liste"></div>
     </div>
-    <div class="steuerleiste">
-      <button id="btn-bot-start" class="knopf knopf-gruen">▶ Start</button>
-      <button id="btn-bot-pause" class="knopf knopf-amber">⏸ Pause</button>
-      <button id="btn-bot-weiter" class="knopf knopf-gruen" style="display:none">▶ Weiter</button>
-      <button id="btn-bot-stop" class="knopf knopf-rot">■ Stopp</button>
-      <button id="btn-einmal" class="knopf knopf-geistig">⟳ Sofort-Lauf</button>
-      <span id="bot-status" class="bot-status"></span>
+  </section>
+  <section id="seite-zentrale" class="seite aktiv">
+    <div id="ueberblick" class="kennzahlen"></div>
+    <div class="panel">
+      <div class="modul-kopf"><h3>Automatik</h3><button id="btn-einmal" class="knopf">⟳ Sofort-Lauf</button></div>
+      <div id="modul-status"></div>
     </div>
-    <div id="planeten-raster" class="planeten-raster"></div>
+    <div class="modul-kopf"><h3>Planeten</h3><button class="textlink" data-zu="imperium">Alle vergleichen →</button></div>
+    <div id="planeten-raster" class="matrix panel"></div>
     <div class="panel">
       <h3>🚀 Schnellaktionen</h3>
       <div class="steuerleiste">
@@ -82,9 +99,43 @@
       <div id="flotten-liste" class="tabelle"></div>
     </div>
     <div class="panel">
-      <h3>🔬 Labor & 🔬 Bauplätze</h3>
+      <h3>Labor</h3>
       <div id="labor-status" class="labor-status"></div>
     </div>
+  </section>
+
+  <section id="seite-imperium" class="seite">
+    <div class="panel">
+      <div class="steuerleiste"><label>Bereich <select id="imperium-filter"><option value="">Alles</option><option value="resourcen">Bestand &amp; Produktion</option><option value="gebaeude">Gebäude</option><option value="schiffe">Schiffe</option><option value="verteidigung">Verteidigung</option><option value="forschung">Forschung</option></select></label>
+      <label><input id="imperium-leer" type="checkbox"> Nullzeilen anzeigen</label>
+      <button class="knopf" data-zu="imperium">Aktualisieren</button>
+      <span class="klein-text">Planet anklicken, um den Bauplan zu öffnen.</span></div>
+      <div id="imperium-matrix" class="matrix"></div>
+    </div>
+  </section>
+  <section id="seite-schutz" class="seite"><div id="schutz-stand"></div></section>
+  <section id="seite-ziele" class="seite">
+    <div class="panel">
+      <div class="steuerleiste">
+        <input id="ziel-suche" type="search" placeholder="Besitzer oder Koordinate" aria-label="Ziel suchen">
+        <select id="ziel-typ" aria-label="Zieltyp"><option value="">Alle Berichte</option><option value="ki">Nur KI</option><option value="npc">Nur NPC</option></select>
+        <select id="ziel-sort" aria-label="Sortierung"><option value="zeit">Neueste zuerst</option><option value="wert">Meiste Ressourcen</option><option value="schutz">Wenigste Verteidiger</option></select>
+        <button class="knopf" data-zu="ziele">Aktualisieren</button>
+      </div>
+      <div id="ziel-tabelle" class="matrix"></div>
+    </div>
+  </section>
+  <section id="seite-fluege" class="seite">
+    <div id="flug-zahlen" class="kennzahlen"></div>
+    <div class="panel"><h3>Eigene Flotten unterwegs</h3><div id="flug-live" class="matrix"></div></div>
+  </section>
+  <section id="seite-aktivitaet" class="seite">
+    <div class="panel"><h3>Flottenstarts · letzte 7 Tage</h3>
+      <div class="matrix" id="flug-raster"></div>
+      <p class="hinweis-text">Erfasst ab diesem Update. Dunkle Felder bedeuten keine beobachteten Starts. Stunde anklicken, um das Flugbuch zu filtern.</p>
+    </div>
+    <div class="panel"><div class="steuerleiste"><b>Flugbuch</b><input type="search" id="flug-suche" placeholder="Mission oder Koordinate" aria-label="Flugbuch filtern"><button class="knopf" id="flug-alle">Alle Stunden</button><span id="flug-zeit"></span></div>
+      <div class="matrix" id="flug-historie"></div></div>
   </section>
 
   <!-- BAU & FORSCHUNG (Reiter: Gebäude / Forschung / Werft) -->
@@ -135,7 +186,7 @@
   <section id="seite-hauptspiel" class="seite">
     <div class="panel">
       <h3>🎮 Hauptspiel</h3>
-      <p class="hinweis-text">spacepioneers.net erlaubt das Einbetten in fremseiten (<b>X-Frame-Options: DENY</b>) — deshalb öffnet sich das Spiel im <b>eigenen Fenster</b>. Unten siehst du deinen Live-Stand direkt aus der Bot-Verbindung (aktualisiert alle 10 s).</p>
+      <p class="hinweis-text">Das Spiel öffnet sich in einem eigenen Fenster. Der Live-Stand unten wird alle 10 Sekunden aktualisiert.</p>
       <div class="steuerleiste">
         <button id="btn-spiel-oeffnen" class="knopf knopf-cyan">↗ Hauptspiel in neuem Fenster öffnen</button>
         <button id="btn-spiel-aktualisieren" class="knopf knopf-geistig">⟳ Jetzt aktualisieren</button>
@@ -175,13 +226,15 @@
   <!-- SCANNER (Universum) -->
   <section id="seite-scanner" class="seite">
     <div class="panel">
-      <h3>🔭 Universum-Scanner</h3>
+      <h3>Universum-Scanner</h3>
       <p class="hinweis-text">Scannt das <b>gesamte Universum</b> aus dem Bot-Spielstand: jeden Spieler, seine Planeten mit Koordinaten und alle <b>Trümmerfelder</b>. Das Ergebnis wird dauerhaft gespeichert.</p>
       <div class="steuerleiste">
         <button id="btn-scan-start" class="knopf knopf-cyan">🔭 Jetzt scannen</button>
         <span id="scan-info" class="klein-text"></span>
       </div>
       <div id="scan-stats" class="scan-stats"></div>
+      <div class="steuerleiste"><button class="knopf aktiv" data-gal="liste">Spieler &amp; Trümmer</button><button class="knopf" data-gal="karte">Karte</button></div>
+      <div id="gal-karte" hidden></div>
     </div>
     <div class="sim-gitter" style="margin-top:12px">
       <div class="panel">
@@ -238,6 +291,7 @@
 
   <!-- ANGRIFFSPLAN -->
   <section id="seite-angriffsplan" class="seite">
+    <div id="farmer-stand" class="kennzahlen"></div>
     <div class="panel">
       <h3>🎯 Angriffsplaner</h3>
       <p class="hinweis-text" id="ap-modus"></p>
@@ -431,5 +485,6 @@
 <script src="zeitplaner.js"></script>
 <script src="angriffsplan.js"></script>
 <script src="update.js"></script>
+<script src="kommando.js"></script>
 </body>
 </html>

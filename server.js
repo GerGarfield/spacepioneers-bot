@@ -17,6 +17,7 @@ const berichteFactory = require('./lib/berichte');
 const flottenEmpfehlung = require('./lib/flotten-empfehlung');
 const notfall = require('./lib/notfall');
 const kampfConfig = require('./lib/kampf-config');
+const flugbuch = require('./lib/flugbuch');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
 const updater = require('./lib/updater');
@@ -95,6 +96,7 @@ function kontoNeu(info) {
     apiInst: null,                         /* zusätzliche Sandbox (ab Konto 2) */
     bot: null,
     berichte: berichteFactory(s.pfade.berichte),
+    flugbuch: flugbuch(s.pfade.dir),
     startVersuch: null
   };
   konten[info.id] = k;
@@ -170,6 +172,7 @@ function zustandBehandeln(k, m, typ) {
       angriffsplan.migriere(sp, k.id);   /* alte Ziel-Koordinaten-Einträge → Planeten-Auswahl (einmalig, billig) */
     }
     if (k.bot) k.bot.notfallTick();
+    if (sp) k.flugbuch.erfasse(id, m.flotten);
   } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
 }
 
@@ -443,6 +446,8 @@ async function apiHandler(req, res, url) {
       version: k.client.version || (k.client.zustand ? k.client.zustand.version : null),
       bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf, nachtflug: k.bot.state.nachtflug } : null,
       raidAktiv: raid.lade().filter(r => r.status === 'aktiv' && (r.konto || null) === k.id).length,
+      kampfModus: k.bot?._kampfModus() || null,
+      scanZiel: k.bot?.state.kiMission?.key || null,
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
       konten: Object.values(konten).map(kontoStatus),
@@ -492,6 +497,9 @@ async function apiHandler(req, res, url) {
     return json(res, 200, { eintraege: log.seit(seit) });
   }
 
+  if (methode === 'GET' && p === '/api/flugbuch' && k0) {
+    return json(res, 200, { fluege: k0.flugbuch.hole() });
+  }
   if (methode === 'GET' && p === '/api/spielstand' && k0) {
     const k = k0;
     const id = k.client.ich && k.client.ich.spielerId;
@@ -501,9 +509,14 @@ async function apiHandler(req, res, url) {
       const pl = sp.planeten[kk];
       if (!pl) return null;
       const e = (() => { try { return apiVon(k).energie(kk); } catch (err) { return null; } })();
+      let produktion = null;
+      if (url.searchParams.has('imperium')) {
+        try { produktion = apiVon(k).stundenProduktion(kk); } catch { /* noch keine Formeln */ }
+      }
       return {
         key: kk, name: pl.name, position: pl.position, sysId: pl.sysId,
         resourcen: pl.ressourcen, schiffe: pl.schiffe, gebaeude: pl.gebaeude,
+        verteidigung: pl.verteidigung, produktion,
         bauauftrag: pl.bauauftrag || null, energie: e
       };
     }).filter(Boolean);
@@ -1065,18 +1078,20 @@ async function apiHandler(req, res, url) {
       };
       /* dauerhaft speichern ( neben der exe ) */
       try {
-        const file = path.join(process.pkg ? path.dirname(process.execPath) : path.join(__dirname), 'universum-scan.json');
+        const file = path.join(k.sStore.pfade.dir, 'universum-scan.json');
         fs.writeFileSync(file, JSON.stringify(ergebnis), 'utf8');
       } catch (e) { /* egal */ }
       log.info('Universum-Scan: ' + ergebnis.spieler.length + ' Spieler, ' + planetGesamt + ' Planeten, ' + Object.keys(truemmerfelder).length + ' Trümmerfelder');
       return json(res, 200, { ok: true, ...ergebnis });
     } catch (e) { return json(res, 500, { fehler: e.message }); }
   }
-  if (methode === 'GET' && p === '/api/universum/scan') {
+  if (methode === 'GET' && p === '/api/universum/scan' && k0) {
     /* gespeicherten Scan anzeigen (falls vorhanden) */
     try {
-      const file = path.join(process.pkg ? path.dirname(process.execPath) : path.join(__dirname), 'universum-scan.json');
+      let file = path.join(k0.sStore.pfade.dir, 'universum-scan.json');
+      if (!fs.existsSync(file)) file = path.join(process.pkg ? path.dirname(process.execPath) : __dirname, 'universum-scan.json');
       const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!d.eigeneId || d.eigeneId !== (k0.client.ich?.spielerId || k0.info.spielerId)) return json(res, 200, { ok: false, gespeichert: false });
       return json(res, 200, { ok: true, gespeichert: true, ...d });
     } catch (e) { return json(res, 200, { ok: false, gespeichert: false }); }
   }

@@ -1,0 +1,80 @@
+// Lokale, vom Spiel getrennte Layout-Vorschau. Weder Konto- noch Bot-Dateien laden.
+'use strict';
+const http = require('node:http');
+const path = require('node:path');
+const fs = require('node:fs');
+const { standard, felder } = require('../lib/kampf-config');
+const root = path.join(__dirname, '../public');
+const host = process.argv[2] || '127.0.0.1';
+const start = Date.now();
+const namen = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'];
+const keys = ['sys_42_11:6','sys_36_12:1','sys_38_5:5','sys_41_18:9','sys_28_11:5'];
+const planeten = namen.map((name,i) => ({
+  key:keys[i], name, sysId:keys[i].split(':')[0], position:Number(keys[i].split(':')[1]),
+  resourcen:{metall:[125341,83511,47220,68125,21940][i],kristall:87124-i*14632,tritium:49800-i*8456},
+  produktion:{metall:5400-i*883,kristall:3500-i*691,tritium:1580-i*238},
+  energie:{faktor:i===2?.94:1, erzeugung:5200,verbrauch:i===2?5500:4800},
+  gebaeude:{metallmine:21-i,kristallmine:19-i,tritiummine:17-i,kraftwerk:20-i,raumschiffswerft:9-i,forschungslabor:10-i*2},
+  schiffe:{grosser_frachter:[84,32,55,26,12][i],zerstoerer:[138,24,0,12,0][i],spionagesonde:[141,100,0,0,0][i],recycler:5-i},
+  verteidigung:{flak:31-i*4,lasergeschuetz:54-i*7},
+  bauauftrag:i===1?{key:'Metallmine',fertigUm:start+1700000}:null
+}));
+const forschung={navigationstechnik:8,waffensystem:10,schildsysteme:9,materialforschung:10,spionagetechnik:7};
+const bezeichnungen={grosser_frachter:'Mittleres Frachtschiff',zerstoerer:'Zerstörer',spionagesonde:'Spionagesonde',recycler:'Recycler',
+  lasergeschuetz:'Lasergeschütz',raumschiffswerft:'Raumschiffswerft',kleiner_jaeger:'Kleiner Jäger',grosser_jaeger:'Großer Jäger'};
+const daten = liste => Object.fromEntries(liste.map(key=>[key,{name:bezeichnungen[key]||key[0].toUpperCase()+key.slice(1),key,angriffErlaubt:key!=='spionagesonde'}]));
+const kat={kampfFelder:felder,gebaeude:daten(Object.keys(planeten[0].gebaeude)),verteidigung:daten(['flak','lasergeschuetz']),
+  forschung:daten(Object.keys(forschung)),schiffe:daten(['frachtschiff','grosser_frachter','riesenfrachter','kleiner_jaeger','grosser_jaeger','zerstoerer','schlachtschiff','imperialkreuzer','recycler','terrordrohne','megarecycler','mutterschiff','spionagesonde'])};
+const zeitplaner={aktiv:true,saveflug:{start:'21:00',ende:'04:30'},angriff:Object.fromEntries('mo di mi do fr sa so'.split(' ').map(k=>[k,{start:'05:00',ende:'21:00'}]))};
+const config={...standard,autoFightModus:'auto',angreifen:true,bauen:true,forschung:true,savefluege:true,saveVorlaufSekunden:30,saveRueckrufMinuten:3,saveflugStufen:[100,75,50,25,10,5],zeitplaner,
+  forschungsReihenfolge:['waffensystem','schildsysteme'],intervallSekunden:60,sondenProZiel:10,maxFlugzeitSekunden:9000,maxPunkte:35000,angriffsPlanet:'Alpha',angriffsSchiffe:{grosser_frachter:10},bauPlan:{[keys[0]]:[{key:'metallmine',bis:23}]}};
+const bot={gestoppt:false,pausiert:false,letzterLauf:start-12000};
+const konto={id:'demo',name:'Kommandant',punkte:36184,verbunden:true,bot};
+const flotten=[{zweck:'Angriff',startPlanetKey:keys[0],zielSys:'sys_42_10',zielPos:1,schiffe:{zerstoerer:17,grosser_frachter:3},abflug:start-300000,ankunft:start+2549000},
+  {zweck:'Transport',startPlanetKey:keys[1],zielPlanetKey:keys[2],zielSys:'sys_38_5',zielPos:5,schiffe:{grosser_frachter:5},abflug:start-620000,ankunft:start+1650000}];
+const sp={spielerName:konto.name,klasse:'krieger',punkte:konto.punkte,aktiverPlanet:keys[0],planeten,forschung,flotten,credits:12500,bedrohungen:{}};
+const fluege=flotten.concat(Array.from({length:92},(_,i)=>({...flotten[i%2],zweck:['Spionage','Angriff','Rückflug','Transport'][i%4],abflug:start-i*6200000-3300000,ankunft:start-i*6200000-300000})));
+const spieler=[{name:konto.name,besitzer:'demo',planeten:planeten.map(p=>({sysKey:p.sysId,pos:p.position,name:p.name}))},
+  ...Array.from({length:60},(_,i)=>({besitzer:i%4?'ki:ki_'+i:'sp_'+i,name:i%4?'KI '+i:'Pilot '+i,ki:!!(i%4),
+    planeten:[{sysKey:`sys_${(i*7)%46+1}_${(i*11)%23+1}`,pos:1+i%9}]}))];
+const scan={ok:true,gespeichert:true,zeit:start,eigeneId:'demo',systeme:1035,planetenGesamt:12420,npcPlaneten:1035,unbewohntePlaneten:11320,spieler,
+  truemmerfelder:{'sys_42_10:1':{metall:24500,kristall:9300},'sys_38_4:3':{metall:12400,kristall:8700}}};
+const berichte=Array.from({length:12},(_,i)=>({id:'bericht'+i,typ:'spionage',titel:'Spionagebericht',zeit:start-90000-i*590000,
+  zielSys:`sys_${42-i}_${10+i%3}`,zielPos:1+i%6,zielBesitzer:'ki:ki_'+(21+i),
+  bericht:{ressourcen:planeten[i%5].resourcen,flotte:{grosser_frachter:i+2},verteidigung:{flak:i*6},forschung:{}}}));
+const plan = (obj, map) => Object.entries(obj).map(([key,stufe])=>({...map[key],stufe,zeit:1200,kosten:{metall:12500,kristall:8200,tritium:1200}}));
+const api={
+  konten:{konten:[konto],aktivesKonto:'demo'},config,katalog:kat,spielstand:sp,flugbuch:{fluege},
+  status:{...konto,spielerName:konto.name,aktivesKonto:'demo',config,kampfModus:'ki',bedrohungen:{},notfallfluege:[]},
+  planung:{...sp,planeten:planeten.map(p=>({...p,gebaeude:plan(p.gebaeude,kat.gebaeude)})),forschung:plan(forschung,kat.forschung),werft:Object.values(kat.schiffe)},
+  angriffsplan:{eintraege:keys.map((planetKey,i)=>({id:'test'+i,planetKey,aktiv:!i,prioritaet:2,umkreis:15,abstandMinuten:i?30:5,angriffe:!i?11:0,schiffe:{grosser_frachter:10}}))},
+  warteschlange:{gebaeude:{[keys[1]]:['metallmine','kraftwerk']},forschung:['schildsysteme'],schiffe:{},verteidigung:{}},
+  raid:{raids:[]},'universum/scan':scan, 'bot-update/status':{ok:true,lokalSha:'Vorschau'},'update/status':{datenAnzahl:25},
+  log:{eintraege:[{id:1,zeit:start,level:'info',msg:'Lokale Vorschau · keine Verbindung zum Spiel'}]}
+};
+http.createServer((req,res)=>{
+  const u=new URL(req.url,'http://127.0.0.1');
+  res.setHeader('Cache-Control','no-store');
+  if(u.pathname.startsWith('/api/')){
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    const k=u.pathname.slice(5);
+    if(req.method!=='GET' && k!=='universum/scan'){
+      res.statusCode=403;
+      return res.end(JSON.stringify({fehler:'Vorschau – keine Änderungen oder Spielbefehle.'}));
+    }
+    if(k==='berichte'){
+      const liste=u.searchParams.get('typ')==='kampf'?[{id:'k1',zeit:start-200000,typ:'kampf',titel:'Kampfbericht',zielSys:'sys_42_10',zielPos:1,eigenerAngriff:true,sieger:true,beute:planeten[2].resourcen}]:berichte;
+      return res.end(JSON.stringify({konto:'demo',berichte:liste,ids:liste.map(b=>b.id)}));
+    }
+    return res.end(JSON.stringify(api[k] || {}));
+  }
+  const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
+  if(!/^[\w-]+\.(html|css|js)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(404);return res.end();}
+  res.setHeader('Content-Type',({js:'application/javascript',css:'text/css',html:'text/html'})[file.split('.')[1]]+'; charset=utf-8');
+  let text=fs.readFileSync(path.join(root,file),'utf8');
+  if(file==='index.html')text=text.replace('<body>','<body><div class="demo-streifen">TESTANSICHT · Beispieldaten · Keine Spielverbindung · Änderungen werden nicht gespeichert</div>')
+    .replace('<title>','<title>VORSCHAU · ').replace('</body>',`<script>
+      document.querySelectorAll('#btn-spiel-oeffnen,#btn-anmelden-offen,#btn-konto-neu,#btn-login,.bot-schalter button,#btn-einmal,#seite-zentrale .steuerleiste button').forEach(b=>b.disabled=true);
+      </script></body>`);
+  res.end(text);
+}).listen(8799,host,()=>console.log(`Testansicht http://${host}:8799`));

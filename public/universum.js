@@ -3,12 +3,20 @@
 /* Hinweis: $, $$, api, fmt, fmtZeit, esc, melde kommen aus app.js (global). */
 
 let scanDaten = null;
+let scanKonto = null;
 
 async function scanInit() {
+  const konto = aktivesKontoId;
+  if (scanKonto !== konto) {
+    scanKonto = konto;
+    scanDaten = null;
+    scanZeige({ spieler: [], truemmerfelder: {} });
+  }
   /* Gespeicherten Scan zeigen, falls vorhanden */
   if (!scanDaten) {
     try {
       const j = await api('/api/universum/scan');
+      if (konto !== aktivesKontoId) return;
       if (j && j.ok && j.spieler) {
         scanDaten = j;
         scanZeige(j);
@@ -21,11 +29,13 @@ async function scanInit() {
 }
 
 $('#btn-scan-start').addEventListener('click', async () => {
+  const konto = aktivesKontoId;
   const btn = $('#btn-scan-start');
   btn.disabled = true;
   $('#scan-info').textContent = '⏳ Scanne das gesamte Universum…';
   try {
     const j = await api('/api/universum/scan', { method: 'POST' });
+    if (konto !== aktivesKontoId) { btn.disabled = false; return; }
     if (!j.ok) throw new Error(j.fehler || 'Scan fehlgeschlagen');
     scanDaten = j;
     scanZeige(j);
@@ -93,6 +103,7 @@ $$('#scan-filter .scan-chip').forEach(chip => chip.addEventListener('click', () 
 }));
 
 function scanZeige(j) {
+  window.kommandoKarte?.(j);
   /* Statistik-Zeilen — mit Unterscheidung KI vs. echte Spieler */
   const alle = j.spieler || [];
   const kiAnzahl = alle.filter(s => s.ki).length;

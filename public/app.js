@@ -1,31 +1,6 @@
 /* app.js — NEBULA-KOMMANDO UI-Kern: Sterne, Navigation, Status, Zentrale, Log, Config, Login */
 'use strict';
 
-/* ---------- Sternenhimmel ---------- */
-(function sterne() {
-  const c = document.getElementById('sternenhimmel');
-  const x = c.getContext('2d');
-  let sterne = [];
-  function resize() {
-    c.width = innerWidth; c.height = innerHeight;
-    sterne = Array.from({ length: 160 }, () => ({
-      x: Math.random() * c.width, y: Math.random() * c.height,
-      r: Math.random() * 1.4 + .3, s: Math.random() * .25 + .05, h: Math.random()
-    }));
-  }
-  resize(); addEventListener('resize', resize);
-  (function zeichne() {
-    x.clearRect(0, 0, c.width, c.height);
-    for (const s of sterne) {
-      s.y += s.s; if (s.y > c.height) { s.y = 0; s.x = Math.random() * c.width; }
-      const funkel = .5 + .5 * Math.sin(Date.now() / 900 + s.h * 20);
-      x.fillStyle = 'rgba(180,220,255,' + (.15 + .55 * funkel * s.r / 1.7) + ')';
-      x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
-    }
-    requestAnimationFrame(zeichne);
-  })();
-})();
-
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -89,23 +64,25 @@ $('#btn-aktion-npc-raid').addEventListener('click', async () => {
 });
 
 /* ---------- Navigation ---------- */
-$$('.nav-knopf').forEach(b => b.addEventListener('click', () => {
+function oeffneSeite(seite) {
   $$('.nav-knopf').forEach(x => x.classList.remove('aktiv'));
   $$('.seite').forEach(x => x.classList.remove('aktiv'));
-  b.classList.add('aktiv');
-  $('#seite-' + b.dataset.seite).classList.add('aktiv');
-  if (b.dataset.seite === 'log') ladeLog(true);
-  if (b.dataset.seite === 'berichte') ladeBerichte();
-  if (b.dataset.seite === 'raids') ladeRaids();
-  if (b.dataset.seite === 'einstellungen') { ladeConfig(); ladeUpdateStatus(); }
-  if (b.dataset.seite === 'hauptspiel') ladeHauptspiel();
-  if (b.dataset.seite === 'planung') ladePlanung();
-  if (b.dataset.seite === 'warteschlange' && window.wsInit) window.wsInit();
-  if (b.dataset.seite === 'simulator' && window.simInit) window.simInit();
-  if (b.dataset.seite === 'scanner' && window.scanInit) window.scanInit();
-  if (b.dataset.seite === 'zeitplaner' && window.ztpInit) window.ztpInit();
-  if (b.dataset.seite === 'angriffsplan' && window.apInit) window.apInit();
-}));
+  $(`.nav-knopf[data-seite="${seite}"]`)?.classList.add('aktiv');
+  $('#seite-' + seite).classList.add('aktiv');
+  if (seite === 'konten') ladeKontenUI();
+  if (seite === 'zentrale') ladeZentrale();
+  if (seite === 'log') ladeLog(true);
+  if (seite === 'berichte') ladeBerichte();
+  if (seite === 'raids') ladeRaids();
+  if (seite === 'einstellungen') { ladeConfig(); ladeUpdateStatus(); }
+  if (seite === 'hauptspiel') ladeHauptspiel();
+  if (seite === 'planung') ladePlanung();
+  if (seite === 'warteschlange') wsInit();
+  if (seite === 'simulator') simInit();
+  if (seite === 'scanner') scanInit();
+  if (seite === 'zeitplaner') ztpInit();
+  if (seite === 'angriffsplan') apInit();
+}
 planungNavRegister();
 
 /* ---------- Meldungen ---------- */
@@ -134,8 +111,8 @@ $('#btn-login').addEventListener('click', async () => {
     zeigeLogin(false);
     melde('🔗 Verbunden als ' + name);
     await ladeKontenUI();
+    window.kommandoWechsel();
     ladeStatus();
-    ladeZentrale();
   } catch (e) {
     $('#login-fehler').textContent = e.message;
   }
@@ -179,7 +156,7 @@ async function ladeKontenUI() {
         await api('/api/konto/' + id + '/aktiv', { method: 'POST' });
         aktivesKontoId = id;
         katalogCache = null;
-        await ladeKontenUI(); ladeStatus(); ladeZentrale();
+        await ladeKontenUI(); window.kommandoWechsel(); ladeStatus();
         melde('👤 Aktives Konto gewechselt');
       } else if (aktion === 'bot-start') {
         await api('/api/bot/starten?konto=' + id, { method: 'POST' });
@@ -219,11 +196,8 @@ $('#konto-waehler').addEventListener('change', async e => {
     aktivesKontoId = id;
     katalogCache = null;
     await ladeKontenUI();
-    if ($('#seite-berichte').classList.contains('aktiv')) ladeBerichte();
-    if ($('#seite-planung').classList.contains('aktiv')) ladePlanung();
-    if ($('#seite-simulator').classList.contains('aktiv')) simInit();
-    if ($('#seite-einstellungen').classList.contains('aktiv')) ladeConfig();
-    ladeStatus(); ladeZentrale();
+    window.kommandoWechsel();
+    ladeStatus();
   } catch (err) { melde('⚠️ ' + err.message); }
 });
 
@@ -239,7 +213,7 @@ async function ladeStatus() {
     $('#ztp-nachtflug').textContent = b.nachtflug?.bis > Date.now() ? b.nachtflug.text :
       (!s.verbunden || !s.bot || b.gestoppt || b.pausiert ? 'Für den automatischen Start muss der Bot laufen und verbunden sein.' : '');
     $('#led-bot').className = 'led ' + (!b.gestoppt ? (b.pausiert ? 'warn' : 'aktiv') : '');
-    $('#spieler-info').textContent = s.spielerName ? s.spielerName + (s.punkte != null ? ' · ' + fmt(s.punkte) + ' P' : '') : '— nicht verbunden —';
+    $('#spieler-info').textContent = s.spielerName ? s.spielerName + (s.punkte != null ? '\n' + fmt(s.punkte) + ' Punkte' : '') : 'Nicht verbunden';
     $('#bot-status').textContent = b.gestoppt ? 'Bot gestoppt' : (b.pausiert ? 'Bot pausiert' : 'Bot aktiv · letzter Lauf ' + (b.letzterLauf ? new Date(b.letzterLauf).toLocaleTimeString('de-DE') : '—'));
     $('#btn-bot-weiter').style.display = b.pausiert ? '' : 'none';
     $('#btn-bot-pause').style.display = b.pausiert || b.gestoppt ? 'none' : '';
@@ -247,6 +221,7 @@ async function ladeStatus() {
     if (!aktivesKontoId && s.aktivesKonto) { aktivesKontoId = s.aktivesKonto; }
     if (s.leer) zeigeLogin(true);
     window._status = s;
+    window.kommandoStatus?.(s);
   } catch (e) { /* Server noch nicht da */ }
 }
 $('#btn-bot-start').addEventListener('click', async () => { await api('/api/bot/starten', { method: 'POST' }); melde('▶ Bot gestartet'); ladeStatus(); });
@@ -394,28 +369,31 @@ function bedrohungInfo(s) {
 
 async function ladeZentrale() {
   try {
+    const konto = aktivesKontoId;
     const s = await api('/api/spielstand');
+    if (konto && konto !== aktivesKontoId) return;
+    window.kommandoZahlen?.(s);
     if (s.leer) { $('#planeten-raster').innerHTML = '<div class="panel">Noch kein Spielstand — bitte anmelden.</div>'; return; }
     /* Bedrohungs-Banner */
     const bed = bedrohungInfo(s);
     /* Planeten — Karten sind ANKLICKBAR (Auswahl für Schnellaktionen wie NPC-Raid).
        Auswahl liegt in zentraleAuswahl und überlebt den 5-s-Re-Render. */
-    $('#planeten-raster').innerHTML = s.planeten.map(p => {
+    $('#planeten-raster').innerHTML = `<table class="daten planetentabelle"><thead><tr><th>Planet</th><th>Metall</th><th>Kristall</th><th>Tritium</th><th>Energie</th><th>Bauauftrag</th><th>Schiffe</th></tr></thead><tbody>` + s.planeten.map(p => {
       const e = p.energie;
       const faktorP = e ? Math.min(100, Math.round(e.faktor * 100)) : 100;
       const bedrohungen = bed.jePlanet[p.key] || [];
       const bedHtml = bedrohungen.map(b => `<span class="bedrohung-badge ${b.klass}" title="${esc(b.text)}">${b.symbol}</span>`).join('');
-      return `<div class="panel planet-karte${bedrohungen.length ? ' unter-angriff' : ''}${p.key === zentraleAuswahl ? ' ausgewaehlt' : ''}" data-planet="${esc(p.key)}" data-name="${esc(p.name)}" title="Klicken = als Startplanet für Schnellaktionen wählen">
-        <div class="planet-kopf">
-          <span class="planet-name">🪐 ${esc(p.name)} ${bedHtml}</span>
-          <span class="planet-pos">${esc(p.sysId)}:${p.position}${p.key === s.aktiverPlanet ? ' <span class="planet-aktiv">◆ AKTIV</span>' : ''}${p.key === zentraleAuswahl ? ' <span class="planet-aktiv planetauswahl-badge">★ AUSGEWÄHLT</span>' : ''}</span>
-        </div>
-        <div class="res-chips">${['metall', 'kristall', 'tritium'].map(r => `<span class="res-chip ${r}">${RES_ICON[r]} ${fmt(p.resourcen[r])}</span>`).join('')}</div>
-        <div class="energie-balken"><div class="energie-fuell" style="width:${faktorP}%"></div></div>
-        <div class="klein-text">⚡ Energie ${e ? fmt(e.erzeugung) + ' / ' + fmt(e.verbrauch) + ' (' + faktorP + '%)' : '—'} · 🏗️ ${p.bauauftrag ? esc(p.bauauftrag.key || p.bauauftrag.typ || p.bauauftrag.gebaeude || 'läuft…') + (p.bauauftrag.fertigUm || p.bauauftrag.fertig || p.bauauftrag.ende ? ' bis ' + fmtZeit(p.bauauftrag.fertigUm || p.bauauftrag.fertig || p.bauauftrag.ende) : '') : 'frei'}</div>
-        <div class="klein-text">🚀 ${Object.entries(p.schiffe || {}).filter(([, n]) => n > 0).map(([k, n]) => fmt(n) + '× ' + k).join(', ') || 'keine Schiffe'}</div>
-      </div>`;
-    }).join('');
+      const schiffe = Object.entries(p.schiffe || {}).filter(([, n]) => n > 0);
+      const bau = p.bauauftrag, ende = bau?.fertigUm || bau?.fertig || bau?.ende;
+      return `<tr class="${bedrohungen.length ? 'unter-angriff' : ''}${p.key === zentraleAuswahl ? ' ausgewaehlt' : ''}" data-planet="${esc(p.key)}" data-name="${esc(p.name)}">
+        <td><button class="textlink" title="Als Start für Schnellaktionen wählen">${esc(p.name)}</button> ${bedHtml}
+          <span class="planet-pos">${esc(p.key)}${p.key === s.aktiverPlanet ? ' ◆' : ''}${p.key === zentraleAuswahl ? ' <span class="planetauswahl-badge">★</span>' : ''}</span></td>
+        ${['metall', 'kristall', 'tritium'].map(r => `<td>${fmt(p.resourcen[r])}</td>`).join('')}
+        <td title="${e ? fmt(e.erzeugung) + ' / ' + fmt(e.verbrauch) : ''}">${e ? faktorP + ' %' : '–'}</td>
+        <td>${bau ? esc(bau.key || bau.typ || bau.gebaeude || 'läuft') + (ende ? ' · ' + fmtZeit(ende) : '') : 'Frei'}</td>
+        <td title="${esc(schiffe.map(([k,n]) => fmt(n) + '× ' + k).join(', '))}">${fmt(schiffe.reduce((sum, [,n]) => sum + n, 0))}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
     syncRaidAuswahl();
     /* Flotten */
     const f = s.flotten || [];
@@ -1163,7 +1141,6 @@ function zeigePlanungWerft() {
 /* ---------- Start ---------- */
 ladeKontenUI();
 ladeStatus();
-ladeZentrale();
 setInterval(ladeStatus, 2000);
 setInterval(() => { if ($('#seite-zentrale').classList.contains('aktiv')) ladeZentrale(); }, 5000);
 setInterval(() => { if ($('#seite-log').classList.contains('aktiv')) ladeLog(false); }, 2500);

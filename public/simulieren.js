@@ -138,9 +138,14 @@ async function ladeBerichte() {
       const ziel = b.zielSys ? `${esc(b.zielSys)}:${b.zielPos}` : '—';
       const icon = b.typ === 'kampf' ? '⚔' : '🕵️';
       const badges = [];
-      if (b.eigenerAngriff) badges.push('<span class="bericht-badge eigen">Eigener Angriff</span>');
-      else badges.push('<span class="bericht-badge fremd">Gegnerischer Angriff</span>');
-      if (b.sieger) badges.push(`<span class="bericht-badge sieger">${b.sieger === true ? '✅ Sieg' : '💀 Niederlage'}</span>`);
+      if (b.typ === 'kampf') {
+        badges.push(b.eigenerAngriff ? '<span class="bericht-badge eigen">Eigener Angriff</span>' :
+          '<span class="bericht-badge fremd">Gegnerischer Angriff</span>');
+        if (b.sieger != null) {
+          const sieg = b.sieger === true || b.sieger === (b.eigenerAngriff ? 'angreifer' : 'verteidiger');
+          badges.push(`<span class="bericht-badge sieger">${b.sieger === 'unentschieden' ? 'Unentschieden' : sieg ? '✅ Sieg' : '💀 Niederlage'}</span>`);
+        }
+      }
       /* Kurz-Info-Zeilen mit echten Details */
       const details = [];
       if (resStr(b.beute)) details.push(`<div class="bericht-detail-zeile"><span>💰 Beute</span><b>${resStr(b.beute)}</b></div>`);
@@ -206,8 +211,7 @@ function zeigeBerichtDetail(id) {
 async function zurSimMitBericht(b) {
   if (!b) return;
   /* Zur Simulator-Seite navigieren */
-  const navBtn = $$('.nav-knopf').find(x => x.dataset.seite === 'simulator');
-  if (navBtn) navBtn.click();
+  window.kommandoSeite('simulator');
   if (!katalog) { try { katalog = await api('/api/katalog'); baueAngreiferFelder(); } catch (e) { /* ignore */ } }
   $('#sim-verteidiger-quelle').value = 'bericht';
   $('#sim-verteidiger-quelle').dispatchEvent(new Event('change'));

@@ -34,9 +34,15 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 
 ## Funktionen
 
+Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-Module und Verwaltung. Mit ◐ zwischen heller und dunkler Ansicht wechseln. Die getrennte Testansicht mit Beispieldaten startet lokal über `node scripts/vorschau.js` auf `http://127.0.0.1:8799`.
+
 | Bereich | Was er tut |
 |---|---|
-| **Zentrale** | Planeten (Reserven, Energie, Schiffe, Bauaufträge), Flotten, Labor-Status; Bot-Steuerung; **Planeten per Klick auswählen** (Startplanet für Schnellaktionen); **Schnellaktionen** (Sammel-Saveflug, Spionage → NPC-4, **NPC-Raid: 10× Mittlerer Frachter → NPC-4**, Kolonisation, Minen-Check) |
+| **Übersicht** | Planeten, Ressourcen, Flotten, Labor und Modulstatus. Planet per Klick für Schnellaktionen auswählen. |
+| **Imperium** | Bestände, Stundenproduktion, Gebäude, Schiffe, Verteidigung und Forschung vergleichen. Planetennamen öffnen die Bauplanung. |
+| **Flüge & Aktivität** | Aktuelle Flüge mit Countdown; pro Konto bis zu 2.000 beobachtete eigene Flugabschnitte im Flugbuch und eine siebentägige Stundenansicht. |
+| **Defender** | Eingehende Bedrohungen, geplante Rückrufe, Notfallschutz und Nachtfenster. |
+| **Zielauswertung** | Neuester Bericht je Ziel aus den letzten 200 Spionageberichten, mit Suche, Sortierung und Übergabe an den Simulator. |
 | **Berichte** | Kampf- und Spionageberichte einzeln aufklappen und löschen oder den gewählten Reiter leeren. Nur im Bot, pro Konto. Gelöschte IDs verhindern erneuten Import. Für aktive Raids benötigte Berichte bleiben erhalten. |
 | **Auto-Forschung** | Unter Bau & Forschung → Forschung Technologien anhaken, „Bis Stufe“ setzen (leer = Spielmaximum) und speichern. Erreichte Ziele werden übersprungen. Explizite Einzelaufträge in der Warteschlange sind unabhängig davon. |
 | **Simulator** | Startplanet wählen, Spionagebericht laden oder Verteidigung eingeben und **⚡ Flottenmix optimieren**. Nur verfügbare, zum Angriff zugelassene Schiffe dieses Planeten zählen. Die Suche vergleicht reine und gemischte Flotten mit der Spielformel. Ab 90 % simulierten Siegen zählt die höchste Bilanz aus Beute + Bonus − Verlusten − Flugkosten (bei bekannter Strecke, 100 % Tempo). Trümmer zählen separat. Die besten Varianten werden mit bis zu 100 Durchläufen verglichen; bei großen Beständen ist die Suche eine Näherung. |
