@@ -240,13 +240,13 @@
   <section id="seite-angriffsplan" class="seite">
     <div class="panel">
       <h3>🎯 Angriffsplaner</h3>
-      <p class="hinweis-text">Creuze die Planeten an, die <b>angreifen dürfen</b>. Jeder angekreuzte Planet fliegt automatisch den nächsten <b>NPC-Ziel-Planeten (Position 4)</b> innerhalb seines <b>eigenen Umkreises</b> — nur im ⚔️ Angriffsfenster des Zeitplaners (Nachtpause = keine Angriffe), mit reserviertem Flottenplatz für Saveflüge und pro Planet mit Cooldown. Pro Lauf maximal ein Plan-Angriff. Gezielte Attacks auf einzelne Planeten bleiben über <b>🛰 Raid (Spionage-First)</b> machbar.</p>
+      <p class="hinweis-text" id="ap-modus"></p>
       <div id="ap-status" class="ztp-status">—</div>
     </div>
     <div class="panel" style="margin-top:12px">
       <h3>🪐 Meine Planeten — Wer darf angreifen? <span id="ap-anzahl" class="zaehler"></span></h3>
       <div id="ap-planeten" class="ap-liste"><div class="klein-text">Lade…</div></div>
-      <div class="hinweis-text" style="margin-top:10px">Standard pro Planet: <b>10× Mittleres Frachtschiff</b>, Umkreis <b>15 Systemdistanzen</b>, Cooldown <b>6 h</b>. Der Bot prüft vor jedem Angriff: Schiffe am Startplaneten, ≥ 2 freie Flottenplätze (Saveflug-Reserve) und Roundtrip vor Fenster-Ende.</div>
+      <div class="hinweis-text" style="margin-top:10px">Der Bot prüft Schiffe und Tritium am Startplaneten, mindestens zwei freie Flottenplätze (Saveflug-Reserve) und Rückkehr vor Ende des Angriffsfensters.</div>
     </div>
   </section>
 

@@ -465,11 +465,12 @@ let bauPlanLokal = {};
 
 const CONFIG_SECTIONS = [
   { id: 'angriff', icon: '⚔', titel: '⚔ Angriff & Kampagne', felder: [
-    ['angreifen', 'NPC-Angriffe aktiv (Position 4, nie Spieler)', 'bool'],
+    ['angreifen', 'Auto-Fight aktiv', 'bool'],
+    ['autoFightModus', 'Auto-Fight: Zielauswahl', 'select:kampf'],
     ['angriffsPlanet', 'Angriffsplanet', 'text'],
-    ['angriffsSchiffe.grosser_frachter', 'Angriffsflotte (MFS-Stückzahl)', 'number'],
+    ['angriffsSchiffe.grosser_frachter', 'Nur NPC-Modus: MFS-Stückzahl', 'number'],
     ['maxFlugzeitSekunden', 'Max. Flugzeit Angriff (Sekunden)', 'number'],
-    ['maxPunkte', 'Max. Punkte (danach keine Angriffe mehr)', 'number'],
+    ['maxPunkte', 'Punktegrenze nur für NPC-Angriffe', 'number'],
     ['raid.kapitulation', 'Kapitulationsangebot vorschlagen', 'bool']
   ] },
   { id: 'forschung', icon: '🔬', titel: '🔬 Forschung', sonder: 'forschung', felder: [
@@ -496,8 +497,8 @@ const CONFIG_SECTIONS = [
     ['autoKraftwerke', 'Auto-Kraftwerk (bei bleibendem Defizit)', 'bool']
   ] },
   { id: 'spionage', icon: '🛰', titel: '🛰 Spionage', felder: [
-    ['spionage', 'Auto-Spionage aktiv (Sonden → NPC-4)', 'bool'],
-    ['sondenProZiel', 'Sonden pro NPC-Ziel', 'number']
+    ['spionage', 'Separate NPC-Spionage (im KI-Modus aus)', 'bool'],
+    ['sondenProZiel', 'Sonden pro Ziel (auch KI-Auto-Fight)', 'number']
   ] },
   { id: 'kolonisation', icon: '🛸', titel: '🛸 Kolonisation', felder: [
     ['kolonisation', 'Auto-Kolonisation (nächste freie Position)', 'bool']
@@ -568,6 +569,10 @@ function feldHtml(k, label, typ, wert) {
   if (typ === 'bool') {
     return `<label>${label}<select data-k="${k}"><option value="true"${wert ? ' selected' : ''}>Ja</option><option value="false"${!wert ? ' selected' : ''}>Nein</option></select></label>`;
   }
+  if (typ === 'select:kampf') {
+    const modi = { auto: 'Automatisch · ab 35.000 KI', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation' };
+    return `<label>${label}<select data-k="${k}">${Object.entries(modi).map(([v, text]) => `<option value="${v}"${v === wert ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  }
   if (typ === 'select:verteidigung') {
     const opt = Object.entries((katalogCache || {}).verteidigung || {});
     return `<label>${label}<select data-k="${k}">${opt.map(([kk, v]) => `<option value="${kk}"${kk === wert ? ' selected' : ''}>${esc(v.name || kk)}</option>`).join('')}</select></label>`;
@@ -585,6 +590,9 @@ function zeigeConfigSection(id) {
   $('#config-zusatz').innerHTML = '';
   f.innerHTML = s.felder.map(([k, label, typ]) => feldHtml(k, label, typ, holePfad(configAktuell, k))).join('');
   f.dataset.laden = '1';
+  if (s.id === 'angriff') {
+    $('#config-zusatz').textContent = 'Automatisch: unter 35.000 Punkten NPC-4, ab 35.000 nur KI. KI-Angriffe benötigen einen vollständigen Sondenbericht, mindestens 90 % simulierte Siege und eine positive Nettobilanz. Startplaneten unter Angriffsplan auswählen.';
+  }
   if (s.sonder === 'forschung') zeigeForschungZusatz();
   if (s.sonder === 'bauPlan') zeigeBauPlanZusatz();
   if (s.sonder === 'zugang') zeigeZugangZusatz();

@@ -5,9 +5,14 @@
 let apDaten = [];      /* Planeten-Einträge aus /api/angriffsplan */
 let apPlaneten = [];   /* eigene Planeten aus /api/spielstand */
 let apKatalog = null;
+let apKI = false;
 
 /* Live-Status mit Kopplung zum Zeitplaner (nutzt ztpInFenster aus zeitplaner.js) */
 function apStatusZeige(cfg) {
+  $('#ap-modus').textContent = apKI
+    ? `KI-Auto-Fight ${cfg.angreifen ? 'aktiv' : 'aus'} · ${cfg.sondenProZiel} Sonden pro KI-Ziel. Nur mit vollständigem Bericht, mindestens 90 % simulierten Siegen und positiver Nettobilanz. ` +
+      (apDaten.length ? 'Nur markierte Startplaneten sind freigegeben.' : `Ohne Planeinträge: ${cfg.angriffsPlanet}, Radius 15, 30 Minuten Pause.`)
+    : 'NPC-Modus · Markierte Planeten greifen NPCs auf Position 4 im eingestellten Umkreis an. Ab 35.000 Punkten gesperrt.';
   const el = $('#ap-status');
   if (!el) return;
   const zt = cfg && cfg.zeitplaner;
@@ -23,7 +28,7 @@ function apStatusZeige(cfg) {
   const imAng = typeof ztpInFenster === 'function' ? ztpInFenster(min, ztpMin(ang.start), ztpMin(ang.ende)) : true;
   const imSf = typeof ztpInFenster === 'function' ? ztpInFenster(min, ztpMin(sf.start), ztpMin(sf.ende)) : false;
   if (imAng) {
-    el.innerHTML = `<span class="ztp-phase angriff">⚔️ ANGRIFFSFENSTER</span> bis ${esc(ang.ende || '?')} Uhr — angekreuzte Planeten fliegen <b>jetzt</b> (nur mit garantiertem Rückflug davor).`;
+    el.innerHTML = `<span class="ztp-phase angriff">⚔️ ANGRIFFSFENSTER</span> bis ${esc(ang.ende || '?')} Uhr`;
   } else if (imSf) {
     el.innerHTML = `<span class="ztp-phase saveflug">🛟 SAVEFLUG-FENSTER</span> bis ${esc(sf.ende || '?')} Uhr — keine Angriffe (Planung läuft weiter).`;
   } else {
@@ -62,11 +67,12 @@ function apZeige() {
     const umkreis = e ? e.umkreis : 15;
     const abstand = e ? e.abstandMinuten : 360;
     return `<div class="ap-planet-zeile" data-ap-planet="${esc(p.key)}">
-      <label class="check-zeile" style="margin:0" title="${an ? 'Darf angreifen — Klick hebt die Erlaubnis auf' : 'Erlauben, automatisch NPC-Ziele anzugreifen'}">
+      <label class="check-zeile" style="margin:0" title="${an ? 'Darf angreifen — Klick hebt die Erlaubnis auf' : 'Automatische Angriffe erlauben'}">
         <input type="checkbox" data-ap-check ${an ? 'checked' : ''}>
       </label>
       <span class="planet-name">🪐 ${esc(p.name)} <span class="klein-text">(${esc(p.sysId)}:${p.position})</span></span>
-      <span class="klein-text">${e ? '⚔ ' + esc(apSchiffText(e.schiffe)) : '⚔ 10× Mittlerer Frachter (Standard)'}${e && mfs < benoetigt ? ' · <span class="ap-cd">nur ' + mfs + '/' + benoetigt + ' am Planeten</span>' : ''}</span>
+      <span class="klein-text">${apKI ? `🛰 ${p.schiffe?.spionagesonde || 0} Sonden · Flotte nach Simulation` :
+        (e ? '⚔ ' + esc(apSchiffText(e.schiffe)) : '⚔ 10× Mittlerer Frachter (Standard)') + (e && mfs < benoetigt ? ' · <span class="ap-cd">nur ' + mfs + '/' + benoetigt + ' am Planeten</span>' : '')}</span>
       <span class="klein-text ap-fein">Umkreis <input type="number" data-ap-umkreis value="${umkreis}" min="1" max="100"> Sys · Cooldown <input type="number" data-ap-abstand value="${abstand}" min="5" step="5"> min</span>
       <span class="ap-status-zeile">${e ? apCooldownText(e) + ' · geflogen: ' + (e.angriffe || 0) + '×' : ''}</span>
       ${e ? `<button class="knopf knopf-rot" data-ap-loesche="${esc(e.id)}" title="Ganz aus der Planung entfernen">🗑</button>` : ''}
@@ -85,7 +91,7 @@ function apZeige() {
           umkreis: Number(zeile.querySelector('[data-ap-umkreis]').value) || 15,
           abstandMinuten: Number(zeile.querySelector('[data-ap-abstand]').value) || 360
         }) });
-        melde('🎯 ' + key + ' darf jetzt angreifen (NPC-Ziele im Umkreis, nur im Angriffsfenster)');
+        melde('🎯 ' + key + ' für ' + (apKI ? 'KI' : 'NPC') + '-Ziele im Umkreis freigegeben');
       } else {
         const e = apDaten.find(x => x.planetKey === key);
         if (e) await api('/api/angriffsplan/' + e.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aktiv: false }) });
@@ -116,6 +122,7 @@ async function ladeAngriffsplan() {
   try {
     const [j, cfg, sp] = await Promise.all([api('/api/angriffsplan'), api('/api/config'), api('/api/spielstand')]);
     apDaten = j.eintraege || [];
+    apKI = cfg.autoFightModus === 'ki' || (cfg.autoFightModus === 'auto' && (sp.punkte?.gesamt ?? sp.punkte) >= 35000);
     apPlaneten = sp.leer ? [] : (sp.planeten || []);
     apZeige();
     apStatusZeige(cfg && (cfg.config || cfg));

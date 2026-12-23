@@ -33,6 +33,7 @@ const CONFIG_DEFAULTS = {
   angriffsSchiffe: { grosser_frachter: 10 },
   angriffsPlanet: 'alpha',
   maxPunkte: 35000,
+  autoFightModus: 'npc',
   maxFlugzeitSekunden: 9000,
   savefluege: true,
   saveflugStufen: [100, 75, 50, 25, 10, 5],
@@ -123,6 +124,10 @@ function apiProxyVon(k) {
     forschungKosten: fk => g().forschungKosten(fk),
     forschungDaten: () => g().forschungDaten(),
     schiffDaten: () => g().schiffDaten(),
+    verteidigungDaten: () => g().verteidigungDaten(),
+    angriffsTypen: () => g().angriffsTypen(),
+    beuteRate: () => g().beuteRate(),
+    sondenKosten: (n, d) => g().sondenKosten(n, d),
     saveflugKosten: (schiffe, dist, prozent) => g().saveflugKosten(schiffe, dist, prozent),
     forschungBauzeit: fk => g().forschungBauzeit(fk),
     energie: pk => g().energie(pk),
@@ -967,6 +972,7 @@ async function apiHandler(req, res, url) {
         const id2 = k.client.ich && k.client.ich.spielerId;
         const sp2 = z && z.spieler ? z.spieler[id2] : null;
         if (!sp2 || !z.universum) return json(res, 400, { fehler: 'Kein Spielstand' });
+        if (sp2.punkte?.gesamt >= 35000) return json(res, 400, { fehler: 'NPC-Angriffe sind ab 35.000 Punkten gesperrt.' });
         if (!sp2.planeten[startPlanet]) return json(res, 400, { fehler: 'Startplanet gehört nicht dir' });
         const planet = sp2.planeten[startPlanet];
         const schiffe = { grosser_frachter: 10 };
@@ -1125,6 +1131,9 @@ async function apiHandler(req, res, url) {
     if (p === '/api/config' && k0) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
+      if (b.autoFightModus !== undefined && !['npc', 'ki', 'auto'].includes(b.autoFightModus)) {
+        return json(res, 400, { fehler: 'Ungültiger Auto-Fight-Modus.' });
+      }
       if (b.saveVorlaufSekunden !== undefined && (!Number.isInteger(b.saveVorlaufSekunden) ||
           b.saveVorlaufSekunden < 1 || b.saveVorlaufSekunden > 3600)) {
         return json(res, 400, { fehler: 'Startvorlauf: 1 bis 3600 ganze Sekunden eingeben.' });
