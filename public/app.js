@@ -619,6 +619,8 @@ function zeigeKampfFormular(f) {
     feld('kiNurTest', 'Nur scannen und simulieren') +
     zahl('sondenProZiel', ['Sonden pro Ziel', 1, 9999]) +
     zahlen('kiBerichtMin', 'kiScanMin', 'kiPuffer') +
+    gruppe('KI-Abfangsystem', 'Nur im KI-Modus. Rückkehr aus dem Anflug berechnen, Ursprungsplanet scannen und die Rückkehrer mitsimulieren. Ein Start kann bereits vor dem Einschlag erfolgen. Saveflug und Kampfgrenzen haben Vorrang. Zeitplan unter Defender.') +
+    feld('kiAbfang', 'KI-Angreifer automatisch abfangen') + zahlen('kiAbfangSek') +
     gruppe('KI & Spieler · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
     zahlen('kiSieg', 'kiLaeufe', 'kiNetto', 'kiVerlust', 'kiTritium', 'kiReserve', 'kiAnzahl', 'kiParallel') +
     gruppe('KI & Spieler · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
@@ -866,6 +868,8 @@ $('#btn-config-speichern').addEventListener('click', async () => {
     }
   } else {
     delete c.autoFightModus;
+    delete c.kiAbfang;
+    delete c.kiAbfangSek;
     delete c.angreifen;
     delete c.sondenJeStartplanet;
     delete c.sondenZiel;

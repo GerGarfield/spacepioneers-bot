@@ -44,13 +44,14 @@ function szene() {
   }
   const bot = neu();
   return { bot, sp, p, befehle, flotten, ziele, neu,
+    zeitSetzen(ms) { zeit = ms; },
     async lauf(b = bot) {
       const r = await b.einmal('auto');
       assert.equal(r.ok, true, r.fehler);
       return r.zeilen;
     },
-    bericht() {
-      zeit += 60000;
+    bericht(nach = 60000) {
+      zeit += nach;
       const b = { id: 'm', typ: 'spionage', flugId: 'sonde1', zeit, zielSys: 'sys_1_1', zielPos: 9,
         zielBesitzer: 'ki:ki_1', bericht: { flotte: {}, verteidigung: {}, forschung: {},
           ressourcen: { metall: 100000, kristall: 100000, tritium: 100000 } } };
@@ -58,6 +59,90 @@ function szene() {
       return b;
     } };
 }
+
+function abfangSzene() {
+  const s = szene(), bot = s.bot;
+  Object.assign(bot.config, { kiAbfang: true, kiAbfangSek: 10, kiLimits: { grosser_frachter: 0 } });
+  bot._zustandFrisch();
+  const dist = g.dist(s.sp.aktiverPlanet, 'sys_1_1', 9);
+  const dauer = g.flugzeit({ zerstoerer: 1 }, dist, 100, true).flugzeit * 1000;
+  const sonde = g.sondenKosten(10, dist).flugzeit * 1000;
+  const start = bot.client.jetzt() + sonde + 12000;
+  const heim = start + dauer - 10000;
+  const einschlag = bot.client.jetzt() + 1000;
+  const f = { id: 'anflug', zweck: 'angriff', startPlanetKey: 'sys_1_1:9', zielPlanetKey: s.sp.aktiverPlanet,
+    besitzer: 'ki:ki_1', schiffe: { frachtschiff: 1 }, abflug: 2 * einschlag - heim, ankunft: einschlag };
+  s.flotten.push(f);
+  function kampf(schiffe = f.schiffe) {
+    s.flotten.pop();
+    s.sp.nachrichten = [{ typ: 'kampf', zeit: einschlag, rolle: 'verteidiger', zielBesitzer: f.besitzer,
+      zielPlanetKey: f.zielPlanetKey, angreiferUeberlebt: schiffe }];
+    s.zeitSetzen(einschlag + 500);
+  }
+  return { ...s, start, heim, sonde, kampf, f, dauer };
+}
+
+test('Abfangen: eigener Einschlag zehn Sekunden nach berechneter KI-Rückkehr, kein Doppelstart', async () => {
+  const s = abfangSzene();
+  await s.bot.abfangTick();
+  assert.equal(s.bot.state.abfang[0].heim, s.heim);
+  assert.deepEqual(s.befehle, []);
+  s.kampf();
+  await s.bot.abfangTick();
+  assert.equal(s.befehle[0]?.typ, 'spionage');
+  s.bericht(s.sonde);
+  await s.bot.abfangTick();
+  assert.equal(s.bot.state.abfang[0].abflug, s.start, s.bot.state.abfang[0].text);
+  assert.equal(s.befehle.length, 1);
+  s.zeitSetzen(s.start);
+  await Promise.all([s.bot.abfangTick(), s.bot.abfangTick()]);
+  await s.bot.abfangTick();
+  assert.deepEqual(s.befehle.map(b => b.typ), ['spionage','angriff']);
+  assert.equal(s.bot.client.jetzt() + s.dauer - s.heim, 10000);
+});
+
+test('Abfangen: Rückruf, vernichtete oder überlegene KI, Testmodus und verpasster Start verhindern Angriff', async () => {
+  for (const fall of ['weg','vernichtet','zu stark','test','zu spät','aus']) {
+    const s = abfangSzene();
+    if (fall === 'test') s.bot.config.kiNurTest = true;
+    await s.bot.abfangTick();
+    if (fall === 'weg') s.flotten.pop();
+    else s.kampf(fall === 'vernichtet' ? {} : fall === 'zu stark' ? { zerstoerer: 100 } : undefined);
+    await s.bot.abfangTick();
+    s.bericht(s.sonde);
+    await s.bot.abfangTick();
+    if (fall === 'aus') s.bot.config.kiAbfang = false;
+    s.zeitSetzen(s.start + (fall === 'zu spät' ? 4000 : 0));
+    await s.bot.abfangTick();
+    assert.ok(!s.befehle.some(b => b.typ === 'angriff'), fall);
+  }
+});
+
+test('Abfangen vor Einschlag: volle Anflugstärke einrechnen, Rückruf bricht den geplanten Start ab', async () => {
+  for (const fall of ['start','rueckruf','uebermacht']) {
+    const s = abfangSzene();
+    s.f.ankunft = s.start + 45000;
+    s.f.abflug = 2 * s.f.ankunft - s.heim;
+    if (fall === 'uebermacht') s.f.schiffe = { zerstoerer: 100 };
+    await s.bot.abfangTick();
+    assert.equal(s.befehle[0]?.typ, 'spionage');
+    s.bericht(s.sonde);
+    await s.bot.abfangTick();
+    if (fall === 'rueckruf') s.flotten.pop();
+    s.zeitSetzen(s.start);
+    await s.bot.abfangTick();
+    assert.equal(s.befehle.some(b => b.typ === 'angriff'), fall === 'start', fall);
+  }
+});
+
+test('Abfangen ignoriert Spieler, Spionage und Angriffe auf fremde Planeten', async () => {
+  for (const patch of [{ besitzer: 'sp_fremd' }, { zweck: 'spionage' }, { zielPlanetKey: 'sys_1_1:5' }]) {
+    const s = abfangSzene();
+    Object.assign(s.f, patch);
+    await s.bot.abfangTick();
+    assert.deepEqual(s.bot.state.abfang, []);
+  }
+});
 
 test('Automatisch schaltet exakt bei 35.000 um, beide festen Modi bleiben verfügbar', async () => {
   const s = szene();

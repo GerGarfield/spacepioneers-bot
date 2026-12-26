@@ -5,7 +5,7 @@
     konten: ['Konten', '@zugang'],
     planung: ['Aufbau', 'warteschlange', '@gebaeude', '@forschung', '@minen'],
     warteschlange: ['Warteschlange', 'planung', '@schiffe', '@verteidigung'],
-    schutz: ['Defender', '@savefluege', 'zeitplaner', '@verteidigung'],
+    schutz: ['Defender', '@savefluege', '@angriff', 'zeitplaner', '@verteidigung'],
     angriffsplan: ['Farmer · Angriffsplan', '@angriff', '@schiffe', 'ziele', 'zeitplaner', 'raids'],
     ziele: ['Zielauswertung', 'angriffsplan', 'berichte', 'simulator'],
     raids: ['Raids', 'ziele', 'simulator', 'fluege'],
@@ -104,10 +104,19 @@
       zahl('Sonden / Ziel', c.sondenProZiel, '@angriff') + zahl('Siegquote ab', c.kiSieg + ' %', '@angriff') +
       zahl('Offener Scan', s.scanZiel || '–', 'ziele');
     if (seite === 'schutz') {
+      const ab = (s.abfang || []).map(a => `<tr><td>${esc(a.besitzer)} · ${esc(a.key)}</td><td>${esc(a.ziel)}</td>
+        <td>${fmtZeit(a.heim)}</td><td>${esc(a.start || '–')} · ${a.abflug ? fmtZeit(a.abflug) : '–'}</td>
+        <td>${fmtZeit(a.heim + c.kiAbfangSek * 1000)}</td><td>${esc(a.text)}</td></tr>`);
       $('#schutz-stand').innerHTML = '<div class="kennzahlen">' + zahl('Notfall-Saveflug', schutz, '@savefluege') +
         zahl('Vorlauf', `${c.saveVorlaufSekunden} s`, '@savefluege') + zahl('Rückruf danach', `${c.saveRueckrufMinuten} min`, '@savefluege') +
         zahl('Nachtfenster', fenster, 'zeitplaner') + '</div><div class="panel"><h3>Bedrohungen und Rückrufe</h3>' +
         (warnHtml(s) || (s.verbunden ? 'Keine eingehenden Angriffe oder Spionageflüge.' : 'Keine Verbindung zum Spiel.')) +
+        '</div><div class="panel"><h3>KI-Abfangsystem · ' + link('@angriff','Einstellen') + '</h3>' +
+        (!c.kiAbfang ? 'Aus' : aus || bot.pausiert || !c.angreifen || s.kampfModus !== 'ki' ? 'Wartet auf aktiven KI-Modus' :
+          `${c.kiNurTest ? 'Testmodus' : 'Aktiv'} · Ziel: ${c.kiAbfangSek} s nach der berechneten Rückkehr`) +
+        (c.kiAbfang && s.sondenStatus?.bereich === 'Gesamt' && s.sondenStatus.amBoden < c.sondenProZiel ?
+          `<p>Zu wenige Sonden am Boden: ${s.sondenStatus.amBoden} von ${c.sondenProZiel} für einen Scan. ${link('@schiffe','Sondennachschub einstellen')}</p>` : '') +
+        (ab.length ? '<div class="matrix">' + tabelle(['KI / Herkunft','Eigenes Ziel','Rückkehr ca.','Start / Abflug','Geplante Ankunft','Status'], ab) + '</div>' : '') +
         '</div><div class="panel"><h3>Sammel-Saveflug</h3>' + esc($('#ztp-nachtflug').textContent || 'Start gemäß Zeitplan.') + '</div>';
     }
   };

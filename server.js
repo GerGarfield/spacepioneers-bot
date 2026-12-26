@@ -456,6 +456,8 @@ async function apiHandler(req, res, url) {
       scanZiel: k.bot?.state.kiMission?.key || null,
       sondenStatus: k.config.autoSonden ? k.bot?.sondenStatus : null,
       transportStatus: k.config.transport?.aktiv ? k.bot?.transportStatus : null,
+      abfang: k.config.kiAbfang ? (k.bot?.state.abfang || []).filter(a => a.ich === k.client.ich?.spielerId && a.heim > k.client.jetzt())
+        .map(({ key, ziel, besitzer, heim, text, abflug, start }) => ({ key, ziel, besitzer, heim, text, abflug, start })) : [],
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
       konten: Object.values(konten).map(kontoStatus),
