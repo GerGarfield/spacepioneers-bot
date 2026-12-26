@@ -528,6 +528,7 @@ function setzePfad(obj, pfad, wert) {
 
 async function ladeConfig() {
   try {
+    if (!aktivesKontoId) await ladeKontenUI();
     const konto = aktivesKontoId;
     const cfg = await api('/api/config');
     if (konto !== aktivesKontoId) return;
