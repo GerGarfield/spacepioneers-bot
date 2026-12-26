@@ -134,6 +134,18 @@ test('Nachschub berücksichtigt eigene reisende Sonden und baut genau eine fehle
   assert.equal(s.befehle[0].menge, 1);
 });
 
+test('Aufträge auf anderen Planeten zählen mit, blockieren aber nicht die freie Werft', async () => {
+  const s = werft();
+  s.sp.planeten['sys_2_1:2'] = { name: 'Epsilon', schiffAuftrag: { key: 'spionagesonde', menge: 81 } };
+  await s.lauf();
+  assert.equal(s.bot.sondenStatus.bestellt, 81);
+  assert.deepEqual(s.befehle, [{ typ: 'schiffeBauen', key: 'spionagesonde', menge: 19 }]);
+  const voll = werft();
+  voll.sp.planeten['sys_2_1:2'] = { name: 'Epsilon', schiffQueue: [{ key: 'spionagesonde', menge: 100 }] };
+  await voll.lauf();
+  assert.equal(voll.befehle.length, 0);
+});
+
 test('keine Sonden bei fehlenden Mitteln, Forschung, Werft oder laufendem Auftrag', async () => {
   for (const aendern of [
     s => { s.p.ressourcen.kristall = 419; },

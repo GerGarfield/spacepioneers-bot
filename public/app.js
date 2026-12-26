@@ -831,7 +831,7 @@ function zeigeSondenStand(s) {
   if (!el) return;
   const info = s?.sondenStatus;
   el.textContent = !s?.config?.autoSonden ? 'Automatischer Nachschub aus.' : info
-    ? `${info.amBoden} vor Ort + ${info.unterwegs} im Flug · Ziel ${info.ziel} · ${info.text}`
+    ? `${info.amBoden} vor Ort + ${info.unterwegs} im Flug + ${info.bestellt} bestellt${info.werften.length ? ' (' + info.werften.join(', ') + ')' : ''} · Ziel ${info.ziel} · ${info.text}`
     : 'Noch kein automatischer Werftcheck.';
 }
 
