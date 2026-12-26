@@ -146,6 +146,16 @@ test('Aufträge auf anderen Planeten zählen mit, blockieren aber nicht die frei
   assert.equal(voll.befehle.length, 0);
 });
 
+test('Je Startplanet: Epsilons 109 bestellte Sonden zählen nicht für Alpha, eigene Rückflüge schon', async () => {
+  const s = werft();
+  s.bot.config.sondenJeStartplanet = true;
+  s.sp.planeten['sys_2_1:2'] = { name: 'Epsilon', schiffAuftrag: { key: 'spionagesonde', menge: 109 } };
+  s.flotten.push({ besitzer: 'ich', zweck: 'spionage-rueckflug', zielPlanetKey: s.sp.aktiverPlanet, schiffe: { spionagesonde: 90 } });
+  await s.lauf();
+  assert.equal(s.bot.sondenStatus.bereich, 'Alpha');
+  assert.deepEqual(s.befehle, [{ typ: 'schiffeBauen', key: 'spionagesonde', menge: 10 }]);
+});
+
 test('keine Sonden bei fehlenden Mitteln, Forschung, Werft oder laufendem Auftrag', async () => {
   for (const aendern of [
     s => { s.p.ressourcen.kristall = 419; },

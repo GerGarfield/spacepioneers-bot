@@ -55,7 +55,7 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 
 ## Automatik-Regeln (wie vereinbart)
 
-- **Schiffe & Sonden**: Der Zielbestand zählt alle eigenen Planeten und Sonden im Flug. Freie Werften auf freigegebenen Startplaneten haben Vorrang. Der Bot baut höchstens die fehlende und vor Ort bezahlbare Menge. Den letzten Werftcheck siehst du direkt unter den Einstellungen.
+- **Schiffe & Sonden**: Standardmäßig gilt der Zielbestand für das gesamte Konto. Optional gilt er pro freigegebenem Startplaneten. Unterwegs befindliche und bestellte Sonden zählen mit. Der Bot baut höchstens die fehlende und vor Ort bezahlbare Menge. Den letzten Werftcheck siehst du direkt unter den Einstellungen.
 - **Farmer → Auto-Fight & Kampagne → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
 
 - **Einstellungen → Auto-Fight & Kampagne**: Nur NPC (Standard), nur KI, nur ausgewählte Spieler oder Automatisch (NPC → KI bei einstellbarer Punktzahl, spätestens 35.000). Nur markierte Startplaneten, sobald Planeinträge existieren. Ohne Einträge gilt der konfigurierte Startplanet. Im Angriffsplan sind Radius, Pause, Priorität und NPC-Frachter pro Planet einstellbar.

@@ -460,7 +460,8 @@ const CONFIG_SECTIONS = [
   ] },
   { id: 'schiffe', icon: '🚀', titel: '🚀 Schiffe & Sonden', felder: [
     ['autoSonden', 'Sonden-Nachschub aktiv (Werft frei)', 'bool'],
-    ['sondenZiel', 'Sonden-Zielbestand (gesamt)', 'number']
+    ['sondenZiel', 'Sonden-Zielbestand', 'number'],
+    ['sondenJeStartplanet', 'Ziel je freigegebenem Startplaneten statt gesamt', 'bool']
   ] },
   { id: 'minen', icon: '⚡', titel: '⚡ Minen & Energie', felder: [
     ['minenOptimierung', 'Minen-Optimierung (Defizit → Leistung runter)', 'bool'],
@@ -642,7 +643,7 @@ function zeigeConfigSection(id) {
   }
   if (s.id === 'schiffe') {
     Object.assign(f.querySelector('[data-k="sondenZiel"]'), { min: 1, max: 100000, required: true });
-    $('#config-zusatz').innerHTML = '<p class="hinweis-text" id="sonden-stand"></p>';
+    $('#config-zusatz').innerHTML = '<p class="hinweis-text">Nein: Alle Planeten zählen gemeinsam. Ja: Jede im Farmer freigegebene Werft baut für ihren eigenen Startplaneten nach. Ohne Planeinträge zählt der eingestellte Angriffsplanet.</p><p id="sonden-stand"></p>';
     zeigeSondenStand(window._status);
   }
   if (s.sonder === 'forschung') zeigeForschungZusatz();
@@ -804,7 +805,7 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   delete c.spielerZiele;
   c.bauPlan = bauPlanLokal;
-  if (configSection === 'angriff') {
+  if (configSection === 'angriff' || configSection === 'schiffe') {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
     if (c.autoFightModus === 'spieler') {
@@ -817,6 +818,9 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   } else {
     delete c.autoFightModus;
     delete c.angreifen;
+    delete c.sondenJeStartplanet;
+    delete c.sondenZiel;
+    delete c.autoSonden;
   }
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
@@ -831,7 +835,7 @@ function zeigeSondenStand(s) {
   if (!el) return;
   const info = s?.sondenStatus;
   el.textContent = !s?.config?.autoSonden ? 'Automatischer Nachschub aus.' : info
-    ? `${info.amBoden} vor Ort + ${info.unterwegs} im Flug + ${info.bestellt} bestellt${info.werften.length ? ' (' + info.werften.join(', ') + ')' : ''} · Ziel ${info.ziel} · ${info.text}`
+    ? `${info.bereich || 'Werftcheck'}: ${info.amBoden} vor Ort + ${info.unterwegs} im Flug + ${info.bestellt} bestellt${info.werften.length ? ' (' + info.werften.join(', ') + ')' : ''} · Ziel ${info.ziel} · ${info.text}`
     : 'Noch kein automatischer Werftcheck.';
 }
 
