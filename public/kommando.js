@@ -5,7 +5,7 @@
     konten: ['Konten', '@zugang'],
     planung: ['Aufbau', 'warteschlange', '@gebaeude', '@forschung', '@minen'],
     warteschlange: ['Warteschlange', 'planung', '@schiffe', '@verteidigung'],
-    schutz: ['Defender', '@savefluege', '@angriff', 'zeitplaner', '@verteidigung'],
+    schutz: ['Defender', '@savefluege', '@abfang', '@angriff', 'zeitplaner', '@verteidigung'],
     angriffsplan: ['Farmer · Angriffsplan', '@angriff', '@schiffe', 'ziele', 'zeitplaner', 'raids'],
     ziele: ['Zielauswertung', 'angriffsplan', 'berichte', 'simulator'],
     raids: ['Raids', 'ziele', 'simulator', 'fluege'],
@@ -111,7 +111,7 @@
         zahl('Vorlauf', `${c.saveVorlaufSekunden} s`, '@savefluege') + zahl('Rückruf danach', `${c.saveRueckrufMinuten} min`, '@savefluege') +
         zahl('Nachtfenster', fenster, 'zeitplaner') + '</div><div class="panel"><h3>Bedrohungen und Rückrufe</h3>' +
         (warnHtml(s) || (s.verbunden ? 'Keine eingehenden Angriffe oder Spionageflüge.' : 'Keine Verbindung zum Spiel.')) +
-        '</div><div class="panel"><h3>KI-Abfangsystem · ' + link('@angriff','Einstellen') + '</h3>' +
+        '</div><div class="panel"><h3>KI-Abfangsystem · ' + link('@abfang','Einstellen') + '</h3>' +
         (!c.kiAbfang ? 'Aus' : aus || bot.pausiert || !c.angreifen || s.kampfModus !== 'ki' ? 'Wartet auf aktiven KI-Modus' :
           `${c.kiNurTest ? 'Testmodus' : 'Aktiv'} · Ziel: ${c.kiAbfangSek} s nach der berechneten Rückkehr`) +
         (c.kiAbfang && s.sondenStatus?.bereich === 'Gesamt' && s.sondenStatus.amBoden < c.sondenProZiel ?

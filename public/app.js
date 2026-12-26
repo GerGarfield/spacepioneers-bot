@@ -452,6 +452,10 @@ const CONFIG_SECTIONS = [
     ['transport.tritium', 'Tritium nach Flugkosten zurücklassen', 'number']
   ] },
   { id: 'angriff', icon: '⚔', titel: '⚔ Auto-Fight & Kampagne', felder: [] },
+  { id: 'abfang', icon: '🎯', titel: '🎯 KI-Abfangsystem', felder: [
+    ['kiAbfang', 'KI-Angreifer automatisch abfangen', 'bool'],
+    ['kiAbfangSek', 'Ankunft nach KI-Rückkehr (3–120 Sekunden)', 'number']
+  ] },
   { id: 'forschung', icon: '🔬', titel: '🔬 Forschung', sonder: 'forschung', felder: [
     ['forschung', 'Auto-Forschung aktiv (Labor frei → nächste Tech)', 'bool'],
     ['forschungsReihenfolge', 'Priorität (Keys, kommagetrennt)', 'keys']
@@ -619,8 +623,6 @@ function zeigeKampfFormular(f) {
     feld('kiNurTest', 'Nur scannen und simulieren') +
     zahl('sondenProZiel', ['Sonden pro Ziel', 1, 9999]) +
     zahlen('kiBerichtMin', 'kiScanMin', 'kiPuffer') +
-    gruppe('KI-Abfangsystem', 'Nur im KI-Modus. Rückkehr aus dem Anflug berechnen, Ursprungsplanet scannen und die Rückkehrer mitsimulieren. Ein Start kann bereits vor dem Einschlag erfolgen. Saveflug und Kampfgrenzen haben Vorrang. Zeitplan unter Defender.') +
-    feld('kiAbfang', 'KI-Angreifer automatisch abfangen') + zahlen('kiAbfangSek') +
     gruppe('KI & Spieler · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
     zahlen('kiSieg', 'kiLaeufe', 'kiNetto', 'kiVerlust', 'kiTritium', 'kiReserve', 'kiAnzahl', 'kiParallel') +
     gruppe('KI & Spieler · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
@@ -682,6 +684,22 @@ function zeigeConfigSection(id) {
   }
   if (s.id === 'angriff') {
     zeigeKampfFormular(f);
+  }
+  if (s.id === 'abfang') {
+    const abstand = f.querySelector('[data-k="kiAbfangSek"]');
+    Object.assign(abstand, { min: 3, max: 120, step: 1, required: true });
+    $('#config-zusatz').innerHTML = `<p id="abfang-beispiel"></p>
+      <p class="hinweis-text">Nur bei aktivem Auto-Fight im KI-Modus. Der Bot berechnet die Rückkehr aus dem Hinflug und kann bereits vor dem Einschlag starten. Er berücksichtigt die Rückkehrer in der Kampfsimulation. Der Notfall-Saveflug hat Vorrang.</p>
+      <p>Gemeinsame Kampfregeln: ${Number(configAktuell.sondenProZiel)} Sonden pro Ziel · mindestens ${Number(configAktuell.kiSieg)} % Siege · Testmodus ${configAktuell.kiNurTest ? 'an' : 'aus'}</p>
+      <div class="steuerleiste"><button type="button" class="textlink" data-zu="@angriff">Kampfregeln ändern</button>
+      <button type="button" class="textlink" data-zu="schutz">Abfangpläne im Defender</button></div>`;
+    abstand.oninput = () => {
+      const zeit = new Date(2000, 0, 1, 18, 30, abstand.valueAsNumber);
+      $('#abfang-beispiel').textContent = abstand.validity.valid
+        ? `Beispiel: Rückkehr der KI um 18:30:00 Uhr → geplante Ankunft um ${zeit.toLocaleTimeString('de-DE')} Uhr.`
+        : 'Bitte 3 bis 120 ganze Sekunden eingeben.';
+    };
+    abstand.oninput();
   }
   if (s.id === 'schiffe') {
     Object.assign(f.querySelector('[data-k="sondenZiel"]'), { min: 1, max: 100000, required: true });
@@ -848,7 +866,7 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   delete c.spielerZiele;
   c.bauPlan = bauPlanLokal;
   if (configSection !== 'transport') delete c.transport;
-  if (['angriff', 'schiffe', 'transport'].includes(configSection)) {
+  if (['angriff', 'abfang', 'schiffe', 'transport'].includes(configSection)) {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
     if (configSection === 'transport') {
