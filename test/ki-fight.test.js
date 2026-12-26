@@ -73,6 +73,83 @@ test('Automatisch schaltet exakt bei 35.000 um, beide festen Modi bleiben verfü
   assert.deepEqual(s.befehle.map(b => [b.typ, b.zielPos]), [['angriff', 4]]);
 });
 
+test('Spielermodus ohne Ziel bleibt still, dann nur der gewählte Planet nach eigenem frischem Bericht', async () => {
+  const s = szene();
+  const auswahl = require('../lib/spielerziele');
+  s.bot.config.autoFightModus = 'spieler';
+  s.ziele[6] = { besitzer: 'ich' };
+  await s.lauf();
+  assert.equal(s.befehle.length, 0);
+  const z = auswahl.liste(s.bot.client);
+  assert.deepEqual(z.map(e => e.key), ['sys_1_1:5']);
+  assert.ok(auswahl.gueltig(s.bot.client, z));
+  assert.equal(auswahl.gueltig(s.bot.client, [{ key: 'sys_1_1:9', besitzer: 'ki:ki_1' }]), false);
+  s.bot.config.spielerZiele = z;
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(b => b.typ), ['spionage']);
+  Object.assign(s.bericht(), { zielPos: 5, zielBesitzer: 'sp_fremd' });
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(b => [b.typ, b.zielPos]), [['spionage', 5], ['angriff', 5]]);
+});
+
+test('Freigabe entzogen, Besitzer gewechselt oder Testmodus: kein Spielerangriff', async () => {
+  for (const aendern of [
+    s => { s.bot.config.spielerZiele = []; },
+    s => { s.ziele[5].besitzer = 'sp_neu'; },
+    s => { s.bot.config.kiNurTest = true; },
+    s => { s.bot.config.autoFightModus = 'ki'; }
+  ]) {
+    const s = szene();
+    Object.assign(s.bot.config, { autoFightModus: 'spieler', spielerZiele: [{ key: 'sys_1_1:5', besitzer: 'sp_fremd' }] });
+    await s.lauf();
+    Object.assign(s.bericht(), { zielPos: 5, zielBesitzer: 'sp_fremd' });
+    aendern(s);
+    await s.lauf();
+    assert.deepEqual(s.befehle.map(b => b.typ), ['spionage']);
+  }
+});
+
+function werft() {
+  const s = szene();
+  Object.assign(s.bot.config, { autoSonden: true, angreifen: false, sondenZiel: 100 });
+  Object.assign(s.sp.forschung, { robotik: 8, spionagetechnik: 7 });
+  s.p.gebaeude = { raumschiffswerft: 10 };
+  s.p.schiffe.spionagesonde = 0;
+  s.p.ressourcen = { metall: 17575, kristall: 10690, tritium: 49583 };
+  return s;
+}
+
+test('Nachschub baut beim Ziel 100 die bezahlbaren 25 Sonden mit Robotik 8', async () => {
+  const s = werft();
+  await s.lauf();
+  await s.lauf();
+  assert.deepEqual(s.befehle, [{ typ: 'schiffeBauen', key: 'spionagesonde', menge: 25 }]);
+});
+
+test('Nachschub berücksichtigt eigene reisende Sonden und baut genau eine fehlende', async () => {
+  const s = werft();
+  s.p.schiffe.spionagesonde = 89;
+  s.flotten.push({ besitzer: 'ich', schiffe: { spionagesonde: 10 } }, { besitzer: 'fremd', schiffe: { spionagesonde: 1 } });
+  await s.lauf();
+  assert.equal(s.befehle[0].menge, 1);
+});
+
+test('keine Sonden bei fehlenden Mitteln, Forschung, Werft oder laufendem Auftrag', async () => {
+  for (const aendern of [
+    s => { s.p.ressourcen.kristall = 419; },
+    s => { s.sp.forschung.spionagetechnik = 1; },
+    s => { s.p.gebaeude.raumschiffswerft = 0; },
+    s => { s.p.schiffAuftrag = { key: 'zerstoerer' }; },
+    s => { s.p.schiffQueue = [{ key: 'spionagesonde' }]; },
+    s => { s.p.schiffe.spionagesonde = 100; }
+  ]) {
+    const s = werft();
+    aendern(s);
+    await s.lauf();
+    assert.equal(s.befehle.length, 0);
+  }
+});
+
 test('KI: genau ein Scan, nach Neustart nur mit zugehörigem Bericht und echtem Simulator angreifen', async () => {
   const s = szene();
   await s.lauf();

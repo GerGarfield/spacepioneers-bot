@@ -102,6 +102,10 @@ table.daten tr:hover td { background:var(--panel-hell) }
 .config-knopf { width:auto; color:var(--text-swach); padding:5px 9px; border:1px solid var(--rand); background:var(--panel) }
 .config-knopf.aktiv { color:white; background:var(--accent); border:1px solid var(--accent) }
 .kampf-form ~ .steuerleiste { background:var(--panel); border-top:1px solid var(--rand) }
+.spieler-auswahl { max-height:250px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); margin-top:8px; }
+.kampf-form .spieler-auswahl label { flex-direction:row; align-items:center; padding:5px; cursor:pointer; color:var(--text); }
+.kampf-form .spieler-auswahl label[hidden] { display:none }
+.spieler-auswahl input[type=checkbox] { width:auto; accent-color:var(--accent) }
 .hell :is(input,textarea,select) { background:#fff; color:var(--text); border-color:#cdd7e3; font:13px var(--mono) }
 .hell :is(.planet-name,.scan-name,.bericht-titel,.reiter,.ap-planet-zeile,.res-chip,.terminal .info) { color:var(--text) }
 .hell :is(.ap-planet-zeile,.res-chip,.bericht-karte,.scan-spieler,.scan-planet-zeile,.konto-karte,.terminal,.ws-liste,.bauplan-zeile,.ztp-status,.sim-block,.modal) { background:var(--panel); border-color:var(--rand) }

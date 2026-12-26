@@ -10,7 +10,7 @@ let apKI = false;
 /* Live-Status mit Kopplung zum Zeitplaner (nutzt ztpInFenster aus zeitplaner.js) */
 function apStatusZeige(cfg) {
   $('#ap-modus').textContent = apKI
-    ? `KI-Auto-Fight ${!cfg.angreifen ? 'aus' : cfg.kiNurTest ? '· nur Sonden und Simulation' : 'aktiv'} · ${cfg.sondenProZiel} Sonden · Bericht max. ${cfg.kiBerichtMin} Min. · mindestens ${cfg.kiSieg} % Siege in ${cfg.kiLaeufe} Läufen · Netto ab ${fmt(cfg.kiNetto)} RS. ` +
+    ? `${cfg.autoFightModus === 'spieler' ? 'Spieler' : 'KI'}-Auto-Fight ${!cfg.angreifen ? 'aus' : cfg.kiNurTest ? '· nur Sonden und Simulation' : 'aktiv'} · ${cfg.sondenProZiel} Sonden · Bericht max. ${cfg.kiBerichtMin} Min. · mindestens ${cfg.kiSieg} % Siege in ${cfg.kiLaeufe} Läufen · Netto ab ${fmt(cfg.kiNetto)} RS. ` +
       (apDaten.length ? 'Nur markierte Startplaneten sind freigegeben.' : `Ohne Planeinträge: ${cfg.angriffsPlanet}, Radius ${cfg.kiRadius}, ${cfg.kiPause} Minuten Pause.`)
     : `NPC-Modus ${cfg.angreifen ? 'aktiv' : 'aus'} · Position 4 · bis ${fmt(cfg.maxPunkte)} Punkte, ab 35.000 gesperrt.`;
   const el = $('#ap-status');
@@ -96,7 +96,7 @@ function apZeige() {
           umkreis: Number(zeile.querySelector('[data-ap-umkreis]').value) || 15,
           abstandMinuten: Number(zeile.querySelector('[data-ap-abstand]').value) || 360
         }) });
-        melde('🎯 ' + key + ' für ' + (apKI ? 'KI' : 'NPC') + '-Ziele im Umkreis freigegeben');
+        melde('🎯 ' + key + ' als Startplanet im eingestellten Umkreis freigegeben');
       } else {
         const e = apDaten.find(x => x.planetKey === key);
         if (e) await api('/api/angriffsplan/' + e.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aktiv: false }) });
@@ -129,7 +129,7 @@ async function ladeAngriffsplan() {
   try {
     const [j, cfg, sp] = await Promise.all([api('/api/angriffsplan'), api('/api/config'), api('/api/spielstand')]);
     apDaten = j.eintraege || [];
-    apKI = cfg.autoFightModus === 'ki' || (cfg.autoFightModus === 'auto' && (sp.punkte?.gesamt ?? sp.punkte) >= cfg.kiAbPunkte);
+    apKI = ['ki','spieler'].includes(cfg.autoFightModus) || (cfg.autoFightModus === 'auto' && (sp.punkte?.gesamt ?? sp.punkte) >= cfg.kiAbPunkte);
     apPlaneten = sp.leer ? [] : (sp.planeten || []);
     apZeige();
     apStatusZeige(cfg && (cfg.config || cfg));

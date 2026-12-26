@@ -44,6 +44,7 @@ const berichte=Array.from({length:12},(_,i)=>({id:'bericht'+i,typ:'spionage',tit
   bericht:{ressourcen:planeten[i%5].resourcen,flotte:{grosser_frachter:i+2},verteidigung:{flak:i*6},forschung:{}}}));
 const plan = (obj, map) => Object.entries(obj).map(([key,stufe])=>({...map[key],stufe,zeit:1200,kosten:{metall:12500,kristall:8200,tritium:1200}}));
 const api={
+  spielerziele:{konto:'demo',ziele:spieler.filter(s=>!s.ki && s.besitzer!=='demo').flatMap(s=>s.planeten.map(p=>({name:s.name,besitzer:s.besitzer,key:`${p.sysKey}:${p.pos}`})))},
   konten:{konten:[konto],aktivesKonto:'demo'},config,katalog:kat,spielstand:sp,flugbuch:{fluege},
   status:{...konto,spielerName:konto.name,aktivesKonto:'demo',config,kampfModus:'ki',bedrohungen:{},notfallfluege:[]},
   planung:{...sp,planeten:planeten.map(p=>({...p,gebaeude:plan(p.gebaeude,kat.gebaeude)})),forschung:plan(forschung,kat.forschung),werft:Object.values(kat.schiffe)},

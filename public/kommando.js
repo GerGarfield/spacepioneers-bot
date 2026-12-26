@@ -6,7 +6,7 @@
     planung: ['Aufbau', 'warteschlange', '@gebaeude', '@forschung', '@minen'],
     warteschlange: ['Warteschlange', 'planung', '@schiffe', '@verteidigung'],
     schutz: ['Defender', '@savefluege', 'zeitplaner', '@verteidigung'],
-    angriffsplan: ['Farmer · Angriffsplan', '@angriff', 'ziele', 'zeitplaner', 'raids'],
+    angriffsplan: ['Farmer · Angriffsplan', '@angriff', '@schiffe', 'ziele', 'zeitplaner', 'raids'],
     ziele: ['Zielauswertung', 'angriffsplan', 'berichte', 'simulator'],
     raids: ['Raids', 'ziele', 'simulator', 'fluege'],
     aktivitaet: ['Aktivität', 'fluege', 'log'],
@@ -73,6 +73,7 @@
       zahl('Flottenplätze', `${s.flotten.length} / ${s.forschung?.navigationstechnik || 0}`, 'fluege');
   };
   window.kommandoStatus = s => {
+    zeigeSondenStand(s);
     const c = s.config || {}, bot = s.bot || {}, aus = !s.verbunden || !s.bot || bot.gestoppt;
     $('#btn-bot-start').style.display = aus ? '' : 'none';
     $('#btn-bot-stop').style.display = aus ? 'none' : '';
@@ -82,7 +83,8 @@
       el.className = 'punkt ' + (an ? (aus || bot.pausiert ? 'wartet' : 'an') : '');
       el.title = an ? (aus || bot.pausiert ? 'Eingeschaltet, Bot inaktiv' : 'Eingeschaltet') : 'Ausgeschaltet';
     });
-    const modus = !c.angreifen ? 'Aus' : s.kampfModus === 'ki' ? (c.kiNurTest ? 'KI · Testmodus' : 'KI mit Spionage') : s.kampfModus === 'npc' ? 'NPC · Position 4' : 'Gesperrt';
+    const modus = !c.angreifen ? 'Aus' : s.kampfModus === 'spieler' ? `Spieler · ${c.spielerZiele.length} Ziele${c.kiNurTest ? ' · Test' : ''}` :
+      s.kampfModus === 'ki' ? (c.kiNurTest ? 'KI · Testmodus' : 'KI mit Spionage') : s.kampfModus === 'npc' ? 'NPC · Position 4' : 'Gesperrt';
     const anfluege = Object.values(s.bedrohungen || {}).flat().filter(f => f.zweck === 'angriff');
     const schutz = !c.savefluege ? 'Aus' : aus || bot.pausiert ? 'Bot inaktiv' : anfluege.length ? `${anfluege.length} Angriffe` : 'Bereit';
     const nacht = c.zeitplaner?.saveflug;

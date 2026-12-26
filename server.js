@@ -17,6 +17,7 @@ const berichteFactory = require('./lib/berichte');
 const flottenEmpfehlung = require('./lib/flotten-empfehlung');
 const notfall = require('./lib/notfall');
 const kampfConfig = require('./lib/kampf-config');
+const spielerziele = require('./lib/spielerziele');
 const flugbuch = require('./lib/flugbuch');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
@@ -128,6 +129,7 @@ function apiProxyVon(k) {
     forschungKosten: fk => g().forschungKosten(fk),
     forschungDaten: () => g().forschungDaten(),
     schiffDaten: () => g().schiffDaten(),
+    schiffKosten: (sk, menge) => g().schiffKosten(sk, menge),
     verteidigungDaten: () => g().verteidigungDaten(),
     angriffsTypen: () => g().angriffsTypen(),
     beuteRate: () => g().beuteRate(),
@@ -448,6 +450,7 @@ async function apiHandler(req, res, url) {
       raidAktiv: raid.lade().filter(r => r.status === 'aktiv' && (r.konto || null) === k.id).length,
       kampfModus: k.bot?._kampfModus() || null,
       scanZiel: k.bot?.state.kiMission?.key || null,
+      sondenStatus: k.config.autoSonden ? k.bot?.sondenStatus : null,
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
       konten: Object.values(konten).map(kontoStatus),
@@ -497,6 +500,10 @@ async function apiHandler(req, res, url) {
     return json(res, 200, { eintraege: log.seit(seit) });
   }
 
+  if (methode === 'GET' && p === '/api/spielerziele' && k0) {
+    if (!k0.client.verbunden || !k0.client.zustand?.universum?.systeme) return json(res, 409, { fehler: 'Kein aktueller Spielstand.' });
+    return json(res, 200, { konto: k0.id, ziele: spielerziele.liste(k0.client) });
+  }
   if (methode === 'GET' && p === '/api/flugbuch' && k0) {
     return json(res, 200, { fluege: k0.flugbuch.hole() });
   }
@@ -1151,8 +1158,14 @@ async function apiHandler(req, res, url) {
       const b = await leseBody(req);
       const kampfFehler = kampfConfig.pruefe(b, apiVon(k0).angriffsTypen());
       if (kampfFehler) return json(res, 400, { fehler: kampfFehler });
-      if (b.autoFightModus !== undefined && !['npc', 'ki', 'auto'].includes(b.autoFightModus)) {
+      if (b.autoFightModus !== undefined && !['npc', 'ki', 'auto', 'spieler'].includes(b.autoFightModus)) {
         return json(res, 400, { fehler: 'Ungültiger Auto-Fight-Modus.' });
+      }
+      if (b.spielerZiele !== undefined) {
+        if (!spielerziele.gueltig(k0.client, b.spielerZiele)) {
+          return json(res, 400, { fehler: 'Spielerziel ungültig oder Besitzer gewechselt. Bitte Ziele neu laden.' });
+        }
+        b.spielerZiele = b.spielerZiele.map(({ key, besitzer }) => ({ key, besitzer }));
       }
       if (b.saveVorlaufSekunden !== undefined && (!Number.isInteger(b.saveVorlaufSekunden) ||
           b.saveVorlaufSekunden < 1 || b.saveVorlaufSekunden > 3600)) {

@@ -467,8 +467,8 @@ const CONFIG_SECTIONS = [
     ['autoKraftwerke', 'Auto-Kraftwerk (bei bleibendem Defizit)', 'bool']
   ] },
   { id: 'spionage', icon: '🛰', titel: '🛰 Spionage', felder: [
-    ['spionage', 'Separate NPC-Spionage (im KI-Modus aus)', 'bool'],
-    ['sondenProZiel', 'Sonden pro Ziel (auch KI-Auto-Fight)', 'number']
+    ['spionage', 'Separate NPC-Spionage (nur im NPC-Modus)', 'bool'],
+    ['sondenProZiel', 'Sonden pro Ziel (auch Auto-Fight)', 'number']
   ] },
   { id: 'kolonisation', icon: '🛸', titel: '🛸 Kolonisation', felder: [
     ['kolonisation', 'Auto-Kolonisation (nächste freie Position)', 'bool']
@@ -540,7 +540,7 @@ function feldHtml(k, label, typ, wert) {
     return `<label>${label}<select data-k="${k}"><option value="true"${wert ? ' selected' : ''}>Ja</option><option value="false"${!wert ? ' selected' : ''}>Nein</option></select></label>`;
   }
   if (typ === 'select:kampf') {
-    const modi = { auto: 'Automatisch nach Punkten', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation' };
+    const modi = { auto: 'Automatisch · NPC / KI', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation', spieler: 'Nur ausgewählte Spieler' };
     return `<label>${label}<select data-k="${k}">${Object.entries(modi).map(([v, text]) => `<option value="${v}"${v === wert ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
   }
   if (typ === 'select:verteidigung') {
@@ -550,6 +550,35 @@ function feldHtml(k, label, typ, wert) {
   const art = typ === 'liste' || typ === 'keys' ? typ : (typ === 'number' ? 'number' : 'text');
   const extra = art === 'keys' ? ' data-art="keys"' : (art === 'liste' ? ' data-art="liste"' : '');
   return `<label>${label}<input type="${art === 'number' ? 'number' : 'text'}" data-k="${k}"${extra} value="${esc(wertStr)}"></label>`;
+}
+
+async function ladeSpielerziele(box) {
+  const konto = aktivesKontoId;
+  box.textContent = 'Lade Spielerplaneten …';
+  try {
+    const j = await api('/api/spielerziele');
+    if (!box.isConnected || konto !== aktivesKontoId || j.konto !== konto) return;
+    const bisher = configAktuell.spielerZiele || [];
+    box.innerHTML = `<b>Spielerziele</b> · <span class="ziel-anzahl"></span>
+      <p>Nur angekreuzte Planeten werden gescannt. Ein Besitzerwechsel sperrt das Ziel. Ohne Auswahl startet kein Flug.</p>
+      <input type="search" aria-label="Spieler oder Koordinate" placeholder="Spieler, Planet oder Koordinate suchen …">
+      <div class="spieler-auswahl"></div>`;
+    const liste = box.querySelector('.spieler-auswahl');
+    const gewaehlt = z => bisher.some(b => b.key === z.key && b.besitzer === z.besitzer);
+    liste.innerHTML = j.ziele.sort((a,b) => Number(gewaehlt(b))-Number(gewaehlt(a))).map(z =>
+      `<label><input type="checkbox" data-ziel="${esc(z.key)}" data-besitzer="${esc(z.besitzer)}" ${gewaehlt(z) ? 'checked' : ''}>
+        <span>${esc(z.name)} · ${esc(z.key)} ${esc(z.planet)}</span></label>`).join('') || 'Keine Spielerziele verfügbar.';
+    const anzahl = () => liste.querySelectorAll('input:checked').length;
+    const zaehle = () => { box.querySelector('.ziel-anzahl').textContent = `${anzahl()} ausgewählt`; };
+    if (anzahl() < bisher.length) box.insertAdjacentHTML('beforeend', '<p>Veraltete Ziele werden beim Speichern entfernt.</p>');
+    liste.onchange = zaehle;
+    zaehle();
+    box.querySelector('[type=search]').oninput = e => {
+      const suche = e.target.value.trim().toLowerCase();
+      liste.querySelectorAll('label').forEach(l => { l.hidden = !l.textContent.toLowerCase().includes(suche); });
+    };
+    box.dataset.konto = konto;
+  } catch (e) { box.textContent = e.message; }
 }
 
 function zeigeKampfFormular(f) {
@@ -570,15 +599,16 @@ function zeigeKampfFormular(f) {
   const typen = Object.entries(katalogCache.schiffe).filter(([, d]) => d.angriffErlaubt);
   f.innerHTML = gruppe('Zielauswahl', 'Startplaneten, Umkreis, Priorität und Abstände unter Angriffsplan festlegen.') +
     feld('angreifen', 'Auto-Fight aktiv') + feld('autoFightModus', 'Modus', 'select:kampf') +
+    '<div class="kampf-gruppe" id="spieler-ziele" hidden></div>' +
     zahlen('kiAbPunkte', 'flotteReserve') +
     zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 150 Min.)', 1, 9000]) +
-    gruppe('KI · Aufklärung', 'Auch im Testmodus fliegen echte Sonden. Der Testmodus sendet keine KI-Angriffe.') +
+    gruppe('KI & Spieler · Aufklärung', 'Im Testmodus fliegen echte Sonden, aber keine Angriffsflotten.') +
     feld('kiNurTest', 'Nur scannen und simulieren') +
-    zahl('sondenProZiel', ['Sonden pro Ziel (KI und NPC)', 1, 9999]) +
+    zahl('sondenProZiel', ['Sonden pro Ziel', 1, 9999]) +
     zahlen('kiBerichtMin', 'kiScanMin', 'kiPuffer') +
-    gruppe('KI · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
+    gruppe('KI & Spieler · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
     zahlen('kiSieg', 'kiLaeufe', 'kiNetto', 'kiVerlust', 'kiTritium', 'kiReserve', 'kiAnzahl', 'kiParallel') +
-    gruppe('KI · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
+    gruppe('KI & Spieler · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
     typen.map(([k, d]) => zahl('kiLimits.' + k, [d.name, 0, 100000, null])).join('') +
     gruppe('NPC & Kampagne', 'NPC-Angriffe sind ab 35.000 Punkten gesperrt. Die separate NPC-Spionage ist unabhängig von Auto-Fight.') +
     feld('spionage', 'Separate NPC-Spionage') + zahl('maxPunkte', ['NPC bis einschließlich Punkte', 0, 35000]) +
@@ -587,6 +617,12 @@ function zeigeKampfFormular(f) {
     feld('angriffsPlanet', 'Startplanet (Name oder Schlüssel)', 'text') +
     zahl('angriffsSchiffe.grosser_frachter', ['NPC: Mittlere Frachter', 1, 100000]) + zahlen('kiRadius', 'kiPause');
   const status = $('#config-status');
+  const modus = f.querySelector('[data-k="autoFightModus"]'), box = $('#spieler-ziele');
+  modus.onchange = () => {
+    box.hidden = modus.value !== 'spieler';
+    if (!box.hidden && !box.dataset.konto) ladeSpielerziele(box);
+  };
+  modus.onchange();
   f.oninput = () => { status.textContent = 'Änderungen noch nicht gespeichert'; };
 }
 
@@ -603,6 +639,11 @@ function zeigeConfigSection(id) {
   f.dataset.laden = '1';
   if (s.id === 'angriff') {
     zeigeKampfFormular(f);
+  }
+  if (s.id === 'schiffe') {
+    Object.assign(f.querySelector('[data-k="sondenZiel"]'), { min: 1, max: 100000, required: true });
+    $('#config-zusatz').innerHTML = '<p class="hinweis-text" id="sonden-stand"></p>';
+    zeigeSondenStand(window._status);
   }
   if (s.sonder === 'forschung') zeigeForschungZusatz();
   if (s.sonder === 'bauPlan') zeigeBauPlanZusatz();
@@ -761,17 +802,38 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   const c = JSON.parse(JSON.stringify(configAktuell));
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
+  delete c.spielerZiele;
   c.bauPlan = bauPlanLokal;
   if (configSection === 'angriff') {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
+    if (c.autoFightModus === 'spieler') {
+      if ($('#spieler-ziele')?.dataset.konto !== aktivesKontoId) {
+        $('#config-status').textContent = 'Spielerliste fehlt – bitte neu laden.';
+        return;
+      }
+      c.spielerZiele = $$('#spieler-ziele input[data-ziel]:checked').map(el => ({ key: el.dataset.ziel, besitzer: el.dataset.besitzer }));
+    }
+  } else {
+    delete c.autoFightModus;
+    delete c.angreifen;
   }
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    if (c.spielerZiele) configAktuell.spielerZiele = c.spielerZiele;
     $('#config-status').textContent = '✅ Gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('💾 Konfiguration gespeichert');
   } catch (e) { $('#config-status').textContent = '⚠️ ' + e.message; }
 });
+
+function zeigeSondenStand(s) {
+  const el = $('#sonden-stand');
+  if (!el) return;
+  const info = s?.sondenStatus;
+  el.textContent = !s?.config?.autoSonden ? 'Automatischer Nachschub aus.' : info
+    ? `${info.amBoden} vor Ort + ${info.unterwegs} im Flug · Ziel ${info.ziel} · ${info.text}`
+    : 'Noch kein automatischer Werftcheck.';
+}
 
 /* ---------- Hauptspiel (Live-Ansicht aus der Bot-Verbindung) ---------- */
 const TECH_ANZEIGE = ['waffensystem', 'schildsysteme', 'materialforschung', 'energietechnik', 'spionagetechnik', 'navigationstechnik'];
