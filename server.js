@@ -27,7 +27,10 @@ const PORT = 8787;
 const PUBLIC = path.join(__dirname, 'public');
 
 /* ---------- Konfiguration (Standard je Account) ---------- */
+const transport = require('./lib/transport');
+const fremdfluege = require('./lib/fremdfluege');
 const CONFIG_DEFAULTS = {
+  transport: transport.standard,
   ...kampfConfig.standard,
   ...notfall.STANDARD,
   spielerName: '',
@@ -141,6 +144,7 @@ function apiProxyVon(k) {
     dist: (a, s, p) => g().dist(a, s, p),
     flugzeit: (s, d, p, h) => g().flugzeit(s, d, p, h),
     ladekapazitaet: s => g().ladekapazitaet(s),
+    transportKosten: (s, d) => g().transportKosten(s, d),
     postenDaten: () => g().postenDaten(),
     simulieren: (e, d) => g().simulieren(e, d),
     ausSpionage: m => g().ausSpionage(m),
@@ -451,6 +455,7 @@ async function apiHandler(req, res, url) {
       kampfModus: k.bot?._kampfModus() || null,
       scanZiel: k.bot?.state.kiMission?.key || null,
       sondenStatus: k.config.autoSonden ? k.bot?.sondenStatus : null,
+      transportStatus: k.config.transport?.aktiv ? k.bot?.transportStatus : null,
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
       konten: Object.values(konten).map(kontoStatus),
@@ -533,6 +538,7 @@ async function apiHandler(req, res, url) {
       forschung: sp.forschung, forschungsauftrag: sp.forschungsauftrag || null,
       aktiverPlanet: sp.aktiverPlanet, planeten,
       flotten: (k.client.zustand.flotten || []).filter(f => f.besitzer === id),
+      ...(url.searchParams.has('fremd') ? { fremdfluege: fremdfluege(k.client) } : {}),
       bedrohungen: bedrohungenVon(k)
     });
   }
@@ -1157,6 +1163,9 @@ async function apiHandler(req, res, url) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
       const kampfFehler = kampfConfig.pruefe(b, apiVon(k0).angriffsTypen());
+      if (b.transport !== undefined && !transport.gueltig(b.transport, k0.client.zustand?.spieler?.[k0.client.ich?.spielerId]?.planeten)) {
+        return json(res, 400, { fehler: 'Eigene Lieferplaneten und ein separates Ziel wählen. Intervall: 5–10080 Minuten. Mengen und Reserven prüfen.' });
+      }
       if (kampfFehler) return json(res, 400, { fehler: kampfFehler });
       if (b.autoFightModus !== undefined && !['npc', 'ki', 'auto', 'spieler'].includes(b.autoFightModus)) {
         return json(res, 400, { fehler: 'Ungültiger Auto-Fight-Modus.' });

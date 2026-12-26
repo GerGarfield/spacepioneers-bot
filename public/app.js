@@ -442,6 +442,15 @@ let configSection = 'system';
 let bauPlanLokal = {};
 
 const CONFIG_SECTIONS = [
+  { id: 'transport', icon: '🚚', titel: '🚚 Rohstofftransport', felder: [
+    ['transport.aktiv', 'Automatisch liefern', 'bool'],
+    ['transport.minuten', 'Abstand je Lieferplanet (Minuten)', 'number'],
+    ['transport.minimum', 'Mindestladung gesamt', 'number'],
+    ['transport.frachter', 'Max. Frachter je Flug', 'number'],
+    ['transport.metall', 'Metall zurücklassen', 'number'],
+    ['transport.kristall', 'Kristall zurücklassen', 'number'],
+    ['transport.tritium', 'Tritium nach Flugkosten zurücklassen', 'number']
+  ] },
   { id: 'angriff', icon: '⚔', titel: '⚔ Auto-Fight & Kampagne', felder: [] },
   { id: 'forschung', icon: '🔬', titel: '🔬 Forschung', sonder: 'forschung', felder: [
     ['forschung', 'Auto-Forschung aktiv (Labor frei → nächste Tech)', 'bool'],
@@ -515,7 +524,10 @@ function setzePfad(obj, pfad, wert) {
 
 async function ladeConfig() {
   try {
-    configAktuell = await api('/api/config');
+    const konto = aktivesKontoId;
+    const cfg = await api('/api/config');
+    if (konto !== aktivesKontoId) return;
+    configAktuell = cfg;
     bauPlanLokal = JSON.parse(JSON.stringify(configAktuell.bauPlan || {}));
     await katalogLade();
     baueConfigSeitenleiste();
@@ -627,6 +639,30 @@ function zeigeKampfFormular(f) {
   f.oninput = () => { status.textContent = 'Änderungen noch nicht gespeichert'; };
 }
 
+async function transportForm(box) {
+  const konto = aktivesKontoId;
+  box.textContent = 'Lade eigene Planeten …';
+  try {
+    const { planeten } = await api('/api/spielstand');
+    if (!box.isConnected || konto !== aktivesKontoId) return;
+    const c = configAktuell.transport;
+    const text = p => `${esc(p.name)} · ${esc(p.key)}`;
+    box.innerHTML = `<label>Ausbauziel <select id="transport-ziel"><option value="">Zielplanet wählen</option>${planeten.map(p =>
+      `<option value="${esc(p.key)}"${p.key === c.ziel ? ' selected' : ''}>${text(p)}</option>`).join('')}</select></label>
+      <h4>Lieferplaneten</h4><div class="spieler-auswahl">${planeten.map(p =>
+        `<label><input type="checkbox" value="${esc(p.key)}"${c.quellen.includes(p.key) ? ' checked' : ''}> ${text(p)}</label>`).join('')}</div>
+      <p class="hinweis-text">Überschüsse werden anteilig verladen. Pro Bot-Lauf startet höchstens ein Flug. Frachter kehren leer zurück. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen.</p>
+      <p id="transport-stand"></p>`;
+    const ziel = $('#transport-ziel');
+    ziel.onchange = () => box.querySelectorAll('input').forEach(el => {
+      el.disabled = el.value === ziel.value;
+      if (el.disabled) el.checked = false;
+    });
+    ziel.onchange();
+    box.dataset.konto = konto;
+  } catch { box.textContent = 'Keine Planeten verfügbar. Bitte Verbindung prüfen.'; }
+}
+
 function zeigeConfigSection(id) {
   const s = CONFIG_SECTIONS.find(x => x.id === id) || CONFIG_SECTIONS[0];
   if (!configAktuell) return;
@@ -638,6 +674,10 @@ function zeigeConfigSection(id) {
   $('#config-zusatz').innerHTML = '';
   f.innerHTML = s.felder.map(([k, label, typ]) => feldHtml(k, label, typ, holePfad(configAktuell, k))).join('');
   f.dataset.laden = '1';
+  if (s.id === 'transport') {
+    $('#config-zusatz').innerHTML = '<div id="transport-plan"></div>';
+    transportForm($('#transport-plan'));
+  }
   if (s.id === 'angriff') {
     zeigeKampfFormular(f);
   }
@@ -805,9 +845,18 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   delete c.spielerZiele;
   c.bauPlan = bauPlanLokal;
-  if (configSection === 'angriff' || configSection === 'schiffe') {
+  if (configSection !== 'transport') delete c.transport;
+  if (['angriff', 'schiffe', 'transport'].includes(configSection)) {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
+    if (configSection === 'transport') {
+      if ($('#transport-plan')?.dataset.konto !== aktivesKontoId) {
+        $('#config-status').textContent = 'Planeten bitte neu laden.';
+        return;
+      }
+      c.transport.ziel = $('#transport-ziel').value;
+      c.transport.quellen = $$('#transport-plan input:checked').map(el => el.value);
+    }
     if (c.autoFightModus === 'spieler') {
       if ($('#spieler-ziele')?.dataset.konto !== aktivesKontoId) {
         $('#config-status').textContent = 'Spielerliste fehlt – bitte neu laden.';
@@ -825,6 +874,7 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
     if (c.spielerZiele) configAktuell.spielerZiele = c.spielerZiele;
+    if (c.transport) configAktuell.transport = c.transport;
     $('#config-status').textContent = '✅ Gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('💾 Konfiguration gespeichert');
   } catch (e) { $('#config-status').textContent = '⚠️ ' + e.message; }

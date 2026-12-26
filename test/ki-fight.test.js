@@ -109,6 +109,60 @@ test('Freigabe entzogen, Besitzer gewechselt oder Testmodus: kein Spielerangriff
   }
 });
 
+function lieferung() {
+  const s = szene();
+  s.bot.config.angreifen = false;
+  s.bot.config.transport = { ...require('../lib/transport').standard, aktiv: true, ziel: 'sys_2_1:3', quellen: [s.sp.aktiverPlanet] };
+  s.sp.planeten['sys_2_1:3'] = { name: 'Beta', position: 3, sysId: 'sys_2_1' };
+  s.p.ressourcen = { metall: 20000, kristall: 18000, tritium: 6000 };
+  return s;
+}
+
+test('Transport mit Spielformeln: Reserven, Rückflugkosten und Intervall auch nach Neustart', async () => {
+  const s = lieferung();
+  await s.lauf();
+  const b = s.befehle[0];
+  assert.equal(b.typ, 'transport');
+  assert.equal(b.zielSys, 'sys_2_1');
+  const kosten = g.transportKosten(b.schiffe, g.dist(s.sp.aktiverPlanet, b.zielSys, b.zielPos));
+  assert.ok(kosten.tritium > 0);
+  assert.ok(b.hinfracht.tritium + kosten.tritium <= 1000);
+  assert.ok(b.hinfracht.kristall <= 8000 && b.hinfracht.metall <= 10000);
+  assert.ok(Object.values(b.hinfracht).reduce((a,b) => a+b) <= g.ladekapazitaet(b.schiffe));
+  const neu = s.neu();
+  neu.config.transport = s.bot.config.transport;
+  neu.config.angreifen = false;
+  await s.lauf(neu);
+  assert.equal(s.befehle.length, 1);
+});
+
+test('Kein Transport zu Fremden, bei Angriff, Nacht, Platzmangel, laufendem Flug oder fehlendem Überschuss', async () => {
+  for (const aendern of [
+    s => { s.bot.config.transport.ziel = 'sys_1_1:5'; },
+    s => { s.flotten.push({ besitzer: 'ki:1', zweck: 'angriff', zielPlanetKey: s.sp.aktiverPlanet, ankunft: Date.now()+60000 }); },
+    s => { s.bot._ztpStatus = () => ({ aktiv: true, angriff: true, minBisEnde: 1 }); },
+    s => { s.sp.forschung.navigationstechnik = 1; },
+    s => { s.flotten.push({ besitzer: 'ich', zweck: 'transport', startPlanetKey: s.sp.aktiverPlanet }); },
+    s => { s.p.ressourcen.tritium = 4999; },
+    s => { s.bot.config.transport.minimum = 40000; },
+    s => { s.bot.config.transport.aktiv = false; }
+  ]) {
+    const s = lieferung();
+    aendern(s);
+    await s.lauf();
+    assert.deepEqual(s.befehle, []);
+  }
+});
+
+test('Flottenanzeige trennt KI-Rückkehr von Hinflug, eigenen und abgelaufenen Flügen', () => {
+  const s = szene(), lesen = require('../lib/fremdfluege');
+  const f = { besitzer: 'ki:ki_1', zweck: 'angriff-rueckflug', zielSys: 'sys_1_1', zielPos: 9, ankunft: Date.now()+60000 };
+  s.flotten.push(f, { ...f, besitzer: 'ich' }, { ...f, ankunft: 1 }, { ...f, zweck: 'angriff', ankunft: f.ankunft+1 });
+  assert.deepEqual(lesen(s.bot.client).map(x => [x.ki, x.rueckflug, x.ziel]), [[true,true,'sys_1_1:9'],[true,false,'sys_1_1:9']]);
+  s.bot.client.verbunden = false;
+  assert.deepEqual(lesen(s.bot.client), []);
+});
+
 function werft() {
   const s = szene();
   Object.assign(s.bot.config, { autoSonden: true, angreifen: false, sondenZiel: 100 });

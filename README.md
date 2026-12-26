@@ -55,6 +55,9 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 
 ## Automatik-Regeln (wie vereinbart)
 
+- **Flüge → Rohstofftransport**: Ausbauziel und Lieferplaneten auswählen, Reserven je Rohstoff, Mindestladung, Frachterlimit und Intervall je Quelle einstellen und aktivieren. Standardmäßig aus. Pro Lauf maximal eine Lieferung mit leerem Rückflug. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen. Bei Gefahr, laufendem Transport der Quelle oder fehlendem Reserveplatz wartet der Bot.
+- **Flüge → Fremde Flotten**: Zeigt ausschließlich vom Server gemeldete laufende Flüge mit Ziel und Ankunft. Der Filter „KI-Rückflüge“ zeigt tatsächliche Rückwege, keine Vorhersagen.
+
 - **Schiffe & Sonden**: Standardmäßig gilt der Zielbestand für das gesamte Konto. Optional gilt er pro freigegebenem Startplaneten. Unterwegs befindliche und bestellte Sonden zählen mit. Der Bot baut höchstens die fehlende und vor Ort bezahlbare Menge. Den letzten Werftcheck siehst du direkt unter den Einstellungen.
 - **Farmer → Auto-Fight & Kampagne → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
 

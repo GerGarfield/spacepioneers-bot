@@ -15,7 +15,7 @@
     einstellungen: ['Einstellungen'],
     imperium: ['Imperium', 'planung', 'warteschlange', '@handel'],
     scanner: ['Galaxie', 'ziele', '@recycling', '@kolonisation'],
-    fluege: ['Flüge', 'aktivitaet', 'raids', 'schutz'],
+    fluege: ['Flüge', '@transport', 'aktivitaet', 'raids', 'schutz'],
     simulator: ['Kampfsimulator', 'ziele', 'berichte', 'raids'],
     zeitplaner: ['Zeitplan', 'schutz', 'angriffsplan'],
     hauptspiel: ['SpacePioneers', 'imperium', 'fluege']
@@ -50,6 +50,8 @@
     zentraleName = '';
     katalogCache = null;
     sp = kat = stunde = null;
+    $('#fremd-live').replaceChildren();
+    $('#fremd-suche').value = '';
     buch = []; ziele = [];
     window._status = null;
     $$('#ueberblick,#modul-status,#farmer-stand,#schutz-stand,#imperium-matrix,#flug-live,#flug-zahlen,#flug-raster,#flug-historie,#ziel-tabelle,#planeten-raster').forEach(el => el.replaceChildren());
@@ -74,6 +76,8 @@
   };
   window.kommandoStatus = s => {
     zeigeSondenStand(s);
+    if ($('#transport-stand')) $('#transport-stand').textContent = s.config?.transport?.aktiv
+      ? s.transportStatus || 'Aktiv · warte auf passende Lieferung' : 'Transport ausgeschaltet';
     const c = s.config || {}, bot = s.bot || {}, aus = !s.verbunden || !s.bot || bot.gestoppt;
     $('#btn-bot-start').style.display = aus ? '' : 'none';
     $('#btn-bot-stop').style.display = aus ? 'none' : '';
@@ -114,7 +118,7 @@
     try {
       const aktuell = () => nr === abruf && (!konto || konto === aktivesKontoId);
       if (seite === 'imperium' || seite === 'fluege') {
-        const [s, k] = await Promise.all([api('/api/spielstand?imperium=1'), katalogLade()]);
+        const [s, k] = await Promise.all([api('/api/spielstand?' + (seite === 'fluege' ? 'fremd=1' : 'imperium=1')), katalogLade()]);
         if (!aktuell()) return;
         sp = s; kat = k;
         if (seite === 'imperium') imperium(); else fluege();
@@ -192,7 +196,17 @@
     const sek = Math.max(0, Math.ceil((ts - Date.now())/1000));
     return [Math.floor(sek/3600), Math.floor(sek/60)%60, sek%60].map(n => String(n).padStart(2,'0')).join(':');
   };
+  function fremde() {
+    const filter = $('#fremd-filter').value, q = $('#fremd-suche').value.trim().toLowerCase();
+    const liste = (sp?.fremdfluege || []).filter(f => (filter === 'alle' || (f.ki && (filter === 'ki' || f.rueckflug))) &&
+      `${f.name} ${f.start} ${f.ziel}`.toLowerCase().includes(q));
+    $('#fremd-live').innerHTML = liste.length ? tabelle(['Besitzer','Mission','Von','Nach','Ankunft','Restzeit'], liste.map(f =>
+      `<tr><td>${esc(f.name)}</td><td>${f.rueckflug ? '↩ ' : ''}${esc(f.zweck)}</td><td>${esc(f.start)}</td><td>${esc(f.ziel)}</td>
+       <td>${fmtZeit(f.ankunft)}</td><td data-rest="${Number(f.ankunft)}">${restzeit(f.ankunft)}</td></tr>`)) : 'Keine passenden Flüge sichtbar.';
+  }
+  $('#fremd-filter').onchange = $('#fremd-suche').oninput = fremde;
   function fluege() {
+    fremde();
     const liste = (sp.flotten || []).slice().sort((a,b) => a.ankunft - b.ankunft);
     const plaetze = sp.forschung?.navigationstechnik || 0;
     $('#flug-zahlen').innerHTML = zahl('Unterwegs', liste.length, 'aktivitaet') +

@@ -128,6 +128,14 @@
   <section id="seite-fluege" class="seite">
     <div id="flug-zahlen" class="kennzahlen"></div>
     <div class="panel"><h3>Eigene Flotten unterwegs</h3><div id="flug-live" class="matrix"></div></div>
+    <div class="panel">
+      <div class="steuerleiste"><b>Fremde Flotten</b>
+        <select id="fremd-filter" aria-label="Fremde Flotten filtern"><option value="alle">Alle sichtbaren Flüge</option><option value="ki">Nur KI</option><option value="heim">KI-Rückflüge</option></select>
+        <input id="fremd-suche" type="search" placeholder="Name oder Koordinate" aria-label="Fremde Flotten suchen">
+      </div>
+      <p class="hinweis-text">Nur aktuelle Meldungen des Spiels. Bei Rückflügen ist das Ziel der Rückkehrplanet. Keine Hochrechnung aus Hinflügen.</p>
+      <div id="fremd-live" class="matrix"></div>
+    </div>
   </section>
   <section id="seite-aktivitaet" class="seite">
     <div class="panel"><h3>Flottenstarts · letzte 7 Tage</h3>
