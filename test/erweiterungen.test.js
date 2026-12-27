@@ -42,13 +42,17 @@ function netz(t) {
 test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart und keine Doppelzustellung',async t=>{
   const {k,z,g,client}=daten(t), sent=netz(t);
   const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);
-  const jetzt=Date.now(), vier=4*3600000;
+  const jetzt=new Date(2026,11,28,0).getTime(), vier=4*3600000;
   for (const falsch of ['http://localhost/',url.replace('discord.com','discord.com.example'),url+'?test',url+'/etc'])
     assert.ok(discord.einstellen(k,{aktiv:true,url:falsch}));
-  assert.equal(discord.einstellen(k,{aktiv:true,url},jetzt),undefined);
+  assert.equal(discord.einstellen(k,{aktiv:true,url},jetzt-47*60000),undefined);
+  assert.equal(discord.offen(k).naechster,jetzt);
   assert.ok(!JSON.stringify(discord.offen(k)).includes('xxxx'));
   for (let i=1;i<=15;i++) z.universum.truemmerfelder[`sys_${i}_1:1`]={metall:(16-i)*1000,kristall:10};
-  client.tfStand=jetzt;
+  client.tfStand=jetzt-1;
+  await discord.tick(k,g,client.tfStand);
+  assert.equal(sent.length,0);
+  client.tfStand=jetzt+1250;
   await Promise.all([discord.tick(k,g,client.tfStand),discord.tick(k,g,client.tfStand)]);
   assert.equal(sent.length,1);
   const text=sent[0].daten.content;
@@ -57,7 +61,7 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   assert.ok(!text.includes(a) && !text.includes(b) && !text.includes('sys_11_1'));
   assert.deepEqual(sent[0].daten.allowed_mentions.parse,[]);
   delete k.tfDiscord;
-  discord.einstellen(k,{aktiv:true,url:''},jetzt+1);
+  discord.einstellen(k,{aktiv:true,url:''},jetzt+2000);
   assert.equal(discord.offen(k).naechster,jetzt+vier);
   client.tfStand=jetzt+vier-1;
   await discord.tick(k,g,client.tfStand);
@@ -68,20 +72,26 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   discord.einstellen(k,{aktiv:false,url:''});
   discord.einstellen(k,{aktiv:true,url:''},client.tfStand+1);
   await discord.tick(k,g,client.tfStand+1);
-  assert.equal(sent.length,3);
+  assert.equal(sent.length,2);
+  assert.equal(discord.offen(k).naechster,jetzt+2*vier);
   discord.einstellen(k,{aktiv:false,url:'',loeschen:true});
   assert.equal(discord.offen(k).eingerichtet,false);
 });
-test('Discord: offener Ersttermin aus alter Version wartet nur auf frische Daten',async t=>{
-  const {k,z,g,client}=daten(t), sent=netz(t), jetzt=Date.now();
+test('Discord: alter Termin wird ausgerichtet, fehlende Daten und Ausfälle lösen keine Nachsendung aus',async t=>{
+  const {k,z,g,client}=daten(t), sent=netz(t), jetzt=new Date(2026,11,28,12).getTime();
   const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);
-  discord.einstellen(k,{aktiv:true,url},jetzt+14400000);
+  fs.writeFileSync(path.join(k.sStore.pfade.dir,'discord-tf.json'),JSON.stringify({aktiv:true,url,naechster:jetzt+123456}));
   delete k.tfDiscord;
   z.universum.truemmerfelder[a]={metall:200,kristall:10};
+  await discord.tick(k,g,jetzt-60000);
+  assert.equal(discord.offen(k).naechster,jetzt);
   client.tfStand=jetzt-600000;
   await discord.tick(k,g,jetzt);
   assert.equal(sent.length,0);
-  client.tfStand=jetzt+30000;
+  client.tfStand=jetzt+14400000+60000;
+  await discord.tick(k,g,client.tfStand);
+  assert.equal(sent.length,0);
+  client.tfStand=jetzt+2*14400000;
   await discord.tick(k,g,client.tfStand);
   assert.equal(sent.length,1);
   assert.equal(discord.offen(k).naechster,client.tfStand+14400000);

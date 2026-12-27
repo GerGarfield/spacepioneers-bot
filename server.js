@@ -467,7 +467,6 @@ async function apiHandler(req, res, url) {
       if (methode==='POST') {
         const fehler=tfDiscord.einstellen(k,await leseBody(req));
         if (fehler) return json(res,400,{fehler});
-        await tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten));
       }
       return json(res,200,{...basis,...tfDiscord.offen(k)});
     }
@@ -1498,13 +1497,20 @@ async function autoUpdatePruefe() {
     }
   } catch (e) { /* offline o. ä. — beim nächsten Versuch wieder */ }
 }
+function tfTermine() {
+  setTimeout(tfTermine,60000-Date.now()%60000);
+  for (const k of Object.values(konten)) {
+    if (k.bot) tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten))
+      .catch(()=>log.fehler('TF-Rangliste nicht zugestellt.'));
+  }
+}
+tfTermine();
 setInterval(() => {
   for (const k of Object.values(konten)) {
     try {
       meldungen.pruefe(k);
       chronik.wartung(k);
       if (k.bot) {
-        tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten)).catch(()=>log.fehler('TF-Rangliste nicht zugestellt.'));
         recycling.alarm(k.bot);
       }
     } catch { log.fehler('Wartung fehlgeschlagen: '+k.id); }
