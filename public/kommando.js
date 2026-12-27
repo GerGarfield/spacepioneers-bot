@@ -76,8 +76,7 @@
   };
   window.kommandoStatus = s => {
     zeigeSondenStand(s);
-    if ($('#transport-stand')) $('#transport-stand').textContent = s.config?.transport?.aktiv
-      ? s.transportStatus || 'Aktiv · warte auf passende Lieferung' : 'Transport ausgeschaltet';
+    zeigeTransportStand(s);
     const c = s.config || {}, bot = s.bot || {}, aus = !s.verbunden || !s.bot || bot.gestoppt;
     $('#btn-bot-start').style.display = aus ? '' : 'none';
     $('#btn-bot-stop').style.display = aus ? 'none' : '';

@@ -657,7 +657,7 @@ async function transportForm(box) {
       <h4>Lieferplaneten</h4><div class="spieler-auswahl">${planeten.map(p =>
         `<label><input type="checkbox" value="${esc(p.key)}"${c.quellen.includes(p.key) ? ' checked' : ''}> ${text(p)}</label>`).join('')}</div>
       <p class="hinweis-text">Überschüsse werden anteilig verladen. Pro Bot-Lauf startet höchstens ein Flug. Frachter kehren leer zurück. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen.</p>
-      <p id="transport-stand"></p>`;
+      <h4>Letzte Transportprüfung</h4><div id="transport-stand"></div>`;
     const ziel = $('#transport-ziel');
     ziel.onchange = () => box.querySelectorAll('input').forEach(el => {
       el.disabled = el.value === ziel.value;
@@ -665,7 +665,19 @@ async function transportForm(box) {
     });
     ziel.onchange();
     box.dataset.konto = konto;
+    zeigeTransportStand(window._status);
   } catch { box.textContent = 'Keine Planeten verfügbar. Bitte Verbindung prüfen.'; }
+}
+
+function zeigeTransportStand(s) {
+  const box = $('#transport-stand');
+  if (!box || !s || $('#transport-plan')?.dataset.konto !== aktivesKontoId) return;
+  if (!s.config?.transport?.aktiv) { box.textContent = 'Transport ausgeschaltet'; return; }
+  const zeilen = (s.transportStand || []).map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.text)}</td></tr>`);
+  const pause = !s.verbunden ? 'Keine Verbindung' : !s.bot || s.bot.gestoppt || s.bot.pausiert ? 'Bot inaktiv' : '';
+  box.innerHTML = (pause ? `<p>${pause}</p>` : '') + (zeilen.length ?
+    `<div class="matrix"><table class="daten"><tbody>${zeilen.join('')}</tbody></table></div>` : 'Warte auf den nächsten Bot-Lauf …') +
+    (s.transportStatus ? `<p>Letzter Startversuch: ${esc(s.transportStatus)}</p>` : '');
 }
 
 function zeigeConfigSection(id) {

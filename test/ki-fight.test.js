@@ -221,6 +221,42 @@ test('Transport mit Spielformeln: Reserven, Rückflugkosten und Intervall auch n
   assert.equal(s.befehle.length, 1);
 });
 
+test('Letzter nutzbarer Platz geht an die Lieferung, Spionage hat eigene Plätze', async () => {
+  const s = lieferung();
+  s.bot.config.angreifen = true;
+  s.sp.forschung.navigationstechnik = 8;
+  for (let i = 0; i < 7; i++) s.flotten.push({ besitzer: 'ich', zweck: 'abbruch-rueckflug' });
+  await s.lauf();
+  assert.equal(s.befehle.length, 0);
+  assert.match(s.bot.transportStand[0].text, /7\/8.*Reserve 1/);
+  s.flotten.pop();
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(b => b.typ), ['transport']);
+  const t = lieferung();
+  t.sp.forschung.navigationstechnik = 2;
+  t.flotten.push({ besitzer: 'ich', zweck: 'spionage-rueckflug' });
+  await t.lauf();
+  assert.equal(t.befehle[0].typ, 'transport');
+});
+
+test('Ablehnung sperrt nicht drei Stunden, Timeout schützt vor Doppelstart', async () => {
+  for (const timeout of [false, true]) {
+    const s = lieferung();
+    s.bot.config.transport.minuten = 180;
+    let versuche = 0;
+    s.bot.client.befehl = async () => {
+      versuche++;
+      return { ok: false, grund: timeout ? 'Server antwortet nicht (Timeout).' : 'Fluglimit erreicht' };
+    };
+    await s.lauf();
+    await s.lauf();
+    assert.equal(versuche, 1);
+    s.zeitSetzen(s.bot.client.jetzt() + 121000);
+    await s.lauf();
+    assert.equal(versuche, timeout ? 1 : 2);
+  }
+});
+
 test('Kein Transport zu Fremden, bei Angriff, Nacht, Platzmangel, laufendem Flug oder fehlendem Überschuss', async () => {
   for (const aendern of [
     s => { s.bot.config.transport.ziel = 'sys_1_1:5'; },
