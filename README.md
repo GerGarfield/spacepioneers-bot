@@ -62,15 +62,42 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 
 | Seitenleiste | Einstellungen und Auswertung |
 |---|---|
-| **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie. |
-| **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie und Kolonisation. |
+| **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie, Live-Statistik und Zeitachse. |
+| **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie, Kolonisation und Imperiumsplaner. |
 | **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen. |
-| **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze. |
-| **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator. |
-| **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug und Verteidigung. |
+| **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze, Verteilung & Ausgleich. |
+| **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator, Farmrouten & Grenzen, Recycler-Manager und [Discord · TF Top 10](#discord-rangliste). |
+| **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug, Verteidigung, Verstärkung & Wertschutz. |
 | **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
 | **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
-| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram mit Entscheidungsprotokoll sowie Updates. |
+| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram, Updates, Benachrichtigungen, Ansicht & App. |
+
+### Bedienung, Planung und Statistik
+
+- **Strg+K** sucht nach Modulen, Einstellungen, eigenen Planeten und Spielern des letzten Galaxiescans. Der Stern neben dem Seitentitel legt einen Favoriten an. Unter **Ansicht & App** lassen sich Akzentfarbe und Reihenfolge der Übersicht pro Konto und Browser ändern.
+- **Galaxie → Karte** zeigt nach einem neuen Scan eigene Systeme, Spieler, KI, NPC und Trümmerfelder. Über die Ebenenauswahl lassen sich Nettoerträge pro System vergleichen. Die Fluglinien basieren auf den gemeldeten Bewegungen. Ein Klick zeigt Systemdetails.
+- **Live-Statistik** vergleicht Konten, Gewinne, Verluste, Punkte, Produktion und gemeldete Recycler-Rückfracht. Die Angreiferhistorie zeigt Häufigkeiten nach Uhrzeit. Die **Zeitachse** ordnet Flüge, Gebäude und Forschung nach Abschluss. Die Kopfzeile zeigt die nächste Ankunft, beim Überfahren alle Countdowns.
+- **Imperiumsplaner** berechnet Kosten, Bauzeiten und die Energiebilanz je Zielstufe. Die Hochrechnung nutzt die aktuelle Produktion, löst keine Aufträge aus und rechnet notwendige Kraftwerke nicht automatisch mit ein.
+
+### Inaktive Spieler und Farmrouten
+
+Unter **Farming → Auto-Fight & Spionage → Inaktive Spieler (i)** einzelne Planeten freigeben. Die zusätzliche Liste gilt im KI- und Spielermodus sowie im automatischen Modus ab dem KI-Wechsel. Sie ist anfangs leer. Die Mindestmenge beträgt zunächst **100.000 Rohstoffe** (Metall + Kristall + Tritium vor Ort). Sie ist getrennt vom Mindestgewinn nach Verlusten und Treibstoff einstellbar. Der Bot verlangt eine aktuelle Inaktivitätsmarkierung, unveränderten Besitz, einen passenden vollständigen Spionagebericht und eine erfolgreiche Simulation. Minenstufen allein gelten nicht als Nachweis.
+
+**Farmrouten & Grenzen** kann die erlaubten Ziele weiter einschränken. Beispiel: `Alpha > sys_1_1, sys_2_1:4`. Pro Zeile einen eigenen Startplaneten angeben. Bei eingetragenen Routen sind für Routineangriffe nur passende Kombinationen erlaubt. Negative Listen haben Vorrang. Namen, IDs, Systeme, einzelne Planeten und `@Allianz-ID` sind möglich, soweit das Spiel die Angaben liefert.
+
+Die optionale Lernfunktion gewichtet neuere Nettoergebnisse und die Siegquote. Die Verlustbremse zählt eigene Angriffsverluste seit Mitternacht (Serverzeit). Für KI- und Spielerziele lassen sich die Anteile pro Schiffstyp begrenzen und Folgewellen vormerken. Jede Welle wartet auf freie Plätze und Abstände und braucht eine neue Aufklärung und Simulation. Die Geschwindigkeitswahl spart innerhalb des erlaubten Zeitaufschlags Tritium; zeitkritische Abfangflüge bleiben davon ausgenommen.
+
+### Flottenverteilung und Schutz
+
+**Verteilung & Ausgleich** benötigt mindestens zwei markierte eigene Planeten. Die Verteilung verschiebt überschüssige Schiffe per dauerhafter Stationierung zu offenen Wunschbeständen. Der Ressourcenausgleich nutzt Frachter für Überschüsse, berücksichtigt Mindestladung und Reserven und lässt die fest konfigurierte Lieferkette unberührt.
+
+**Verstärkung & Wertschutz** kann bei einem einzelnen beobachteten Angriff rechtzeitig Schiffe von freigegebenen Einsatzorten stationieren, wenn die zusätzliche Flotte mit aktuellen Daten in 100 Simulationen verlustfrei verteidigt. Der Wertschutz versucht bei zu wenig Tritium für die gesamte Flotte zuerst die teuersten Schiffe zu retten. **Save** im Kopfbereich fordert nach Bestätigung einen Sammel-Saveflug an.
+
+### Benachrichtigungen und App
+
+Unter **Verwaltung → Benachrichtigungen** Ereignisse für Telegram, Discord und Push auswählen. Für allgemeine Discord-Meldungen den Webhook als Umgebungsvariable `NEBULA_DISCORD_KONTO_1` je Konto setzen. Für die TF-Rangliste gibt es einen getrennten Kanal, siehe unten.
+
+Die Installation als Web-App und Push benötigen **HTTPS oder localhost** und einen unterstützten Browser. Auf dem Smartphone reicht die unverschlüsselte LAN-Adresse dafür nicht aus. In **Ansicht & App** installieren, danach unter **Benachrichtigungen** das Gerät anmelden, Push einschalten und speichern. Die App speichert keine Spielstände im Offline-Cache.
 
 ### Beispiel: Forschung mit Lieferungen finanzieren
 
@@ -105,7 +132,7 @@ Profile können laufende Automatikmodule einschränken, aber keine ausgeschaltet
 | Krieg | Kampf, Flottenbau, Recycling, Lieferungen |
 | Farming | Kampf, Lieferungen, Recycling |
 | Nacht | Aufbau, Forschung, Warteschlangen, Flottenbau |
-| Urlaub | Keine Routineaktionen. Kein Urlaubsmodus im Spiel. |
+| Urlaub | Standardmäßig keine Routineaktionen. Optional Bau/Forschung und Handel unter Defender freigeben. Kein Urlaubsmodus im Spiel. |
 
 Notfallschutz, Nacht-Saveflug und separat geplante Raids laufen unabhängig vom Profil. Bereits gestartete Aufträge werden nicht abgebrochen.
 
@@ -162,7 +189,17 @@ Unter **Farming → Recycler & Trümmerfelder** lässt sich die [TF-Suche](http:
 
 Der Bot berücksichtigt den Ökologie-Bonus und vergleicht normale Recycler, Megarecycler und gemischte Flotten. **Netto** ist die voraussichtliche Ladung aus Metall und Kristall abzüglich des Tritiums für beide Flugrichtungen. Andere Spieler können ein Feld vor der Ankunft leeren.
 
-Pro Durchlauf startet höchstens ein Sammelflug. Der Bot hält mindestens einen Flottenplatz frei, berücksichtigt Zeitfenster und Reserven und wartet bei Bedrohungen. Er prüft das Ziel nach dem Planetenwechsel erneut. Bereits angeflogene Felder, aktive Raid-Ziele und vorgemerkte Kampfbergungen werden übersprungen. Die Zielpause gilt auch nach einem Neustart.
+Standardmäßig startet höchstens ein Sammelflug pro Durchlauf. Der Bot hält mindestens einen Flottenplatz frei, berücksichtigt Zeitfenster und Reserven und wartet bei Bedrohungen. Er prüft das Ziel nach dem Planetenwechsel erneut. Bereits angeflogene Felder, aktive Raid-Ziele und vorgemerkte Kampfbergungen werden übersprungen. Die Zielpause gilt auch nach einem Neustart.
+
+Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung großer Felder optional. Ein zweiter Start wartet auf die sichtbare Bestätigung des ersten und zieht dessen Laderaum von der verfügbaren Menge ab. Manuelle Flüge sperren das Ziel. Der Manager kann Recycler bis zu den gewählten Obergrenzen nachbauen und zwischen freigegebenen Einsatzorten verteilen.
+
+### Discord-Rangliste
+
+1. In Discord im gewünschten Kanal unter **Integrationen → Webhooks** einen eigenen Webhook erstellen und dessen URL kopieren.
+2. Unter **Farming → Discord · TF Top 10** beim gewünschten Konto die URL eintragen, automatisches Posten einschalten und speichern.
+3. Nach vier Stunden und danach alle vier Stunden erscheint **eine Nachricht** mit höchstens zehn aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Ohne aktuelle Felddaten wartet der Versand.
+
+Der Versandtermin übersteht Neustarts. Die Adresse bleibt lokal in `daten/<Konto>/discord-tf.json` und wird beim erneuten Öffnen nicht zurückgegeben. Ein leeres Adressfeld behält den bisherigen Webhook. **Webhook löschen** entfernt ihn. Für allgemeine Benachrichtigungen einen anderen Webhook verwenden.
 
 **Kampf-Recycling** bleibt separat schaltbar. Es plant eine Ankunft nach einem bestätigten Bot-Angriff. Die maximale Schiffszahl und die maximale Hinflugzeit gelten für beide Funktionen.
 

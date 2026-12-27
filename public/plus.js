@@ -1,0 +1,329 @@
+'use strict';
+(()=>{
+  const box=$('#seite-plus'), dialog=$('#suchdialog');
+  const panel=(name,inhalt)=>`<div class="panel"><h3>${esc(name)}</h3>${inhalt}</div>`;
+  const link=(key,text)=>`<button class="textlink" type="button" data-zu="${esc(key)}">${esc(text)}</button>`;
+  const tab=(kopf,zeilen)=>`<div class="matrix"><table class="daten"><thead><tr>${kopf.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${zeilen.map(r=>`<tr>${r.map(w=>`<td>${esc(String(w??'–'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const post=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  const info={
+    routen:`Nur automatische Angriffe. Sperren haben Vorrang. Einträge durch Komma oder Zeilenumbruch trennen. @ID verwendet die gemeldete Allianz. Die Positivliste erweitert keine Zielfreigabe. Wellen warten auf den Einschlag, die Scanpause und einen neuen Bericht mit eigener Simulation. ${link('@angriff','Auto-Fight & Inaktive')}`,
+    einsatz:`Stationierungen bleiben am Ziel. Die Verteilung deckt bestehende Sollbestände aus freigegebenen Überschüssen. Der Ausgleich nutzt freie Frachter und lässt fest konfigurierte Lieferquellen und das Ausbauziel in Ruhe. ${link('flottenstrategie','Wunschflotte bearbeiten')}`,
+    bergung:`Die Parallelgrenze für freie Felder gilt auch bei Staffelstarts. Gemeinsame Bergung reserviert nur die noch freie Ladung bestätigter Bot-Flüge. Für Bau und Verteilung zählen erreichbare Felder und die Obergrenzen. ${link('@recycling','TF-Suche und Startplaneten')} · ${link('einsatz','Einsatzorte')} · ${link('meldungen','TF-Meldungen')}`,
+    wache:`Verstärkung erfordert aktiven Saveflug, die Strategie „Verteidigung simulieren“, aktuelle Gegnerdaten und 100 verlustfreie Simulationen. Schiffe bleiben am Ziel. ${link('@savefluege','Notfallschutz')} · ${link('einsatz','Freigegebene Planeten')} · ${link('profile','Urlaubsprofil')}`,
+    meldungen:`Die Kategorien gelten gemeinsam für die aktivierten Kanäle. Discord wird über die Umgebungsvariable NEBULA_DISCORD_KONTO_1 (je Konto) eingerichtet. ${link('wartung','Telegram einrichten')}`
+  };
+  let menue,route,profil,timer,flugListe=[],install;
+  const teile=Array.from($('#seite-zentrale').children);
+  const namen=['Kennzahlen','Automatik','Planeten','Schnellaktionen','Labor'];
+  const widgets=[[teile[0]],[teile[1]],[teile[2],teile[3]],[teile[4]],[teile[5]]];
+  const speicher=()=>`nebula-ansicht-${aktivesKontoId}`;
+  let ansicht;
+  function ordnen() {
+    for (const i of ansicht.reihe) for (const el of widgets[i]) $('#seite-zentrale').append(el);
+    document.body.dataset.akzent=ansicht.farbe;
+  }
+  function speichern() {
+    if (aktivesKontoId) localStorage.setItem(speicher(),JSON.stringify(ansicht));
+    ordnen();
+  }
+  function favoriten() {
+    const alt=$('#favoriten');
+    if (alt) alt.remove();
+    const keys=ansicht.favoriten.filter(k=>menue.has(k));
+    if (keys.length) $('#modul-nav').insertAdjacentHTML('afterbegin',`<div id="favoriten">${keys.map(k=>link(k,'★ '+menue.get(k).firstChild.textContent)).join('')}</div>`);
+    $('#favorit').textContent=keys.includes(route)?'★':'☆';
+    $('#favorit').setAttribute('aria-pressed',String(keys.includes(route)));
+  }
+  function kontoAnsicht() {
+    profil=aktivesKontoId;
+    ansicht={reihe:[0,1,2,3,4],farbe:'blau',favoriten:[]};
+    try { Object.assign(ansicht,JSON.parse(localStorage.getItem(speicher()))); } catch {}
+    ordnen();
+    favoriten();
+  }
+  window.plusNavigation=(key,links)=>{
+    clearTimeout(timer);
+    route=key; menue=links;
+    if (!ansicht || profil!==aktivesKontoId) kontoAnsicht();
+    else favoriten();
+    if (dialog.open) dialog.close();
+  };
+  $('#favorit').onclick=()=>{
+    ansicht.favoriten=ansicht.favoriten.includes(route)?ansicht.favoriten.filter(k=>k!==route):ansicht.favoriten.concat(route);
+    speichern();favoriten();
+  };
+  function uhr() {
+    const b=$('#flug-uhr'), liste=flugListe.filter(f=>f.zeit>Date.now()).sort((a,b)=>a.zeit-b.zeit);
+    b.hidden=!liste.length;
+    const rest=f=>fmtDauer(Math.ceil((f.zeit-Date.now())/1000));
+    if (liste.length) {
+      b.textContent=`✈ ${liste.length} · ${rest(liste[0])}`;
+      b.title=liste.map(f=>`${f.art} · ${rest(f)}`).join('\n');
+    }
+  }
+  setInterval(uhr,1000);
+  window.plusStatus=s=>{
+    if (menue && profil!==aktivesKontoId) kontoAnsicht();
+    flugListe=s.ankuenfte || [];uhr();
+    $('#panik').disabled=s.vorschau || !s.verbunden || !s.config?.plus;
+  };
+  $('#panik').onclick=async()=>{
+    const s=window._status, minuten=s?.config?.plus?.panik, konto=aktivesKontoId;
+    if (!minuten || !konto || !confirm(`${s.spielerName}: Flotten aller Planeten für ${minuten} Minuten per Sammel-Saveflug sichern?`)) return;
+    try {
+      const r=await api('/api/aktion/sammel-saveflug',post({minuten}));
+      if (konto===aktivesKontoId) melde(r.ok?`Saveflug: ${r.schiffe} Schiffe · ${r.uebersprungen?.length || 0} Planeten übersprungen`:r.grund || 'Keine Bestätigung');
+    } catch(e) { melde(e.message); }
+  };
+  $('#suchende').onclick=()=>dialog.close();
+  document.addEventListener('keydown',e=>{if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k') { e.preventDefault(); $('#suchen').click(); }});
+  $('#suchen').onclick=async()=>{
+    const konto=aktivesKontoId, feld=$('#suchfeld');
+    dialog.showModal(); feld.value='';feld.focus();
+    const treffer=[...menue].map(([key,b])=>[key,b.firstChild.textContent]);
+    for (const s of CONFIG_SECTIONS) for (const [,text] of s.felder) treffer.push(['@'+s.id,text]);
+    for (const [k,v] of Object.entries(info)) treffer.push([k,v.replace(/<[^>]+>/g,'')]);
+    const anzeige=()=>{
+      const q=feld.value.trim().toLowerCase();
+      const liste=treffer.filter(([,text])=>text.toLowerCase().includes(q)).slice(0,60);
+      $('#treffer').innerHTML=liste.map(([k,t],i)=>`<button data-index="${i}">${esc(t)}<small>${esc(menue.get(k)?.firstChild.textContent || '')}</small></button>`).join('') || 'Keine Treffer';
+      $('#treffer').onclick=e=>{
+        const el=e.target.closest('[data-index]');
+        if (!el || konto!==aktivesKontoId) return;
+        const [k,,name]=liste[+el.dataset.index];
+        window.kommandoSeite(k);
+        if (name) {$('#scan-suche').value=name;$('#scan-suche').dispatchEvent(new Event('input'));}
+      };
+    };
+    feld.oninput=anzeige;anzeige();
+    if (!konto) return;
+    const [j,s,kat,felder]=await Promise.all([api('/api/universum/scan'),api('/api/spielstand'),katalogLade(),api('/api/plus/suche')].map(p=>p.catch(()=>({}))));
+    if (!dialog.open || konto!==aktivesKontoId || feld.oninput!==anzeige) return;
+    for (const p of s.planeten || []) treffer.push(['imperium',p.name+' · '+p.key]);
+    for (const x of j.spieler || []) {
+      treffer.push(['scanner',x.name,x.name]);
+      for (const p of x.planeten) treffer.push(['scanner',`${p.name || 'Planet'} · ${p.sysKey}:${p.pos} · ${x.name}`,x.name]);
+    }
+    for (const [name] of Object.values(kat.kampfFelder || {})) treffer.push(['@angriff',name]);
+    for (const [k,g] of Object.entries(felder))
+      for (const text of g) treffer.push([k,text]);
+    anzeige();
+  };
+  const sicher=window.isSecureContext && 'serviceWorker' in navigator;
+  if (sicher) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;});
+  function anpassen() {
+    box.innerHTML=panel('Reihenfolge der Übersicht',ansicht.reihe.map((i,n)=>`<div class="plus-zeile"><b>${namen[i]}</b>
+      <button class="knopf" data-ort="${n}" data-richtung="-1" ${!n?'disabled':''}>↑</button>
+      <button class="knopf" data-ort="${n}" data-richtung="1" ${n===4?'disabled':''}>↓</button></div>`).join('')+
+      `<p>Seiten mit dem Stern neben der Überschrift als Favoriten markieren. Diese Ansicht wird je Konto in diesem Browser gespeichert.</p>
+      <label>Akzentfarbe <select id="akzent"><option value="blau">Blau</option><option value="gruen">Smaragd</option><option value="violett">Violett</option></select></label>`)+
+      panel('App installieren',sicher?'<button class="knopf" id="installation">Installieren</button> Alternativ im Browsermenü „Zum Startbildschirm“ auswählen.':'Installation und Push benötigen HTTPS oder localhost. Im LAN per HTTP ist die normale Webansicht verfügbar.');
+    $('#akzent').value=ansicht.farbe;
+    $('#akzent').onchange=e=>{ansicht.farbe=e.target.value;speichern();};
+    if ($('#installation')) $('#installation').onclick=async()=>{if (!install) return melde('Im Browsermenü „Zum Startbildschirm“ wählen.');await install.prompt();install=null;};
+    box.querySelectorAll('[data-ort]').forEach(b=>b.onclick=()=>{
+      const r=ansicht.reihe,i=+b.dataset.ort,j=i+Number(b.dataset.richtung);
+      [r[i],r[j]]=[r[j],r[i]];speichern();anpassen();
+    });
+  }
+  async function push(entfernen) {
+    const konto=aktivesKontoId;
+    try {
+      const key=(await api('/api/plus/push')).key;
+      const sw=await navigator.serviceWorker.ready;
+      let sub=await sw.pushManager.getSubscription();
+      if (!entfernen && !sub) sub=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      if (!sub || konto!==aktivesKontoId) return melde('Kein Gerät angemeldet.');
+      if (sub.options.applicationServerKey) {
+        const alt=btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+        if (alt!==key) return melde('Dieses Gerät ist für ein anderes Konto angemeldet. Dort zuerst abmelden.');
+      }
+      await api('/api/plus/push',post({...sub.toJSON(),entfernen}));
+      if (entfernen) await sub.unsubscribe();
+      melde(entfernen?'Gerät abgemeldet':'Gerät angemeldet. Push aktivieren und speichern.');
+    } catch(e) {melde(e.message);}
+  }
+  function einstellungen(key,j) {
+    const feld=([k,[label,def,min,max]])=>{
+      const v=j.werte[k];
+      if (Array.isArray(def)) return `<fieldset><legend>${esc(label)}</legend>${j.planeten.map(p=>`<label><input type="checkbox" name="${k}" value="${esc(p.key)}" ${v.includes(p.key)?'checked':''}> ${esc(p.name)}</label>`).join('')}</fieldset>`;
+      if (typeof def==='boolean') return `<label><input name="${k}" type="checkbox" ${v?'checked':''}> ${esc(label)}</label>`;
+      if (typeof def==='string') return `<label>${esc(label)}<textarea name="${k}" maxlength="3000">${esc(v)}</textarea></label>`;
+      return `<label>${esc(label)}<input name="${k}" type="number" required min="${min}" max="${max}" value="${v}" step="${k==='panik'?10:1}"></label>`;
+    };
+    const teil=key==='meldungen'?panel('Geräte und Zustellung',`Discord: ${esc(j.discord)} · Push: ${esc(j.push)}
+      <p>${sicher && 'PushManager' in window?'<button class="knopf" id="push-an">Gerät anmelden</button> <button class="knopf" id="push-aus">Abmelden</button>':'Push ist nur über HTTPS oder localhost mit unterstütztem Browser verfügbar.'}</p>`+
+      tab(['Zeit','Kategorie','Nachricht'],j.liste.map(x=>[fmtZeit(x.zeit),x.art,x.text]))):
+      key==='wache'?panel('Aktuelle Verteidigungsprognose',j.prognose?.length?tab(['Planet','Angriffe','Simulation'],j.prognose.map(x=>[x.name,x.angriffe,x.halten?'100× verlustfrei':'Keine sichere Prognose'])):'Keine Bedrohung.')+link('statistik','Angreiferhistorie'):
+      key==='routen'?panel('Angriffsverluste heute',fmt(j.verluste || 0)+' Rohstoffe · '+link('ki-beobachtung','Zielerträge')) :
+      key==='bergung'?panel('Errechneter Sollbestand',(j.bedarf || []).map(x=>`${esc(j.planeten.find(p=>p.key===x.planet)?.name)}: ${x.bis} × ${esc(x.key)}`).join(' · ') || 'Kein aktueller Bedarf oder Nachbau und Verteilung ausgeschaltet.'):'';
+    box.innerHTML=`<form class="panel" id="plus-form"><p>${info[key]}</p><div class="plus-felder">${Object.entries(j.schema).map(feld).join('')}</div>
+      <div class="steuerleiste"><button class="knopf knopf-cyan">Speichern</button><span id="plus-status" role="status"></span></div></form>`+teil;
+    if ($('#push-an')) { $('#push-an').onclick=()=>push(false);$('#push-aus').onclick=()=>push(true); }
+    const form=$('#plus-form'),status=$('#plus-status');
+    form.oninput=()=>{status.textContent='Ungespeicherte Änderungen';};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (j.konto!==aktivesKontoId) return;
+      const f=new FormData(form), b={};
+      for (const [k,[,v]] of Object.entries(j.schema)) b[k]=Array.isArray(v)?f.getAll(k):typeof v==='boolean'?f.has(k):typeof v==='number'?Number(f.get(k)):f.get(k);
+      try {
+        await api('/api/plus/'+key,post(b));
+        if (form.isConnected && aktivesKontoId===j.konto) {melde('Einstellungen gespeichert'); window.kommandoSeite(key,false);}
+      } catch(err) { status.textContent=err.message; }
+    };
+  }
+  function grafik(name,reihe,key) {
+    const daten=reihe.filter(x=>Number.isFinite(x[key])), max=Math.max(1,...daten.map(x=>Math.abs(x[key])));
+    const min=key==='punkte'?Math.min(...daten.map(x=>x[key])):0;
+    return panel(name,!daten.length?'Noch keine Messwerte.':`<b>${fmt(daten.at(-1)[key])}</b> · ${fmtZeit(daten.at(-1).zeit)}
+      <div class="plus-chart">${daten.map(x=>`<i title="${fmtZeit(x.zeit)} · ${fmt(x[key])}" style="height:${Math.max(3,Math.abs(x[key]-min)*100/(max-min || 1))}%;background:var(--${x[key]<0?'rot':'cyan'})"></i>`).join('')}</div>
+      <small>${fmtZeit(daten[0].zeit)} bis ${fmtZeit(daten.at(-1).zeit)} · ${key==='punkte'?'Basis '+fmt(min):'Rot = negativ'}</small>`);
+  }
+  function statistik(j) {
+    box.innerHTML=panel('Alle Konten',tab(['Konto','Punkte','Produktion/h','Flotten','Netto 24 h'],j.kompakt.map(x=>[x.name,x.offline?'Offline':fmt(x.punkte),x.offline?'–':fmt(Object.values(x.produktion).reduce((a,b)=>a+b,0)),x.offline?'–':`${x.slots}/${x.limit}`,x.offline?'–':fmt(x.netto)])))+
+      `<div class="plus-grid">${grafik('Raid-Netto je Stunde',j.reihe,'netto')}${grafik('Angriffsverluste je Stunde',j.reihe,'verlust')}${grafik('Punkteentwicklung',j.punkte,'punkte')}${grafik('Produktion je Stunde',j.punkte,'produktion')}${grafik('Bergung · bestätigte Rückfracht je Stunde',j.reihe,'bergung')}
+      ${panel('Bergung · 24 Stunden',`<h2>${fmt(j.reihe.reduce((n,x)=>n+x.bergung,0))} Rohstoffe</h2>Nur vom Spiel gemeldete Ladungen auf Recycler-Rückflügen. Keine Schätzwerte.`)}</div>`+
+      panel('Angreiferhistorie · bis zu 31 Tage',j.angreifer.length?tab(['Angreifer','Angriffe','Häufigste Stunde','Zuletzt'],j.angreifer.map(a=>[a.name,a.anzahl,a.stunden.indexOf(Math.max(...a.stunden))+' Uhr',fmtZeit(a.zeit)])):'Keine beobachteten Angriffe.');
+  }
+  function zeitachse(s) {
+    const jetzt=Date.now(), events=(s.flotten || []).map(f=>[f.zweck,f.ankunft,f.abflug]);
+    for (const p of s.planeten || []) if (p.bauauftrag) events.push([p.name+' · '+p.bauauftrag.key,p.bauauftrag.fertigUm,p.bauauftrag.start]);
+    if (s.forschungsauftrag) events.push(['Labor · '+s.forschungsauftrag.key,s.forschungsauftrag.fertigUm]);
+    const offen=events.filter(x=>x[1]>jetzt).sort((a,b)=>a[1]-b[1]);
+    const max=(offen.at(-1)?.[1] || jetzt)-jetzt;
+    box.innerHTML=panel('Ab jetzt · nach Ankunft oder Abschluss',offen.map(([titel,ende])=>`<p>${esc(titel)} · ${fmtZeit(ende)} · ${fmtDauer(Math.ceil((ende-jetzt)/1000))}</p><div class="zeitbalken" style="width:${(ende-jetzt)*100/max}%"></div>`).join('') || 'Keine laufenden Aufträge.');
+  }
+  function prognose(s,kat) {
+    const konto=aktivesKontoId;
+    if (!s.planeten?.length) {box.textContent='Kein Spielstand.';return;}
+    box.innerHTML=panel('Ausbau bis zur Zielstufe',`<form id="prognose" class="steuerleiste">
+      <select aria-label="Planet">${s.planeten.map(p=>`<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select>
+      <select aria-label="Gebäude">${Object.entries(kat.gebaeude).filter(([,d])=>!d.klassenLimit || d.klassenLimit.includes(s.klasse)).map(([k,d])=>`<option value="${esc(k)}">${esc(d.name)}</option>`).join('')}</select>
+      <label>Zielstufe <input type="number" min="1" max="100" required></label><button class="knopf knopf-cyan">Berechnen</button></form>
+      <p>Schätzung ab jetzt bei konstanter Produktion und freiem Bauplatz. Voraussetzungen und zusätzliche Kraftwerke sind nicht eingerechnet. ${link('planung','Zum Bauplan')}</p><div id="kostenreihe"></div>`);
+    const form=$('#prognose'), [pk,k,bis]=form.elements, aus=$('#kostenreihe');
+    form.onchange=e=>{if (e.target!==bis) bis.value=(s.planeten.find(p=>p.key===pk.value).gebaeude[k.value] || 0)+1;aus.textContent='';};
+    form.onchange({});
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (konto!==aktivesKontoId) return;
+      try {
+        const j=await api('/api/plus/prognose?'+new URLSearchParams({planet:pk.value,key:k.value,bis:bis.value}));
+        aus.innerHTML=!j.stufen.length?'Ziel bereits erreicht.':`<p>Gesamt: ${fmt(j.kosten.metall)} M · ${fmt(j.kosten.kristall)} K · ${fmt(j.kosten.tritium)} T · ${j.sekunden==null?'Lieferung erforderlich':fmtDauer(Math.ceil(j.sekunden))}</p>`+
+          tab(['Stufe','Metall','Kristall','Tritium','Bauzeit','Energie frei'],j.stufen.map(x=>[x.stufe,...['metall','kristall','tritium'].map(k=>fmt(x.preis[k] || 0)),fmtDauer(x.zeit),x.energie.erzeugung-x.energie.verbrauch]));
+      } catch(err) {aus.textContent=err.message;}
+    };
+  }
+  function discord(j) {
+    box.innerHTML=panel('Trümmerfelder · alle vier Stunden',`<p>Dieser Webhook erhält ausschließlich eine Rangliste nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in eigenen Systemen bleiben verborgen.</p>
+      <form id="tf-hook" autocomplete="off"><div class="plus-felder">
+      <label>Discord-Webhook für den Zielkanal<input type="password" autocomplete="new-password" name="url" placeholder="${j.eingerichtet?'Gespeichert · leer lassen zum Behalten':'https://discord.com/api/webhooks/…'}"></label>
+      <label><input type="checkbox" name="aktiv" ${j.aktiv?'checked':''}> Automatisch alle 4 Stunden posten</label></div>
+      <p>Die Adresse wird lokal auf dem Bot-Server gespeichert. Erster Versand vier Stunden nach Aktivierung. Ohne aktuelle Daten wartet der Bot.</p>
+      <div class="steuerleiste"><button class="knopf knopf-cyan">Speichern</button>${j.eingerichtet?'<button type="button" class="knopf knopf-rot" id="hook-weg">Webhook löschen</button>':''}<span role="status"></span></div></form>`)+
+      panel('Versandstatus',`${j.aktiv?'Aktiv':'Aus'} · ${esc(j.status || 'Noch kein Versand')}<p>Zuletzt zugestellt: ${j.letzter?fmtZeit(j.letzter):'–'} · Nächster Termin: ${j.aktiv && j.naechster?fmtZeit(j.naechster):'–'}</p>`);
+    const f=$('#tf-hook');
+    const save=async loeschen=>{
+      if (j.konto!==aktivesKontoId) return;
+      try {
+        const r=await api('/api/plus/tf-discord',post({url:f.elements.url.value,aktiv:f.elements.aktiv.checked,loeschen}));
+        f.reset();
+        if (f.isConnected && r.konto===aktivesKontoId) {discord(r);melde(loeschen?'Webhook gelöscht':'Webhook gespeichert');}
+      } catch(e) {f.querySelector('span').textContent=e.message;}
+    };
+    f.onsubmit=e=>{e.preventDefault();save(false);};
+    if ($('#hook-weg')) $('#hook-weg').onclick=()=>save(true);
+  }
+  window.kommandoKarte=async j=>{
+    const ort=$('#gal-karte'), konto=aktivesKontoId;
+    ort.innerHTML='';
+    if (!j?.spieler?.length) {ort.textContent='Bitte zuerst das Universum scannen.';return;}
+    const map=new Map();
+    const system=key=>{
+      if (!/^sys_\d+_\d+$/.test(key)) return;
+      if (!map.has(key)) {
+        const [,x,y]=key.split('_').map(Number);
+        map.set(key,{key,x,y,planeten:[],tf:[],routen:[]});
+      }
+      return map.get(key);
+    };
+    for (const s of j.spieler) for (const p of s.planeten) system(p.sysKey)?.planeten.push({s,p});
+    for (const key of j.npcSysteme || []) {const x=system(key);if (x) x.npc=true;}
+    for (const [k,v] of Object.entries(j.truemmerfelder || {})) system(k.split(':')[0])?.tf.push([k,v]);
+    ort.innerHTML=`<div class="steuerleiste"><select id="kartenfilter" aria-label="Kartenebene">
+      <option value="alle">Alle Systeme</option><option value="tf">Trümmerfelder</option><option value="gewinn">Netto nach System</option>
+      <option value="npc">NPC</option><option value="ki">KI</option><option value="spieler">Spieler</option></select>
+      <label><input id="linien" type="checkbox" checked> Flugrouten</label><button class="knopf" id="karte-neu">Flüge aktualisieren</button></div>
+      <p>Türkis: eigene Planeten · Blau: KI · Orange: Spieler · Grau: NPC · Gelber Ring: Trümmer · Netto: Grün / Rot</p>
+      <div id="sternfeld"></div><div id="system-details">System für Details auswählen.</div>`;
+    const feld=$('#sternfeld'), filter=$('#kartenfilter'), linien=$('#linien');
+    let region={},fluege=[],auswahl;
+    const zeichne=()=>{
+      const punkte=[...map.values()], typ=filter.value;
+      const w=Math.max(1,...punkte.map(x=>x.x))+2,h=Math.max(1,...punkte.map(x=>x.y))+2;
+      const farbe=x=>x.planeten.some(t=>t.s.besitzer===j.eigeneId)?'#37f8cd':x.planeten.some(t=>!t.s.ki)?'#ffae53':x.planeten.length?'#749eff':'#677b95';
+      const sichtbar=x=>typ==='alle' || (typ==='gewinn' && Object.hasOwn(region,x.key)) || (typ==='tf' && x.tf.length) ||
+        (typ==='npc' && x.npc) || (typ==='spieler' && x.planeten.some(t=>!t.s.ki)) || (typ==='ki' && x.planeten.some(t=>t.s.ki));
+      const max=Math.max(1,...Object.values(region).map(Math.abs));
+      feld.innerHTML=`<svg viewBox="-1 -1 ${w} ${h}" aria-label="Systemkarte">${linien.checked?fluege.map(({a,b,eigen})=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${eigen?'#7fefff':'#ff829e'}" stroke-width=".09" stroke-dasharray=".22 .12"/>`).join(''):''}
+      ${punkte.filter(sichtbar).map(x=>{
+        const netto=region[x.key] || 0;
+        const r=typ==='gewinn'?.15+.3*Math.sqrt(Math.abs(netto)/max):x.planeten.length || x.tf.length?.32:.12;
+        return `<circle data-system="${x.key}" cx="${x.x}" cy="${x.y}" r="${r}" fill="${typ==='gewinn'?(netto<0?'#ff6c83':'#49ed9f'):farbe(x)}" stroke="${x.tf.length?'#ffdc62':'none'}" stroke-width=".08"><title>${x.key} · ${esc(x.planeten.map(t=>t.s.name).join(', '))} · TF ${x.tf.length} · Netto ${fmt(netto)}</title></circle>`;
+      }).join('')}</svg>`;
+      if (auswahl) {
+        const x=auswahl;
+        $('#system-details').innerHTML=`<h3>${x.key} · Netto ${fmt(region[x.key] || 0)}</h3>`+
+          tab(['Position','Besitzer / Art','Details'],[
+            ...x.planeten.map(({s,p})=>[p.pos,s.name,p.name]),
+            ...(x.npc?[[4,'NPC','–']]:[]),
+            ...x.tf.map(([k,t])=>[k.split(':')[1],'TF',`${fmt(t.metall)} M · ${fmt(t.kristall)} K`]),
+            ...x.routen.map(f=>['↗',f.art,`${f.a.key} → ${f.b.key} · ${fmtZeit(f.zeit)}`])]);
+      }
+    };
+    feld.onclick=e=>{auswahl=map.get(e.target.dataset.system);if (auswahl) zeichne();};
+    filter.onchange=linien.onchange=zeichne;
+    const aktualisiere=async()=>{
+      try {
+        const [s,d]=await Promise.all([api('/api/spielstand?fremd=1'),api('/api/plus/statistik')]);
+        if (!feld.isConnected || konto!==aktivesKontoId) return;
+        region=d.region || {};
+        fluege=[];
+        for (const x of map.values()) x.routen=[];
+        for (const f of [...(s.flotten || []),...(s.fremdfluege || [])]) {
+          const a=system((f.startPlanetKey || f.start || '').split(':')[0]);
+          const b=system((f.zielPlanetKey || f.ziel || f.zielSys || '').split(':')[0]);
+          if (!a || !b || f.ankunft<Date.now()) continue;
+          const eintrag={a,b,art:f.zweck,zeit:f.ankunft,eigen:!f.start};
+          fluege.push(eintrag);a.routen.push(eintrag);if (a!==b) b.routen.push(eintrag);
+        }
+        zeichne();
+      } catch { if (feld.isConnected) melde('Flugdaten derzeit nicht verfügbar.'); }
+    };
+    $('#karte-neu').onclick=aktualisiere;
+    zeichne();await aktualisiere();
+  };
+  window.plusLaden=async(key,aktuell)=>{
+    box.textContent='Lade …';
+    if (!aktivesKontoId) await ladeKontenUI();
+    if (!aktuell()) return;
+    if (key==='ansicht') return anpassen();
+    const konto=aktivesKontoId;
+    const laden=async()=>{
+      try {
+        const j=await api(['prognose','zeitachse'].includes(key)?'/api/spielstand':'/api/plus/'+key);
+        const kat=key==='prognose'?await katalogLade():null;
+        if (!aktuell() || konto!==aktivesKontoId) return;
+        if (key==='prognose') prognose(j,kat);
+        else if (key==='zeitachse') zeitachse(j);
+        else if (key==='statistik') statistik(j);
+        else if (key==='tf-discord') discord(j);
+        else einstellungen(key,j);
+      } catch(e) {if (aktuell()) box.textContent=e.message;}
+      if (aktuell() && ['statistik','zeitachse'].includes(key)) timer=setTimeout(laden,key==='statistik'?30000:5000);
+    };
+    await laden();
+  };
+})();

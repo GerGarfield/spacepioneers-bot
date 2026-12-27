@@ -1,0 +1,42 @@
+body[data-akzent="gruen"] { --cyan:#35d8ac }
+body.hell[data-akzent="gruen"] { --cyan:#087855 }
+body[data-akzent="violett"] { --cyan:#c2a3ff }
+body.hell[data-akzent="violett"] { --cyan:#643dc6 }
+#favorit { font-size:26px; padding:2px 10px }
+#favoriten { display:grid; border-bottom:1px solid var(--rand); margin-bottom:8px; padding-bottom:6px }
+#favoriten button { text-align:left; padding:6px 10px }
+#suchen { font-size:20px; line-height:1 }
+#flug-uhr { font-variant-numeric:tabular-nums }
+#flug-uhr[hidden] { display:none }
+#suchdialog { margin:10vh auto; width:min(580px,95vw); max-height:76dvh; padding:16px; border:1px solid var(--rand); border-radius:12px; background:var(--panel);color:var(--text) }
+#suchdialog::backdrop { background:#08122599 }
+#suchfeld { flex:1; min-width:0 }
+#treffer { display:grid; padding-top:10px }
+#treffer button { text-align:left; color:inherit; border:0; border-top:1px solid var(--rand); padding:12px; background:transparent; white-space:normal }
+#treffer button:hover { background:var(--panel-hell); color:var(--cyan) }
+#treffer small { display:block; color:var(--text-swach); margin-top:4px }
+#seite-plus .panel { margin-bottom:14px; min-width:0; overflow-wrap:anywhere }
+#seite-plus .steuerleiste { flex-wrap:wrap; gap:10px; margin-top:16px }
+#seite-plus p,#tf-plan p { line-height:1.55; margin:12px 0 }
+#seite-plus .matrix { overflow-x:auto }
+#seite-planung .reiter-inhalt .panel { overflow-x:auto; min-width:0 }
+.plus-felder,.plus-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px }
+.plus-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)) }
+.plus-felder label,.plus-felder fieldset,.plus-zeile { background:var(--panel-hell); padding:14px; border:1px solid var(--rand); border-radius:7px; line-height:1.5 }
+.plus-felder label:has(input[type=checkbox]),.plus-zeile { display:flex;gap:10px;align-items:center }
+.plus-felder fieldset { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; min-width:0 }
+.plus-felder fieldset label { padding:8px }
+.plus-felder input:not([type=checkbox]),.plus-felder textarea { width:100%;margin-top:8px;display:block }
+.plus-felder textarea { background:var(--tief);color:var(--text);border:1px solid var(--rand);border-radius:5px;padding:8px;min-height:80px }
+.plus-felder input[type=checkbox] { width:18px;height:18px;flex:none }
+.plus-zeile b { flex:1 }
+.plus-chart { height:110px;display:flex;align-items:flex-end;gap:2px;margin:12px 0;border-bottom:1px solid var(--rand) }
+.plus-chart i { flex:1;max-width:36px;border-radius:3px 3px 0 0 }
+.zeitbalken { background:var(--cyan);height:7px;border-radius:5px;min-width:4px }
+#gal-karte .steuerleiste { flex-wrap:wrap; gap:12px; margin:12px 0 }
+#gal-karte line { pointer-events:none }
+#gal-karte svg { touch-action:pan-y }
+@media(max-width:1050px) { #kopfzeile .led-gruppe {display:none} }
+@media(max-width:700px) { #kopfzeile .logo-text,#flug-uhr {display:none} }
+@media(max-width:480px) { #kopfzeile .logo {display:none} #kopfzeile select {max-width:26vw} #kopfzeile .kopf-rechts {gap:3px} }
+@media(max-width:365px) { #kopfzeile #btn-konto-neu {display:none} }

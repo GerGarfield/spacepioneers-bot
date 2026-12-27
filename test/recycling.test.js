@@ -40,6 +40,22 @@ test('Netto/h bevorzugt schnelle Megarecycler, absoluter Ertrag eine passende Mi
   assert.equal(recycling.plan(zweiter).ziele.length,0);
 });
 
+test('Gemeinsame Bergung reserviert nur bestätigte eigene Ladung, nächste Flotte von anderem Planeten',async()=>{
+  const {bot,client,befehle}=muster();
+  bot.config.plus={staffel:3,gemeinsam:true};
+  bot.config.tf.parallel=3;
+  bot._planetWechseln=async pk=>{bot._spieler().aktiverPlanet=pk;return true;};
+  client.befehl=async(typ,d)=>{
+    befehle.push(d);
+    client.zustand.flotten.push({...d,zweck:typ,besitzer:'ich',startPlanetKey:bot._spieler().aktiverPlanet,
+      abflug:Date.now(),ankunft:Date.now()+600000});
+    return {ok:true};
+  };
+  await recycling.tick(bot,()=>{});
+  assert.deepEqual(befehle.map(f=>f.schiffe),[{megarecycler:1},{recycler:2}]);
+  assert.equal(recycling.plan(bot).ziele.length,0);
+});
+
 test('Startfreigaben, Schiffslimit, Reserve und Netto lassen nur bezahlbare Teilladungen zu',()=>{
   const {bot,sp}=muster();
   Object.assign(bot.config.tf,{alle:false,starts:[a]});

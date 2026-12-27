@@ -50,7 +50,7 @@
   }
   function woche() {
     return panel('Strategieprofil',gruppe(auswahl('profil','Grundprofil',profile))+
-      hinweis('Profile schränken aktive Automatiken ein. Standard: alle. Wirtschaft: ohne Angriffe. Krieg: Kampf, Flotte, Recycling und Transport. Farming: Kampf, Recycling und Transport. Nacht: Bau und Flotte. Urlaub: keine Routineaktionen. Schutz und separat geplante Raids bleiben eigenständig.')) +
+      hinweis('Profile schränken aktive Automatiken ein. Standard: alle. Wirtschaft: ohne Angriffe. Krieg: Kampf, Flotte, Recycling und Transport. Farming: Kampf, Recycling und Transport. Nacht: Bau und Flotte. Urlaub: nur Schutz und optionale Ausnahmen unter Defender → Verstärkung & Wertschutz. Separat geplante Raids bleiben eigenständig.')) +
       panel('Wochenplan · Serverzeit',hinweis('Gleiche Zeiten gelten ganztägig. Über Mitternacht möglich. Außerhalb gilt das Grundprofil. Bestehende Flugfenster bleiben verbindlich.')+
         Object.entries(tage).map(([tag,name])=>{
           const x = c.woche.find(e=>e.tag===tag);

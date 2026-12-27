@@ -562,14 +562,15 @@ function feldHtml(k, label, typ, wert) {
   return `<label>${label}<input type="${art === 'number' ? 'number' : 'text'}" data-k="${k}"${extra} value="${esc(wertStr)}"></label>`;
 }
 
-async function ladeSpielerziele(box) {
+async function ladeSpielerziele(box,inaktiv=false) {
   const konto = aktivesKontoId;
   box.textContent = 'Lade Spielerplaneten …';
   try {
     const j = await api('/api/spielerziele');
     if (!box.isConnected || konto !== aktivesKontoId || j.konto !== konto) return;
-    const bisher = configAktuell.spielerZiele || [];
-    box.innerHTML = `<b>Spielerziele</b> · <span class="ziel-anzahl"></span>
+    const bisher = configAktuell[inaktiv?'inaktiveZiele':'spielerZiele'] || [];
+    j.ziele=j.ziele.filter(z=>!!z.inaktiv===inaktiv);
+    box.innerHTML = `<b>${inaktiv?'Inaktive Spieler (i) · '+j.ziele.length+' Planeten':'Spielerziele'}</b> · <span class="ziel-anzahl"></span>
       <p>Nur angekreuzte Planeten werden gescannt. Ein Besitzerwechsel sperrt das Ziel. Ohne Auswahl startet kein Flug.</p>
       <input type="search" aria-label="Spieler oder Koordinate" placeholder="Spieler, Planet oder Koordinate suchen …">
       <div class="spieler-auswahl"></div>`;
@@ -613,6 +614,9 @@ function zeigeKampfFormular(f) {
     '<div class="kampf-gruppe" id="spieler-ziele" hidden></div>' +
     zahlen('kiAbPunkte', 'flotteReserve') +
     zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 150 Min.)', 1, 9000]) +
+    gruppe('Inaktive Spieler (i)','Zusätzlich im KI- und Spielermodus. Nur bei bestätigter Inaktivität und frischem Bericht. Metall + Kristall + Tritium vor Ort; Gewinn- und Simulationsgrenzen gelten zusätzlich.') +
+    zahl('inaktivMinimum',['Mindestbestand an Rohstoffen',1,1e12]) +
+    '<div class="kampf-gruppe" id="inaktive-ziele"></div>' +
     gruppe('KI & Spieler · Aufklärung', 'Im Testmodus fliegen echte Sonden, aber keine Angriffsflotten.') +
     feld('kiNurTest', 'Nur scannen und simulieren') +
     zahl('sondenProZiel', ['Sonden pro Ziel', 1, 9999]) +
@@ -634,6 +638,7 @@ function zeigeKampfFormular(f) {
     if (!box.hidden && !box.dataset.konto) ladeSpielerziele(box);
   };
   modus.onchange();
+  ladeSpielerziele($('#inaktive-ziele'),true);
   f.oninput = () => { status.textContent = 'Änderungen noch nicht gespeichert'; };
 }
 
@@ -651,7 +656,7 @@ async function recyclingForm(f) {
     Object.assign(f.querySelector(`[data-k="${k}"]`),{min,max,required:true});
   const gruppe=(key,text)=>f.querySelector(`[data-k="${key}"]`).parentElement
     .insertAdjacentHTML('beforebegin',`<div class="kampf-gruppe">${text}</div>`);
-  gruppe('autoRecyceln','<b>Freie Trümmerfelder</b> Pro Lauf höchstens ein Start. Die Automatik vergleicht Recycler, Megarecycler und gemischte Flotten.');
+  gruppe('autoRecyceln','<b>Freie Trümmerfelder</b> Die Automatik vergleicht Recycler, Megarecycler und gemischte Flotten. <button type="button" class="textlink" data-zu="bergung">Recycler-Manager</button> · <button type="button" class="textlink" data-zu="tf-discord">Discord · TF Top 10</button>');
   gruppe('recyclerAnzahl','<b>Gemeinsame Grenzen</b> Gelten auch für Kampf-Recycling. Das globale Fluglimit hat Vorrang.');
   gruppe('strategie.recycling','<b>Kampf-Recycling</b> Separater Schalter für geplante Ankünfte nach eigenen Bot-Angriffen. Startorte laut Angriffsplan.');
   $('#config-zusatz').innerHTML='<div id="tf-plan">Lade Trümmerfelder …</div>';
@@ -894,6 +899,7 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   delete c.spielerZiele;
+  delete c.inaktiveZiele;
   {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
@@ -918,6 +924,9 @@ $('#btn-config-speichern').addEventListener('click', async () => {
         return;
       }
       c.spielerZiele = $$('#spieler-ziele input[data-ziel]:checked').map(el => ({ key: el.dataset.ziel, besitzer: el.dataset.besitzer }));
+    }
+    if (configSection==='angriff' && $('#inaktive-ziele')?.dataset.konto===konto) {
+      c.inaktiveZiele=$$('#inaktive-ziele input[data-ziel]:checked').map(el=>({key:el.dataset.ziel,besitzer:el.dataset.besitzer}));
     }
   }
   try {

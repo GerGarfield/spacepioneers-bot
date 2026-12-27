@@ -258,6 +258,27 @@ test('Spielermodus ohne Ziel bleibt still, dann nur der gewählte Planet nach ei
   assert.deepEqual(s.befehle.map(b => [b.typ, b.zielPos]), [['spionage', 5], ['angriff', 5]]);
 });
 
+test('Inaktive im KI-Modus: nur markiert, ab exakt dem Mindestbestand und nur solange inaktiv',async()=>{
+  for (const fall of ['knapp','grenze','aktiv','veraltet','unvollstaendig','besitzer']) {
+    const s=szene(), id='sp_fremd';
+    const meta={stand:Date.now(),inaktiv:true};
+    s.bot.client.spielerMeta={[id]:meta};
+    delete s.ziele[9];
+    Object.assign(s.bot.config,{inaktivMinimum:100000,inaktiveZiele:[{key:'sys_1_1:5',besitzer:id}]});
+    await s.lauf();
+    assert.deepEqual(s.befehle.map(f=>f.typ),['spionage']);
+    const b=s.bericht();
+    Object.assign(b,{zielPos:5,zielBesitzer:id});
+    b.bericht.ressourcen={metall:60000,kristall:35000,tritium:fall==='knapp'?4999:5000};
+    if (fall==='aktiv') meta.inaktiv=false;
+    if (fall==='veraltet') meta.stand-=310000;
+    if (fall==='unvollstaendig') delete b.bericht.ressourcen.tritium;
+    if (fall==='besitzer') s.ziele[5].besitzer='sp_neu';
+    await s.lauf();
+    assert.equal(s.befehle.some(f=>f.typ==='angriff'),fall==='grenze',fall);
+  }
+});
+
 test('Freigabe entzogen, Besitzer gewechselt oder Testmodus: kein Spielerangriff', async () => {
   for (const aendern of [
     s => { s.bot.config.spielerZiele = []; },

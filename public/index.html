@@ -6,6 +6,10 @@
 <title>NEBULA-KOMMANDO · SpacePioneers Bot</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="kommando.css">
+<link rel="stylesheet" href="plus.css">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/nebula-192.png">
+<meta name="theme-color" content="#15233b">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🛸</text></svg>">
 </head>
 <body>
@@ -17,6 +21,9 @@
     <span class="logo-text">NEBULA<span class="logo-aczent">-KOMMANDO</span></span>
   </div>
   <div class="kopf-rechts">
+    <button id="suchen" class="knopf klein" aria-label="Globale Suche" title="Suchen (Strg+K)">⌕</button>
+    <button id="flug-uhr" data-zu="fluege" class="knopf klein" hidden></button>
+    <button id="panik" class="knopf knopf-rot klein" title="Sammel-Saveflug" disabled>Save</button>
     <div class="led-gruppe">
       <span class="led" id="led-verbindung"></span><span class="led-label">LINK</span>
       <span class="led" id="led-bot"></span><span class="led-label">BOT</span>
@@ -46,7 +53,8 @@
 
 <main>
   <div id="bedrohung-banner" class="bedrohung-banner" role="alert" style="display:none"></div>
-  <div class="bereich-kopf"><div><div id="bereich-pfad"></div><h1 id="bereich-titel">Übersicht</h1></div></div>
+  <div class="bereich-kopf"><div><div id="bereich-pfad"></div><h1 id="bereich-titel">Übersicht</h1></div><button id="favorit" class="textlink" aria-label="Favorit umschalten">☆</button></div>
+  <section id="seite-plus" class="seite"></section>
   <section id="seite-strategie" class="seite">
     <div id="strategie-inhalt"></div>
   </section>
@@ -444,6 +452,8 @@
 <script src="angriffsplan.js"></script>
 <script src="update.js"></script>
 <script src="strategie.js"></script>
+<dialog id="suchdialog"><div class="steuerleiste"><input id="suchfeld" aria-label="Suchen" placeholder="Seite, Einstellung, Planet oder Spieler"><button id="suchende" class="knopf">✕</button></div><div id="treffer"></div></dialog>
+<script src="plus.js"></script>
 <script src="kommando.js"></script>
 </body>
 </html>

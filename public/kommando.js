@@ -20,6 +20,16 @@
     ['Verwaltung','M4 6h5 M13 6h7 M4 18h8 M16 18h4 M4 12h1 M9 12h11 M9 4h4v4H9z M5 10h4v4H5z M12 16h4v4h-4z',
       [['konten','Konten'],['@zugang','Zugangsdaten'],['@system','Bot-Einstellungen'],['wartung','Wartung & Telegram'],['updates','Updates']]]
   ];
+  const extra={
+    Kommando:[['statistik','Live-Statistik'],['zeitachse','Zeitachse']],
+    Aufbau:[['prognose','Imperiumsplaner']],
+    Flotten:[['einsatz','Verteilung & Ausgleich']],
+    Farming:[['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
+    Defender:[['wache','Verstärkung & Wertschutz']],
+    Verwaltung:[['meldungen','Benachrichtigungen'],['ansicht','Ansicht & App']]
+  };
+  for (const [name,,links] of gruppen) links.push(...(extra[name] || []));
+  const plusSeiten=Object.values(extra).flat().map(x=>x[0]);
   const strategieSeiten = ['strategie','wirtschaft','flottenstrategie','profile','ki-beobachtung','wartung'];
   const planSeiten = { planung:'gebaeude', forschung:'forschung', werft:'werft' };
   const alias = { einstellungen:'@system',hauptspiel:'imperium','@forschung':'forschung','@gebaeude':'planung','@spionage':'@angriff' };
@@ -59,6 +69,7 @@
     seite = route;
     if (route.startsWith('@')) { configSection=route.slice(1); seite='einstellungen'; }
     if (strategieSeiten.includes(route)) seite='strategie';
+    if (plusSeiten.includes(route)) seite='plus';
     if (Object.hasOwn(planSeiten,route)) {
       seite='planung';
       $$('#seite-planung .reiter-inhalt').forEach(el=>el.classList.toggle('aktiv',el.id==='reiter-'+planSeiten[route]));
@@ -66,6 +77,7 @@
     mobil(false);
     oeffneSeite(seite);
     b.classList.add('aktiv');
+    window.plusNavigation(route,knoepfe);
     if (b.offsetTop<nav.scrollTop || b.offsetTop+b.offsetHeight>nav.scrollTop+nav.clientHeight)
       nav.scrollTop=Math.max(0,b.offsetTop-70);
     window.scrollTo(0, 0);
@@ -81,6 +93,7 @@
     $('#fremd-suche').value = '';
     buch = []; ziele = [];
     window._status = null;
+    window.plusStatus({});
     $$('#ueberblick,#modul-status,#farmer-stand,#schutz-stand,#imperium-matrix,#flug-live,#flug-zahlen,#flug-raster,#flug-historie,#ziel-tabelle,#planeten-raster').forEach(el => el.replaceChildren());
     zeige(route, false);
   };
@@ -102,6 +115,7 @@
       zahl('Flottenplätze', `${s.flotten.filter(f=>!f.zweck.startsWith('spionage')).length} / ${s.forschung?.navigationstechnik || 0}`, 'fluege');
   };
   window.kommandoStatus = s => {
+    window.plusStatus(s);
     zeigeSondenStand(s);
     zeigeTransportStand(s);
     const c = s.config || {}, bot = s.bot || {}, aus = !s.verbunden || !s.bot || bot.gestoppt;
@@ -152,7 +166,9 @@
     if (window._status) window.kommandoStatus(window._status);
     try {
       const aktuell = () => nr === abruf && (!konto || konto === aktivesKontoId);
-      if (seite === 'strategie') {
+      if (seite==='plus') {
+        await window.plusLaden(route,aktuell);
+      } else if (seite === 'strategie') {
         await window.strategieLaden(aktuell,strategieSeiten.indexOf(route));
       } else if (seite === 'imperium' || seite === 'fluege') {
         const [s, k] = await Promise.all([api('/api/spielstand?' + (seite === 'fluege' ? 'fremd=1' : 'imperium=1')), katalogLade()]);
@@ -286,31 +302,6 @@
   $('#flug-raster').onclick = e => { if (e.target.dataset.stunde) { stunde = e.target.dataset.stunde; historie(); } };
   $('#flug-alle').onclick = () => { stunde = null; historie(); };
   $('#flug-suche').oninput = historie;
-  window.kommandoKarte = j => {
-    const systeme = new Map();
-    for (const s of j.spieler) for (const p of s.planeten) {
-      if (!/^sys_\d+_\d+$/.test(p.sysKey)) continue;
-      if (!systeme.has(p.sysKey)) systeme.set(p.sysKey, []);
-      systeme.get(p.sysKey).push(s);
-    }
-    const kreise = [];
-    for (const [key, liste] of systeme) {
-      const [,x,y] = key.split('_').map(Number);
-      const farbe = liste.some(s=>s.besitzer===j.eigeneId) ? '#35efab' : liste.some(s=>!s.ki) ? '#ffb758' : '#759aff';
-      kreise.push({ key,x,y,farbe,namen:liste.map(s=>s.name).join(', ') });
-    }
-    const w = Math.max(1,...kreise.map(p=>p.x))+1, h = Math.max(1,...kreise.map(p=>p.y))+1;
-    $('#gal-karte').innerHTML = !kreise.length ? 'Noch keine Kartendaten. Bitte scannen.' :
-      `<p>Grün: eigene Systeme · Orange: Spieler · Blau: KI · System anklicken für Details</p>
-      <svg viewBox="-1 -1 ${w+1} ${h+1}" aria-label="Besiedelte Systeme">${kreise.map(p=>`<circle data-system="${p.key}" cx="${p.x}" cy="${p.y}" r=".38" fill="${p.farbe}"><title>${p.key} · ${esc(p.namen)}</title></circle>`).join('')}</svg>
-      <div id="system-details"></div>`;
-  };
-  $('#gal-karte').onclick = e => {
-    const key = e.target.dataset.system;
-    if (!key || !scanDaten) return;
-    $('#system-details').innerHTML = tabelle(['Koordinate','Besitzer','Planet'], scanDaten.spieler.flatMap(s => s.planeten.filter(p=>p.sysKey === key)
-      .map(p => `<tr><td>${esc(key)}:${Number(p.pos)}</td><td>${esc(s.name)}</td><td>${esc(p.name || '–')}</td></tr>`)));
-  };
   $$('[data-gal]').forEach(btn => btn.onclick = () => {
     const karte = btn.dataset.gal === 'karte';
     $('#gal-karte').hidden = !karte;

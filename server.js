@@ -32,8 +32,13 @@ const recycling = require('./lib/recycling');
 const fremdfluege = require('./lib/fremdfluege');
 const strategie = require('./lib/strategie');
 const chronik = require('./lib/chronik');
+const moduleRegeln = require('./lib/module');
+const meldungen = require('./lib/meldungen');
+const einsatz = require('./lib/einsatz');
+const tfDiscord = require('./lib/tf-discord');
 const wirtschaft = require('./lib/wirtschaft');
 const CONFIG_DEFAULTS = {
+  plus: moduleRegeln.standard,
   strategie: strategie.standard,
   transport: transport.standard,
   tf: recycling.standard,
@@ -122,7 +127,7 @@ function kontoNeu(info) {
     if (verb) fortsetzeNachUpdate();
     else if (!k.client._gestoppt && Date.now()-(k.trennung || 0)>300000) {
       k.trennung = Date.now();
-      chronik.sende(k,'Verbindung zum Spiel unterbrochen.');
+      k.offlineSeit=Date.now();
     }
   };
   return k;
@@ -178,6 +183,7 @@ function botErstellen(k) {
     api: apiProxyVon(k), berichte: k.berichte, kontoId: k.id
   });
   k.bot.onReport = zeilen => { for (const z of zeilen) log.aktion(z); };
+  k.bot.ereignis=(art,text)=>meldungen.ereignis(k,art,text);
   return k.bot;
 }
 
@@ -451,6 +457,90 @@ async function apiHandler(req, res, url) {
   }
 
   const k0 = kontoVon(url);
+  if (p.startsWith('/api/plus/')) {
+    if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
+    const k=k0, gruppe=p.slice('/api/plus/'.length), bot=k.bot, sp=bot?._spieler();
+    const basis={konto:k.id};
+    if (gruppe==='suche' && methode==='GET')
+      return json(res,200,Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])])));
+    if (gruppe==='tf-discord') {
+      if (methode==='POST') {
+        const fehler=tfDiscord.einstellen(k,await leseBody(req));
+        if (fehler) return json(res,400,{fehler});
+      }
+      return json(res,200,{...basis,...tfDiscord.offen(k)});
+    }
+    if (gruppe==='push') {
+      if (methode==='GET') return json(res,200,{...basis,key:meldungen.lade(k).schluessel.publicKey});
+      if (methode==='POST' && meldungen.registriere(k,await leseBody(req))) return json(res,200,{ok:true});
+      return json(res,400,{fehler:'Push-Anmeldung nicht möglich.'});
+    }
+    if (gruppe==='statistik' && methode==='GET') {
+      const d=chronik.lade(k);
+      const jetzt=k.client.jetzt(), h=3600000;
+      const reihe=Array.from({length:24},(_,i)=>({zeit:(Math.floor(jetzt/h)-23+i)*h,netto:0,verlust:0,bergung:0}));
+      const angreifer=new Map(), region=new Map();
+      for (const e of d.ereignisse) {
+        const x=reihe[Math.floor((e.zeit-reihe[0].zeit)/h)];
+        if (e.typ==='alarm') {
+          const a=angreifer.get(e.besitzer) || {name:k.client.spielerNamen[e.besitzer] || e.besitzer,anzahl:0,stunden:Array(24).fill(0)};
+          a.anzahl++; a.stunden[new Date(e.zeit).getHours()]++; a.zeit=Math.max(a.zeit || 0,e.zeit);
+          angreifer.set(e.besitzer,a);
+        }
+        if (e.typ==='raid' && e.key) {
+          const sys=e.key.split(':')[0];
+          region.set(sys,(region.get(sys) || 0)+e.netto);
+        }
+        if (!x) continue;
+        if (e.typ==='raid') { x.netto+=e.beute-e.verlust; x.verlust+=e.verlust; }
+        if (e.typ==='start') x.netto-=e.kosten || 0;
+        if (e.typ==='bergung') x.bergung+=e.metall+e.kristall;
+      }
+      return json(res,200,{...basis,reihe,punkte:d.punkte.slice(-168),region:Object.fromEntries(region),
+        angreifer:[...angreifer.values()].sort((a,b)=>b.anzahl-a.anzahl),
+        kompakt:Object.values(konten).map(x=>chronik.vergleich(x,apiVon(x)))});
+    }
+    if (gruppe==='prognose' && methode==='GET') {
+      const pk=url.searchParams.get('planet'), key=url.searchParams.get('key'), bis=Number(url.searchParams.get('bis'));
+      const g=apiVon(k), pl=sp?.planeten?.[pk], daten=g.gebaeudeDaten();
+      if (!pl || !Object.hasOwn(sp.planeten,pk) || !Object.hasOwn(daten,key) || !Number.isInteger(bis) ||
+          bis<1 || bis>Math.min(100,daten[key].maxLevel || 100)) return json(res,400,{fehler:'Planet und Zielstufe prüfen.'});
+      const kosten={metall:0,kristall:0,tritium:0}, produktion=g.stundenProduktion(pk);
+      let sekunden=0, warten=0;
+      const stufen=[];
+      for (let l=pl.gebaeude[key] || 0;l<bis;l++) {
+        const preis=g.gebaeudeKostenBei(key,pk,l), zeit=g.gebaeudeBauzeitBei(key,pk,l);
+        for (const r of Object.keys(kosten)) {
+          kosten[r]+=preis[r] || 0;
+          if (kosten[r]>pl.ressourcen[r]) warten=Math.max(warten,produktion[r]>0?(kosten[r]-pl.ressourcen[r])*3600/produktion[r]:Infinity);
+        }
+        sekunden=Math.max(sekunden,warten)+zeit;
+        stufen.push({stufe:l+1,preis,zeit,sekunden,energie:g.energieNachBau(pk,key,l+1)});
+      }
+      return json(res,200,{...basis,kosten,sekunden,stufen});
+    }
+    if (!Object.hasOwn(moduleRegeln.gruppen,gruppe)) return json(res,404,{fehler:'Unbekanntes Modul.'});
+    if (methode==='POST') {
+      const b=await leseBody(req), fehler=moduleRegeln.pruefe(gruppe,b,sp?.planeten);
+      if (fehler) return json(res,400,{fehler});
+      const config={...k.config,plus:{...k.config.plus,...b}};
+      k.sStore.saveConfig(config);
+      k.config=config;
+      if (bot) bot.config={...bot.config,plus:config.plus};
+      return json(res,200,{...basis,ok:true});
+    }
+    const schema=moduleRegeln.gruppen[gruppe];
+    const daten={...basis,schema,werte:Object.fromEntries(Object.keys(schema).map(key=>[key,k.config.plus[key]])),
+      planeten:Object.entries(sp?.planeten || {}).map(([key,p])=>({key,name:p.name}))};
+    if (gruppe==='routen' && sp) daten.verluste=moduleRegeln.verluste(bot);
+    if (gruppe==='bergung' && sp) daten.bedarf=einsatz.bedarf(bot);
+    if (gruppe==='wache' && sp) daten.prognose=Object.entries(bedrohungenVon(k)).map(([pk,w])=>({
+      name:sp.planeten[pk]?.name,angriffe:w.filter(x=>x.zweck==='angriff').length,
+      halten:require('./lib/taktik').halten(bot,pk,w.filter(x=>x.zweck==='angriff'))}));
+    if (gruppe==='meldungen') Object.assign(daten,{liste:k.meldungen || [],
+      discord:k.discordStatus || (meldungen.webhook(k)?'Eingerichtet':'Webhook fehlt'),push:k.pushStatus || 'Keine Zustellung erfasst'});
+    return json(res,200,daten);
+  }
 
   if (p === '/api/strategie') {
     if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
@@ -516,6 +606,7 @@ async function apiHandler(req, res, url) {
       spielerName: (k.client.ich && k.client.ich.name) || (k.config.spielerName || null),
       spielerId: id,
       spielzeit: k.client.jetzt(),
+      ankuenfte:(k.client.zustand?.flotten || []).filter(f=>id && f.besitzer===id).map(f=>({zeit:f.ankunft,art:f.zweck})),
       bedrohungen: bedrohungenVon(k),
       notfallfluege: (k.bot?.state.savefluege || []).filter(s => s.notfall && !s.zurueck)
         .map(s => ({ planetKey: s.planetKey, rueckAbTs: s.rueckAbTs, fehler: s.fehler })),
@@ -1033,10 +1124,15 @@ async function apiHandler(req, res, url) {
       if (!Number.isInteger(minuten) || minuten < 60 || minuten > 2880 || minuten % 10 !== 0) {
         return json(res, 400, { fehler: '60 bis 2880 Minuten in 10-Minuten-Schritten angeben.' });
       }
+      if (k.sammelt || k.bot?._eigeneFlotten().some(f=>f.sammel) || k.client.sammelBis>Date.now() || k.client.nachtAnfrage>Date.now())
+        return json(res,409,{fehler:'Sammel-Saveflug bereits aktiv oder angefordert.'});
+      k.sammelt=true;
+      k.client.sammelBis=Date.now()+30000;
       try {
         const r = await k.client.befehl('sammelsaveflug', { minuten });
         return json(res, 200, r);
       } catch (e) { return json(res, 400, { fehler: e.message }); }
+      finally { k.sammelt=false; }
     }
 
     if (methode === 'POST' && p === '/api/aktion/spionage') {
@@ -1159,6 +1255,7 @@ async function apiHandler(req, res, url) {
       }
       const ergebnis = {
         zeit: Date.now(),
+        npcSysteme:Object.entries(sysMap).filter(([,s])=>s.planeten?.[4]?.besitzer==='npc').map(([key])=>key),
         eigeneId: id || null,
         systeme: Object.keys(sysMap).length,
         planetenGesamt: planetGesamt,
@@ -1258,6 +1355,12 @@ async function apiHandler(req, res, url) {
         }
         b.spielerZiele = b.spielerZiele.map(({ key, besitzer }) => ({ key, besitzer }));
       }
+      if (b.inaktiveZiele!==undefined) {
+        if (url.searchParams.get('konto')!==k0.id || !spielerziele.gueltig(k0.client,b.inaktiveZiele) ||
+            !b.inaktiveZiele.every(z=>spielerziele.inaktiv(k0.client,z.key,z.besitzer)))
+          return json(res,400,{fehler:'Inaktivität oder Besitzer geändert. Liste neu laden.'});
+        b.inaktiveZiele=b.inaktiveZiele.map(({key,besitzer})=>({key,besitzer}));
+      }
       if (b.saveVorlaufSekunden !== undefined && (!Number.isInteger(b.saveVorlaufSekunden) ||
           b.saveVorlaufSekunden < 1 || b.saveVorlaufSekunden > 3600)) {
         return json(res, 400, { fehler: 'Startvorlauf: 1 bis 3600 ganze Sekunden eingeben.' });
@@ -1284,7 +1387,7 @@ async function apiHandler(req, res, url) {
         if (fehler) return json(res,400,{fehler});
         k0.config.strategie = neu;
       }
-      for (const kk in CONFIG_DEFAULTS) if (!['zugang','strategie'].includes(kk) && b[kk] !== undefined) k0.config[kk] = b[kk];
+      for (const kk in CONFIG_DEFAULTS) if (!['zugang','strategie','plus'].includes(kk) && b[kk] !== undefined) k0.config[kk] = b[kk];
       k0.sStore.saveConfig(k0.config);
       if (k0.bot) k0.bot.config = Object.assign({}, k0.bot.config, k0.config);
       log.info('Konfiguration aktualisiert');
@@ -1396,7 +1499,14 @@ async function autoUpdatePruefe() {
 }
 setInterval(() => {
   for (const k of Object.values(konten)) {
-    try { chronik.wartung(k); } catch { log.fehler('Wartung fehlgeschlagen: '+k.id); }
+    try {
+      meldungen.pruefe(k);
+      chronik.wartung(k);
+      if (k.bot) {
+        tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten)).catch(()=>log.fehler('TF-Rangliste nicht zugestellt.'));
+        recycling.alarm(k.bot);
+      }
+    } catch { log.fehler('Wartung fehlgeschlagen: '+k.id); }
   }
 },60000);
 setInterval(() => { autoUpdatePruefe().catch(() => {}); }, 30 * 60 * 1000);

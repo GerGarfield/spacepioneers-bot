@@ -5,6 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { standard, felder } = require('../lib/kampf-config');
 const recycling = require('../lib/recycling');
+const moduleRegeln=require('../lib/module');
 const root = path.join(__dirname, '../public');
 const host = process.argv[2] || '127.0.0.1';
 const start = Date.now();
@@ -45,6 +46,7 @@ const berichte=Array.from({length:12},(_,i)=>({id:'bericht'+i,typ:'spionage',tit
   bericht:{ressourcen:planeten[i%5].resourcen,flotte:{grosser_frachter:i+2},verteidigung:{flak:i*6},forschung:{}}}));
 const plan = (obj, map) => Object.entries(obj).map(([key,stufe])=>({...map[key],stufe,zeit:1200,kosten:{metall:12500,kristall:8200,tritium:1200}}));
 config.transport = require('../lib/transport').standard;
+config.plus=moduleRegeln.standard;
 Object.assign(config,{tf:recycling.standard,autoRecyceln:false,recyclerAnzahl:10,recyclerMaxMinuten:90});
 planeten[0].schiffe.megarecycler=2;
 config.strategie = require('../lib/strategie').standard;
@@ -65,12 +67,34 @@ const api={
   raid:{raids:[]},'universum/scan':scan, 'bot-update/status':{ok:true,lokalSha:'Vorschau'},'update/status':{datenAnzahl:25},
   log:{eintraege:[{id:1,zeit:start,level:'info',msg:'Lokale Vorschau · keine Verbindung zum Spiel'}]}
 };
+api.spielerziele.ziele.slice(0,4).forEach(z=>z.inaktiv=true);
+api.status.ankuenfte=flotten.map(f=>({zeit:f.ankunft,art:f.zweck}));
+api.status.vorschau=true;
+scan.npcSysteme=Array.from({length:20},(_,i)=>`sys_${i+1}_7`);
+for (const [k,schema] of Object.entries(moduleRegeln.gruppen)) api['plus/'+k]={
+  konto:'demo',schema,werte:config.plus,planeten,liste:[],prognose:[],discord:'Vorschau',push:'Vorschau'
+};
+api['plus/tf-discord']={konto:'demo',aktiv:false};
+api['plus/suche']=Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])]));
+const reihe=Array.from({length:24},(_,i)=>({zeit:start-(23-i)*3600000,netto:i%5?30000+i*1300:-5000,verlust:i*150,
+  punkte:120000+i*150,produktion:35000+100*Math.floor(i/4),bergung:i%6?0:22000}));
+api['plus/statistik']={konto:'demo',reihe,punkte:reihe,region:{sys_1_1:15000,sys_2_1:-600},angreifer:[],kompakt:api.strategie.vergleich};
 http.createServer((req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1');
   res.setHeader('Cache-Control','no-store');
   if(u.pathname.startsWith('/api/')){
     res.setHeader('Content-Type','application/json; charset=utf-8');
     const k=u.pathname.slice(5);
+    if(k==='plus/prognose' && req.method==='GET'){
+      const p=planeten.find(p=>p.key===u.searchParams.get('planet')),key=u.searchParams.get('key');
+      const stufen=[], kosten={metall:0,kristall:0,tritium:0};
+      for(let i=(p?.gebaeude?.[key] || 0)+1;i<=Math.min(100,+u.searchParams.get('bis'));i++){
+        const preis={metall:i*2500,kristall:i*1500,tritium:0};
+        for(const r in preis) kosten[r]+=preis[r];
+        stufen.push({stufe:i,preis,zeit:1200,energie:{erzeugung:5200,verbrauch:4900+100*stufen.length}});
+      }
+      return res.end(JSON.stringify({stufen,kosten,sekunden:stufen.length*1200}));
+    }
     if(k==='recycling' && ['GET','POST'].includes(req.method)){
       let body='';
       req.on('data',d=>{body+=d; if(body.length>16384) req.destroy();});
@@ -108,8 +132,9 @@ http.createServer((req,res)=>{
     return res.end(JSON.stringify(api[k] || {}));
   }
   const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
-  if(!/^[\w-]+\.(html|css|js)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(404);return res.end();}
-  res.setHeader('Content-Type',({js:'application/javascript',css:'text/css',html:'text/html'})[file.split('.')[1]]+'; charset=utf-8');
+  if(!/^[\w-]+\.(html|css|js|json|png)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(404);return res.end();}
+  if(file.endsWith('.png')){res.setHeader('Content-Type','image/png');return res.end(fs.readFileSync(path.join(root,file)));}
+  res.setHeader('Content-Type',({js:'application/javascript',css:'text/css',html:'text/html',json:'application/json'})[file.split('.')[1]]+'; charset=utf-8');
   let text=fs.readFileSync(path.join(root,file),'utf8');
   if(file==='index.html')text=text.replace('<body>','<body><div class="demo-streifen">TESTANSICHT · Beispieldaten · Keine Spielverbindung · Änderungen werden nicht gespeichert</div>')
     .replace('<title>','<title>VORSCHAU · ').replace('</body>',`<script>
