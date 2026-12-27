@@ -1051,7 +1051,7 @@ async function apiHandler(req, res, url) {
     if (methode === 'POST' && p === '/api/aktion/npc-raid') {
       const b = await leseBody(req);
       const startPlanet = String(b.startPlanet || '').trim();
-      if (!/^sys_\d+_\d+:\d{1,2}$/.test(startPlanet)) return json(res, 400, { fehler: 'startPlanet erforderlich (eigener Planet, z. B. sys_42_11:6)' });
+      if (!/^sys_\d+_\d+:\d{1,2}$/.test(startPlanet)) return json(res, 400, { fehler: 'startPlanet erforderlich (eigener Planet, z. B. sys_X_Y:Position)' });
       try {
         const z = k.client.zustand;
         const id2 = k.client.ich && k.client.ich.spielerId;

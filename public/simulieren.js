@@ -399,7 +399,7 @@ $('#btn-raid-aus-sim').addEventListener('click', () => {
       <label>Recycler-Geschw. %<input type="number" id="raid-recycler-prozent" value="100" min="10" max="100"></label>
       <label>Angriffs-Geschw. %<input type="number" id="raid-angriff-prozent" value="100" min="10" max="100"></label>
     </div>
-    <label>Startplanet<input type="text" id="raid-startplanet" placeholder="sys_42_11:6" value="${esc($('#sim-angreifer-planet').value)}"></label>
+    <label>Startplanet<input type="text" id="raid-startplanet" placeholder="sys_X_Y:Position" value="${esc($('#sim-angreifer-planet').value)}"></label>
     <label>Name<input type="text" id="raid-name" placeholder="optional"></label>
     <fieldset class="raid-zp-feld">
       <legend>🕵 Ablauf</legend>

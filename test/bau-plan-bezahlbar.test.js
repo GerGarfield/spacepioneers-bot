@@ -54,8 +54,8 @@ function mockBot({ bauPlan, planeten, alphaZiel }) {
   return { bot, aufrufe, sp, state };
 }
 
-const alphaKey = 'sys_42_11:6';
-const gammaKey = 'sys_38_5:5';
+const alphaKey = 'sys_1_1:1';
+const gammaKey = 'sys_3_1:1';
 
 (async () => {
   /* --- Fall 1: Bau-Plan unbezahlbar → KEIN Befehl an das Spiel (der Spam-Fix) --- */

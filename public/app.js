@@ -730,7 +730,7 @@ function zeigeConfigSection(id) {
       const uhr = ms => new Date(ms).toLocaleTimeString('de-DE');
       $('#warn-demo').innerHTML = warnHtml({ spielzeit: ankunft - 102000, verbunden: true, bot: {},
         config: { savefluege: true, saveVorlaufSekunden: Number(vor.value) },
-        bedrohungen: { 'sys_38_5:5': [{ planet: 'Gamma', besitzer: 'Beispielgegner', zweck: 'angriff', ankunft, schiffe: { zerstoerer: 12 } }] }
+        bedrohungen: { 'sys_3_1:1': [{ planet: 'Gamma', besitzer: 'Beispielgegner', zweck: 'angriff', ankunft, schiffe: { zerstoerer: 12 } }] }
       }, true);
       $('#warn-zeiten').textContent = `Beispiel: Start um ${uhr(start - 3000)} · Rückruf um ${uhr(umkehr)} · zu Hause ca. ${uhr(2 * umkehr - start + 3000)} Uhr.`;
     };

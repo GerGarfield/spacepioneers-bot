@@ -5,7 +5,11 @@ mit spacepioneers.net (keine Browser-Automation) und nutzt die **echten Spiel-Fo
 (data/formeln/kampf.js vom Server, täglich frisch geladen) für Kosten, Bauzeiten,
 Flugzeiten und die Kampf-Simulation.
 
-[Windows-Download](https://github.com/GerGarfield/spacepioneers-bot/releases/latest) · [Strategie & Bilanz](#strategie--bilanz) · [Telegram](#telegram-einrichten) · [Automatik-Regeln](#automatik-regeln)
+[Windows-Download](https://github.com/GerGarfield/spacepioneers-bot/releases/latest) · [Screenshots](#screenshots) · [Strategie & Bilanz](#strategie--bilanz) · [Telegram](#telegram-einrichten) · [Automatik-Regeln](#automatik-regeln)
+
+[![Kommando → Übersicht im Dunkelmodus mit Ressourcen, Flottenplätzen, aktiven Modulen und fünf Planeten](docs/screenshots/uebersicht.png)](docs/screenshots/uebersicht.png)
+
+*Kommando → Übersicht · Beispieldaten aus der lokalen Vorschau.*
 
 ## ⬇ Download & Start (Windows)
 
@@ -20,6 +24,20 @@ auf GitHub und spielt neue Builds automatisch ein (oder manuell per Knopf).
 Vor dem Neustart sichert er die alte .exe als `.alt` und prüft die neue Version per
 HTTP — startet sie nicht, wird automatisch zurückgerollt. Laufende Bots werden nach
 dem Update selbstständig fortgesetzt.
+
+## Screenshots
+
+Die Bilder zeigen die helle und dunkle Ansicht mit Beispieldaten. Ein Klick öffnet das jeweilige Bild in voller Größe.
+
+| Aufbau → Forschung | Flotten → Aktuelle Flüge |
+|---|---|
+| [![Forschungsplan mit ausgewählten Technologien, Zielstufen, Kosten und Dauer](docs/screenshots/forschung.png)](docs/screenshots/forschung.png) | [![Eigene Angriffs- und Transportflüge sowie ein beobachteter KI-Rückflug mit Restzeiten](docs/screenshots/fluege.png)](docs/screenshots/fluege.png) |
+| Technologien auswählen und Zielstufen direkt neben den Kosten der nächsten Stufe festlegen. | Freie Flottenplätze prüfen und die Ankunftszeiten eigener und vom Spiel gemeldeter fremder Flotten vergleichen. |
+
+| Zeitplanung → Flugzeiten & Nachtruhe | Farmer → Auto-Fight & Spionage |
+|---|---|
+| [![Angriffsfenster je Wochentag und Sammel-Saveflug von 21:00 bis 04:30 Uhr](docs/screenshots/zeitplaner.png)](docs/screenshots/zeitplaner.png) | [![Auto-Fight mit Moduswahl, Spionageintervallen, Mindestgewinn und Schiffslimits](docs/screenshots/auto-fight.png)](docs/screenshots/auto-fight.png) |
+| Für jeden Wochentag festlegen, wann Angriffe starten dürfen und wann alle Flotten zurück sein sollen. | Zielmodus wählen und festlegen, wie aktuell ein Spionagebericht sein muss und welche Verluste zulässig sind. |
 
 ## Entwicklung / Build aus dem Code
 

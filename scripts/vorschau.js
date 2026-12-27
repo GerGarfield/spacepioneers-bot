@@ -8,7 +8,7 @@ const root = path.join(__dirname, '../public');
 const host = process.argv[2] || '127.0.0.1';
 const start = Date.now();
 const namen = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'];
-const keys = ['sys_42_11:6','sys_36_12:1','sys_38_5:5','sys_41_18:9','sys_28_11:5'];
+const keys = namen.map((_,i) => `sys_${i+1}_1:1`);
 const planeten = namen.map((name,i) => ({
   key:keys[i], name, sysId:keys[i].split(':')[0], position:Number(keys[i].split(':')[1]),
   resourcen:{metall:[125341,83511,47220,68125,21940][i],kristall:87124-i*14632,tritium:49800-i*8456},
@@ -31,7 +31,7 @@ const config={...standard,autoFightModus:'auto',angreifen:true,bauen:true,forsch
 const bot={gestoppt:false,pausiert:false,letzterLauf:start-12000};
 const konto={id:'demo',name:'Kommandant',punkte:36184,verbunden:true,bot};
 const flotten=[{zweck:'Angriff',startPlanetKey:keys[0],zielSys:'sys_42_10',zielPos:1,schiffe:{zerstoerer:17,grosser_frachter:3},abflug:start-300000,ankunft:start+2549000},
-  {zweck:'Transport',startPlanetKey:keys[1],zielPlanetKey:keys[2],zielSys:'sys_38_5',zielPos:5,schiffe:{grosser_frachter:5},abflug:start-620000,ankunft:start+1650000}];
+  {zweck:'Transport',startPlanetKey:keys[1],zielPlanetKey:keys[2],zielSys:planeten[2].sysId,zielPos:planeten[2].position,schiffe:{grosser_frachter:5},abflug:start-620000,ankunft:start+1650000}];
 const sp={spielerName:konto.name,klasse:'krieger',punkte:konto.punkte,aktiverPlanet:keys[0],planeten,forschung,flotten,credits:12500,bedrohungen:{}};
 const fluege=flotten.concat(Array.from({length:92},(_,i)=>({...flotten[i%2],zweck:['Spionage','Angriff','Rückflug','Transport'][i%4],abflug:start-i*6200000-3300000,ankunft:start-i*6200000-300000})));
 const spieler=[{name:konto.name,besitzer:'demo',planeten:planeten.map(p=>({sysKey:p.sysId,pos:p.position,name:p.name}))},
