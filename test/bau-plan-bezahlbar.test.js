@@ -46,6 +46,7 @@ function mockBot({ bauPlan, planeten, alphaZiel }) {
       aktualisiere: () => {},
       gebaeudeKosten: () => Object.assign({}, KOSTEN),
       energie: () => ({ faktor: 1.2 }),
+      energieNachBau: () => ({ erzeugung:120, verbrauch:100, faktor:1 }),
       stundenProduktion: () => ({ metall: 100, kristall: 10, tritium: 1 })
     },
     berichte: { addNeu: () => [] },

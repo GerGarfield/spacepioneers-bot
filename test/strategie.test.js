@@ -16,6 +16,7 @@ function szene() {
   const sp = { aktiverPlanet:start, forschung:{navigationstechnik:5},planeten:{[start]:p,[ziel]:{name:'Alpha',
     ressourcen:{metall:100,kristall:300,tritium:500},gebaeude:{}}} };
   const api = { schiffDaten:()=>({grosser_frachter:{kosten:{metall:7000,kristall:3000}}}),
+    energieNachBau:()=>({erzeugung:120,verbrauch:100,faktor:1}),
     gebaeudeDaten:()=>({metallmine:{},kristallmine:{}}),gebaeudeKosten:()=>({metall:500,kristall:600,tritium:50}),
     mehrProduktion:(pk,k)=>k==='metallmine'?50:100, schiffMaxBaubar:()=>4,schiffKosten:()=>({metall:1000}),
     dist:()=>1, ladekapazitaet:()=>25000,transportKosten:()=>({tritium:30,flugzeit:120}),flugzeit:()=>({tritium:5,flugzeit:120}) };

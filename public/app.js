@@ -461,7 +461,7 @@ const CONFIG_SECTIONS = [
   ] },
   { id: 'minen', icon: '⚡', titel: '⚡ Minen & Energie', felder: [
     ['minenOptimierung', 'Minen-Optimierung (Defizit → Leistung runter)', 'bool'],
-    ['autoKraftwerke', 'Auto-Kraftwerk (bei bleibendem Defizit)', 'bool']
+    ['autoKraftwerke', 'Kraftwerk vor Minenausbau bei fehlender Energie', 'bool']
   ] },
   { id: 'kolonisation', icon: '🛸', titel: '🛸 Kolonisation', felder: [
     ['kolonisation', 'Auto-Kolonisation (nächste freie Position)', 'bool']
@@ -1091,7 +1091,7 @@ function zeigePlanungGebaeude() {
                <input type="number" data-bp-bis="${esc(g.key)}" value="${geplant ? geplant.bis : Math.max(1, g.stufe + 5)}" min="${g.stufe + 1}" max="${g.max || 30}" style="width:58px">
              </span>`;
         return `<tr>
-          <td>${g.icon} ${esc(g.name)} ${gesperrt}</td>
+          <td>${g.icon} ${esc(g.name)} ${gesperrt}${g.energieDanach&&!maxOk?`<div class="klein-text" style="color:var(--${g.energieDanach.faktor<1?'rot':'gruen'})">⚡ Nach Ausbau bei 100 %: ${fmt(g.energieDanach.erzeugung-g.energieDanach.verbrauch)} frei</div>`:''}</td>
           <td>${g.stufe}${g.max ? ' / ' + g.max : ''}</td>
           <td class="klein-text">${kostenStr}</td>
           <td class="klein-text">${fehlenStr}</td>

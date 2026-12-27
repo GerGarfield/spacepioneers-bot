@@ -167,6 +167,46 @@ test('Synchrone zweite Welle braucht bestätigte erste Flotte, anderen freigegeb
   assert.equal(s.bot.state.kiMission,undefined);
 });
 
+test('Minen: Warteschlange bleibt bis zur Energieversorgung erhalten, kein zweiter Baubefehl',async()=>{
+  const s=szene(), pk=s.sp.aktiverPlanet;
+  s.p.gebaeude={metallmine:10,kraftwerk:1};
+  s.p.ressourcen={metall:1e8,kristall:1e8,tritium:1e8};
+  s.p.minenLeistung={metallmine:0};
+  s.bot.config.angreifen=false;
+  const q=s.bot.state.warteschlange.gebaeude[pk]=['metallmine'];
+  await s.lauf();
+  assert.equal(g.energie(pk).faktor,1);
+  assert.ok(g.energieNachBau(pk,'metallmine').faktor<1);
+  assert.ok(g.minenOptimal(pk).aktiv);
+  assert.deepEqual(s.befehle,[]);
+  s.bot.config.autoKraftwerke=true;
+  await s.lauf();
+  assert.deepEqual(s.befehle,[{typ:'bauen',key:'kraftwerk'}]);
+  assert.deepEqual(q,['metallmine']);
+  s.p.gebaeude.kraftwerk=20;
+  await s.lauf();
+  assert.equal(s.befehle[1].key,'metallmine');
+  assert.equal(q.length,0);
+  assert.equal(s.p.minenLeistung.metallmine,0);
+});
+test('Minen: aktuelle Energie reicht, nächste Stufe erfordert Kraftwerk, auch bei optimiertem Plan',async()=>{
+  for (const optimieren of [false,true]) {
+    const s=szene(), pk=s.sp.aktiverPlanet;
+    s.p.gebaeude={tritiummine:0,kraftwerk:1};
+    s.p.ressourcen={metall:1e8,kristall:1e8,tritium:1e8};
+    Object.assign(s.bot.config,{angreifen:false,bauen:true,strategie:{optimieren},
+      bauPlan:{[pk]:[{key:'tritiummine',bis:5}]}});
+    s.bot._zustandFrisch();
+    for (let i=0;i<5 && g.energieNachBau(pk,'tritiummine').faktor>=1;i++) s.p.gebaeude.tritiummine++;
+    assert.equal(g.energie(pk).faktor,1);
+    await s.lauf();
+    assert.deepEqual(s.befehle,[]);
+    s.bot.config.autoKraftwerke=true;
+    await s.lauf();
+    assert.deepEqual(s.befehle,[{typ:'bauen',key:'kraftwerk'}]);
+  }
+});
+
 test('Wirtschaft bewertet zusätzliche Produktion mit Spielformeln ohne Level zu verändern',()=>{
   const s=szene(), pk=s.sp.aktiverPlanet;
   s.p.gebaeude={metallmine:3,kraftwerk:10};

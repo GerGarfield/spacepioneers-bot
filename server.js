@@ -154,6 +154,8 @@ function apiProxyVon(k) {
     saveflugKosten: (schiffe, dist, prozent) => g().saveflugKosten(schiffe, dist, prozent),
     forschungBauzeit: fk => g().forschungBauzeit(fk),
     energie: pk => g().energie(pk),
+    energieNachBau: (pk,key) => g().energieNachBau(pk,key),
+    minenOptimal: pk => g().minenOptimal(pk),
     stundenProduktion: pk => g().stundenProduktion(pk),
     dist: (a, s, p) => g().dist(a, s, p),
     flugzeit: (s, d, p, h) => g().flugzeit(s, d, p, h),
@@ -669,6 +671,7 @@ async function apiHandler(req, res, url) {
           if (b.klassenLimit && !b.klassenLimit.includes(sp.klasse)) continue;
           const stufe = (pl.gebaeude || {})[key] || 0;
           const eintrag = { key, name: b.name || key, icon: b.icon || '', stufe, max: b.maxLevel || null };
+          if (b.output && b.energie<0) eintrag.energieDanach=g.energieNachBau(pk,key);
           if (b.maxLevel && stufe >= b.maxLevel) { gebaeude.push(eintrag); continue; }
           let gesperrt = null;
           for (const v of b.voraussetzungen || []) {

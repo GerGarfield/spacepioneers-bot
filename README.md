@@ -195,9 +195,9 @@ Pro Durchlauf startet höchstens ein Sammelflug. Der Bot hält mindestens einen 
 |---|---|---|
 | 🛰 Auto-Spionage | an | 3 Sonden → nächster unausgespähter NPC-4 (24-h-Cooldown, max. 1 Start/Lauf) |
 | ⛓ Warteschlangen | — | Forschung → Gebäude → Schiffe → Verteidigung, je 1 Auftrag pro Platz/Lauf |
-| ⚡ Minen-Optimierung | an | Energie-Defizit → Minenleistung in 10er-Schritten senken (zurück auf 100 %, wenn genug da) |
+| ⚡ Minen-Optimierung | an | Die Leistungsregelung drosselt bei Bedarf. Unabhängig davon prüft der Bot vor jeder Minenstufe den Energiebedarf aller Minen bei 100 % Leistung. |
 | 🛡 Auto-Verteidigung | an | Unter Minimum (Default 10× Flak) → Ladung (5×) bauen, max. 1/Lauf |
-| 🏭 Auto-Kraftwerke | an | Defizit bleibt → Kraftwerk bauen (nur bei freiem Bauplatz) |
+| 🏭 Auto-Kraftwerke | an | Bei prognostiziertem Defizit zuerst ein bezahlbares Kraftwerk bauen. Ohne Freigabe wartet die Mine. Einträge in der Warteschlange bleiben erhalten. |
 | 🛰 Auto-Sonden | an | Unter Zielbestand die bezahlbare Fehlmenge in einer freien Werft nachbauen |
 | 💹 Auto-Verkauf | aus | Überschuss über Schwelle → an Handelsposten (1 Transaktion/Lauf, min. 1000) |
 | 🛸 Auto-Kolonisation | aus | Nächste freie Universums-Position (Koloniesschiff + Flugzeit-Check) |
