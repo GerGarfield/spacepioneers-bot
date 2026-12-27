@@ -45,6 +45,32 @@ function szene(config = {}) {
     tick(sek) { jetzt = impact + sek * 1000; return bot.notfallTick(); } };
 }
 
+test('Verteidigen nur mit passender frischer Aufklärung und ohne simulierte Verluste',async()=>{
+  for (const fall of ['halten','verlust','unbekannt']) {
+    const n=szene({strategie:{schutz:'simulation'}});
+    n.angriff.schiffe={jaeger:1};n.angriff.startPlanetKey='sys_3_1:1';
+    n.bot.berichte.hole=()=>fall==='unbekannt'?[]:[{zielSys:'sys_3_1',zielPos:1,zielBesitzer:'test',
+      zeit:impact-40000,bericht:{forschung:{}}}];
+    n.bot.api.angriffsTypen=()=>['jaeger'];
+    n.bot.api.simulieren=()=>({ok:true,durchlaeufe:100,quoten:{verteidiger:1},wertVerlustVerteidiger:{metall:fall==='verlust'?50:0}});
+    await n.tick(-33);
+    assert.equal(n.befehle.length,fall==='halten'?0:1);
+  }
+});
+
+test('Stationierung nur an eigenen unbedrohten Zielplaneten, bei Gefahr Saveflug',async()=>{
+  for (const gefahr of [true,false]) {
+    const n=szene({strategie:{schutz:'station',station:ziel}});
+    n.bot.api.flugzeit=()=>({flugzeit:20,tritium:5});
+    if (gefahr) n.flotten.push({...n.angriff,id:'b',zielPlanetKey:ziel,ankunft:impact+100000});
+    await n.tick(-33);
+    await n.tick(-32);
+    assert.equal(n.befehle.length,1);
+    assert.equal(n.befehle[0].typ,gefahr?'saveflug':'transport');
+    if (!gefahr) assert.equal(n.befehle[0].daten.modus,'stationieren');
+  }
+});
+
 test('Start vor -30 s, keine Doppelstarts, Rückruf exakt ab +180 s nach Neustart', async () => {
   const n = szene();
   await n.tick(-34);

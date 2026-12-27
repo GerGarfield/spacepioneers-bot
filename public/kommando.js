@@ -2,6 +2,7 @@
 (() => {
   const seiten = {
     zentrale: ['Übersicht', 'imperium', 'fluege'],
+    strategie: ['Strategie & Bilanz','imperium','schutz','@transport','@angriff'],
     konten: ['Konten', '@zugang'],
     planung: ['Aufbau', 'warteschlange', '@gebaeude', '@forschung', '@minen'],
     warteschlange: ['Warteschlange', 'planung', '@schiffe', '@verteidigung'],
@@ -72,7 +73,7 @@
     const total = k => fmt(s.planeten.reduce((n, p) => n + p.resourcen[k], 0));
     $('#ueberblick').innerHTML = zahl('Planeten', s.planeten.length, 'imperium') + zahl('Metall', total('metall'), 'imperium') +
       zahl('Kristall', total('kristall'), 'imperium') + zahl('Tritium', total('tritium'), 'imperium') +
-      zahl('Flottenplätze', `${s.flotten.length} / ${s.forschung?.navigationstechnik || 0}`, 'fluege');
+      zahl('Flottenplätze', `${s.flotten.filter(f=>!f.zweck.startsWith('spionage')).length} / ${s.forschung?.navigationstechnik || 0}`, 'fluege');
   };
   window.kommandoStatus = s => {
     zeigeSondenStand(s);
@@ -105,7 +106,7 @@
     if (seite === 'schutz') {
       const ab = (s.abfang || []).map(a => `<tr><td>${esc(a.besitzer)} · ${esc(a.key)}</td><td>${esc(a.ziel)}</td>
         <td>${fmtZeit(a.heim)}</td><td>${esc(a.start || '–')} · ${a.abflug ? fmtZeit(a.abflug) : '–'}</td>
-        <td>${fmtZeit(a.heim + c.kiAbfangSek * 1000)}</td><td>${esc(a.text)}</td></tr>`);
+        <td>${fmtZeit((a.letzteHeimkehr || a.heim) + c.kiAbfangSek * 1000)}</td><td>${a.wellen ? a.wellen+' Wellen · ' : ''}${esc(a.text)}</td></tr>`);
       $('#schutz-stand').innerHTML = '<div class="kennzahlen">' + zahl('Notfall-Saveflug', schutz, '@savefluege') +
         zahl('Vorlauf', `${c.saveVorlaufSekunden} s`, '@savefluege') + zahl('Rückruf danach', `${c.saveRueckrufMinuten} min`, '@savefluege') +
         zahl('Nachtfenster', fenster, 'zeitplaner') + '</div><div class="panel"><h3>Bedrohungen und Rückrufe</h3>' +
@@ -125,7 +126,9 @@
     if (window._status) window.kommandoStatus(window._status);
     try {
       const aktuell = () => nr === abruf && (!konto || konto === aktivesKontoId);
-      if (seite === 'imperium' || seite === 'fluege') {
+      if (seite === 'strategie') {
+        await window.strategieLaden(aktuell);
+      } else if (seite === 'imperium' || seite === 'fluege') {
         const [s, k] = await Promise.all([api('/api/spielstand?' + (seite === 'fluege' ? 'fremd=1' : 'imperium=1')), katalogLade()]);
         if (!aktuell()) return;
         sp = s; kat = k;
@@ -218,7 +221,7 @@
     const liste = (sp.flotten || []).slice().sort((a,b) => a.ankunft - b.ankunft);
     const plaetze = sp.forschung?.navigationstechnik || 0;
     $('#flug-zahlen').innerHTML = zahl('Unterwegs', liste.length, 'aktivitaet') +
-      zahl('Freie Plätze', Math.max(0, plaetze-liste.length), 'imperium') +
+      zahl('Freie Plätze', Math.max(0, plaetze-liste.filter(f=>!f.zweck.startsWith('spionage')).length), 'imperium') +
       zahl('Schiffe im Flug', fmt(liste.reduce((a,f) => a+summe(f.schiffe),0)), 'imperium') +
       zahl('Nächste Ankunft', liste.length ? uhr(liste[0].ankunft) : '–', 'fluege');
     $('#flug-live').innerHTML = liste.length ? tabelle(['Mission','Start','Ziel','Schiffe','Ankunft','Restzeit'], liste.map(f =>

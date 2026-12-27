@@ -151,3 +151,11 @@ table.daten tr:hover td { background:var(--panel-hell) }
   .panel { padding:12px }
   .bereich-kopf h1 { font-size:21px }
 }
+#seite-strategie .steuerleiste { flex-wrap:wrap; margin:12px 0; gap:8px }
+#seite-strategie .check-zeile { display:flex; align-items:center; gap:10px; margin:14px 0 }
+#seite-strategie input[type=checkbox] { width:18px; height:18px; flex:none }
+.strategie-zeile { display:grid; grid-template-columns:1fr 1.2fr 0.8fr 0.8fr; gap:10px; align-items:center; margin:10px 0 }
+.strategie-zeile>* { min-width:0 }
+.strategie-zeile input { width:100%; min-width:0 }
+.strategie-speichern { position:sticky; bottom:10px; z-index:2; padding:10px; background:var(--panel,#152638); border-radius:8px }
+@media(max-width:850px) { .strategie-zeile { grid-template-columns:1fr 1fr } }

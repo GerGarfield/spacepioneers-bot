@@ -29,7 +29,11 @@ const PUBLIC = path.join(__dirname, 'public');
 /* ---------- Konfiguration (Standard je Account) ---------- */
 const transport = require('./lib/transport');
 const fremdfluege = require('./lib/fremdfluege');
+const strategie = require('./lib/strategie');
+const chronik = require('./lib/chronik');
+const wirtschaft = require('./lib/wirtschaft');
 const CONFIG_DEFAULTS = {
+  strategie: strategie.standard,
   transport: transport.standard,
   ...kampfConfig.standard,
   ...notfall.STANDARD,
@@ -112,7 +116,13 @@ function kontoNeu(info) {
   };
   /* Nach jeder (Neu-)Verbindung: offene Bot-Fortsetzungen nachholen, die vor dem
      Update-Neustart wegen fehlender Verbindung nicht möglich waren */
-  k.client.onVerbindung = verb => { if (verb) fortsetzeNachUpdate(); };
+  k.client.onVerbindung = verb => {
+    if (verb) fortsetzeNachUpdate();
+    else if (!k.client._gestoppt && Date.now()-(k.trennung || 0)>300000) {
+      k.trennung = Date.now();
+      chronik.sende(k,'Verbindung zum Spiel unterbrochen.');
+    }
+  };
   return k;
 }
 
@@ -129,7 +139,9 @@ function apiProxyVon(k) {
     gebaeudeBauzeit: (bk, p) => g().gebaeudeBauzeit(bk, p),
     gebaeudeKostenBei: (bk, p, l) => g().gebaeudeKostenBei(bk, p, l),
     gebaeudeBauzeitBei: (bk, p, l) => g().gebaeudeBauzeitBei(bk, p, l),
-    forschungKosten: fk => g().forschungKosten(fk),
+    forschungKosten: (fk,pk) => g().forschungKosten(fk,pk),
+    gebaeudeDaten: () => g().gebaeudeDaten(),
+    mehrProduktion: (pk,key) => g().mehrProduktion(pk,key),
     forschungDaten: () => g().forschungDaten(),
     schiffDaten: () => g().schiffDaten(),
     schiffKosten: (sk, menge) => g().schiffKosten(sk, menge),
@@ -166,6 +178,7 @@ function botErstellen(k) {
 
 /* ---------- Zustand eines Kontos verarbeiten ---------- */
 function zustandBehandeln(k, m, typ) {
+  k.letztesPaket = Date.now();
   try {
     apiVon(k).aktualisiere({
       aktuellerSpieler: k.client.ich ? k.client.ich.spielerId : null,
@@ -179,6 +192,7 @@ function zustandBehandeln(k, m, typ) {
     }
     if (k.bot) k.bot.notfallTick();
     if (sp) k.flugbuch.erfasse(id, m.flotten);
+    if (sp) chronik.erfasse(k,apiVon(k),m,sp,typ);
   } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
 }
 
@@ -433,6 +447,44 @@ async function apiHandler(req, res, url) {
 
   const k0 = kontoVon(url);
 
+  if (p === '/api/strategie') {
+    if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
+    const g = apiVon(k0), sp = k0.client.zustand?.spieler?.[k0.client.ich?.spielerId];
+    if (methode==='POST') {
+      const b = await leseBody(req);
+      const fehler = strategie.pruefe(b,sp,g);
+      if (fehler) return json(res,400,{fehler});
+      if (b.telegram && !chronik.token(k0.id)) return json(res,400,{fehler:'Telegram-Token fehlt auf dem Server.'});
+      const aktivieren = b.telegram && (!k0.config.strategie.telegram || b.chat!==k0.config.strategie.chat);
+      if (b.entwicklung && b.kolonien.some(x=>x.planet==='neu') &&
+          (!k0.config.strategie.entwicklung || !k0.config.strategie.kolonien.some(x=>x.planet==='neu')))
+        k0.config.kolonieBasis = Object.keys(sp.planeten);
+      k0.config.strategie = b;
+      k0.sStore.saveConfig(k0.config);
+      if (k0.bot) k0.bot.config = { ...k0.bot.config, strategie:b, kolonieBasis:k0.config.kolonieBasis };
+      if (aktivieren) chronik.sende(k0,'Benachrichtigungen aktiviert.');
+      return json(res,200,{ok:true});
+    }
+    const d = chronik.lade(k0), bot = k0.bot, c = k0.config.strategie;
+    const ausbau = [], engpaesse = [];
+    if (bot && sp) {
+      for (const [pk,pl] of Object.entries(sp.planeten)) {
+        const x = wirtschaft.ausbau(bot,pk);
+        if (x.key) ausbau.push({ planet:pl.name, key:x.key, stunden:x.stunden });
+        if (g.energie(pk)?.faktor<1) engpaesse.push(`${pl.name}: Energiemangel · Kraftwerk prüfen`);
+      }
+      if (bot.sondenStatus?.amBoden < bot.config.sondenProZiel) engpaesse.push('Sondenbestand für den nächsten Scan prüfen.');
+      if (bot._freieFlottenplaetze(sp)<=strategie.reserve(bot,'Kampf')) engpaesse.push('Flottenplätze knapp · Rückflüge oder Navigationstechnik prüfen.');
+      if (bot.config.transport?.aktiv) for (const e of bot.transportStand || []) engpaesse.push(`${e.name}: ${e.text}`);
+    }
+    return json(res,200,{ konto:k0.id, config:c, profil:strategie.profil(c), ...chronik.auswertung(d,k0.client.jetzt()),
+      punkte:d.punkte.slice(-168), vergleich:Object.values(konten).map(k=>chronik.vergleich(k,apiVon(k))),
+      historie:bot?.state.abfangHistorie || [], entscheidungen:(bot?.state.entscheidungen || []).slice().reverse(),
+      ausbau, engpaesse, bedarf:bot && sp && bot.config.transport?.aktiv ? wirtschaft.bedarf(bot) : null,
+      sicherung:k0.sicherung, telegram:k0.telegramStatus || (chronik.token(k0.id)?'Token eingerichtet':'Token fehlt'),
+      planeten:Object.entries(sp?.planeten || {}).map(([key,p])=>({key,name:p.name})) });
+  }
+
   if (methode === 'GET' && p === '/api/status') {
     const k = k0;
     if (!k) return json(res, 200, { leer: true, konten: [], anzahl: 0 });
@@ -458,7 +510,8 @@ async function apiHandler(req, res, url) {
       transportStatus: k.config.transport?.aktiv ? k.bot?.transportStatus : null,
       transportStand: k.config.transport?.aktiv ? k.bot?.transportStand || [] : [],
       abfang: k.config.kiAbfang ? (k.bot?.state.abfang || []).filter(a => a.ich === k.client.ich?.spielerId && a.heim > k.client.jetzt())
-        .map(({ key, ziel, besitzer, heim, text, abflug, start }) => ({ key, ziel, besitzer, heim, text, abflug, start })) : [],
+        .map(({ key, ziel, besitzer, heim, text, abflug, start, wellen, letzteHeimkehr }) =>
+          ({ key, ziel, besitzer, heim, text, abflug, start, wellen, letzteHeimkehr })) : [],
       berichte: k.berichte.anzahl(),
       config: configOffen(k),
       konten: Object.values(konten).map(kontoStatus),
@@ -1196,7 +1249,7 @@ async function apiHandler(req, res, url) {
           return json(res, 400, { fehler: 'Ungültige Zielstufe im Forschungsplan.' });
         }
       }
-      for (const kk in CONFIG_DEFAULTS) if (kk !== 'zugang' && b[kk] !== undefined) k0.config[kk] = b[kk];
+      for (const kk in CONFIG_DEFAULTS) if (!['zugang','strategie'].includes(kk) && b[kk] !== undefined) k0.config[kk] = b[kk];
       k0.sStore.saveConfig(k0.config);
       if (k0.bot) k0.bot.config = Object.assign({}, k0.bot.config, k0.config);
       log.info('Konfiguration aktualisiert');
@@ -1306,6 +1359,11 @@ async function autoUpdatePruefe() {
     }
   } catch (e) { /* offline o. ä. — beim nächsten Versuch wieder */ }
 }
+setInterval(() => {
+  for (const k of Object.values(konten)) {
+    try { chronik.wartung(k); } catch { log.fehler('Wartung fehlgeschlagen: '+k.id); }
+  }
+},60000);
 setInterval(() => { autoUpdatePruefe().catch(() => {}); }, 30 * 60 * 1000);
 setTimeout(() => { autoUpdatePruefe().catch(() => {}); }, 90 * 1000);
 

@@ -44,6 +44,7 @@
   <div class="profil"><span id="spieler-info" class="spieler-info"></span><span id="bot-status" class="bot-status"></span></div>
   <div class="seitenkopf">Kommando</div>
   <button class="nav-knopf aktiv" data-seite="zentrale">Übersicht</button>
+  <button class="nav-knopf" data-seite="strategie">Strategie &amp; Bilanz</button>
   <button class="nav-knopf" data-seite="planung">Aufbau<span data-licht="bauen"></span></button>
   <button class="nav-knopf" data-seite="warteschlange">Warteschlange</button>
   <button class="nav-knopf" data-seite="schutz">Defender<span data-licht="savefluege"></span></button>
@@ -67,6 +68,10 @@
 
 <main>
   <div id="bedrohung-banner" class="bedrohung-banner" role="alert" style="display:none"></div>
+  <section id="seite-strategie" class="seite">
+    <div class="steuerleiste" id="strategie-tabs"></div>
+    <div id="strategie-inhalt"></div>
+  </section>
   <div class="bereich-kopf"><h1 id="bereich-titel">Übersicht</h1><div id="bereich-links"></div></div>
   <section id="seite-konten" class="seite">
     <div class="panel konten-panel">
@@ -493,6 +498,7 @@
 <script src="zeitplaner.js"></script>
 <script src="angriffsplan.js"></script>
 <script src="update.js"></script>
+<script src="strategie.js"></script>
 <script src="kommando.js"></script>
 </body>
 </html>

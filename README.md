@@ -5,6 +5,8 @@ mit spacepioneers.net (keine Browser-Automation) und nutzt die **echten Spiel-Fo
 (data/formeln/kampf.js vom Server, täglich frisch geladen) für Kosten, Bauzeiten,
 Flugzeiten und die Kampf-Simulation.
 
+[Windows-Download](https://github.com/GerGarfield/spacepioneers-bot/releases/latest) · [Strategie & Bilanz](#strategie--bilanz) · [Telegram](#telegram-einrichten) · [Automatik-Regeln](#automatik-regeln)
+
 ## ⬇ Download & Start (Windows)
 
 1. Neuesten [Release](https://github.com/GerGarfield/spacepioneers-bot/releases/latest) öffnen
@@ -25,12 +27,82 @@ dem Update selbstständig fortgesetzt.
 cd spacepioneers-bot
 npm install
 npm start     # Entwicklung (Node.js ≥ 18 nötig)
+node --test test/*.test.js  # Regressionstests mit lokalen Spieldaten
+node scripts/vorschau.js    # Nur Beispieldaten, http://127.0.0.1:8799
 npm run exe   # NEBULA-KOMMANDO.exe bauen (pkg)
 ```
 
 Jeder Push auf `main` baut automatisch eine neue .exe und veröffentlicht sie als
 GitHub-Release (`.github/workflows/build.yml`). Der Versionvergleich läuft über den
 Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
+
+## Strategie & Bilanz
+
+Nach dem Start links **Strategie & Bilanz** öffnen oder lokal [direkt aufrufen](http://127.0.0.1:8787/#strategie).
+Oben das Konto wählen, die gewünschten Optionen in den Reitern einstellen und **Strategie speichern** drücken.
+Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **Standard** aktiv; neue Flug-, Bau- und Benachrichtigungsoptionen sind ausgeschaltet.
+
+| Reiter | Einstellungen und Auswertung |
+|---|---|
+| **Bilanz** | Kontenvergleich, Punkte und Rangentwicklung, Flottenwert, Feuerkraft, Flottenauslastung, Produktion pro Stunde und Tag, Raid-Bilanz und Engpässe. |
+| **Wirtschaft** | Bedarfslieferungen, wirtschaftliche Reihenfolge der ausgewählten Gebäude, individuelle Kolonieziele und Vorlagen für künftige Planeten. |
+| **Flotte & Schutz** | Wunschflotte, Platzreservierungen, ertragsorientierte Zielwahl, synchrones Abfangen, Kampf-Recycling und Notfallstrategie. |
+| **Profile & Woche** | Grundprofil und ein Zeitfenster je Wochentag, auch über Mitternacht. |
+| **KI-Beobachtung** | Beobachtete Angriffszeiten, eigene Scans, durchschnittlicher Ertrag je Ziel, geschätzte Lagerfüllung und abgeschlossene Abfangversuche. |
+| **Protokoll & Wartung** | Letzte Entscheidungen, automatische Verbindungs- und Laufüberwachung, Sicherungen und Telegram. |
+
+### Beispiel: Forschung mit Lieferungen finanzieren
+
+1. Unter **Flüge → Rohstofftransport** das Forschungsziel als Zielplanet wählen, Lieferplaneten markieren, Reserven und Intervall festlegen und den Transport aktivieren.
+2. Unter **Aufbau → Forschung** die gewünschte Technologie und Zielstufe wählen oder einen Forschungsauftrag vormerken.
+3. Unter **Strategie & Bilanz → Wirtschaft** den Liefermodus **Nur Forschung** wählen und speichern.
+
+Fehlen z. B. 150.000 Metall und 50.000 Kristall und sind bereits 40.000 Metall im Anflug, werden höchstens 110.000 Metall und 50.000 Kristall nachgefordert. Der Bot vergleicht den Treibstoff je gelieferter Einheit. Für die letzte Restmenge darf er die Mindestladung unterschreiten. Vor der Forschung wechselt er auf den Zielplaneten und prüft Labor und Rohstoffe. **Bau vor Forschung** bedient zuerst einen offenen Gebäudeauftrag. **Normaler Transport** liefert wieder Überschüsse.
+
+### Ausbau und Wunschflotte
+
+- **Ausbauplaner:** Vergleicht die Kosten der nächsten Stufe mit der zusätzlichen Stundenproduktion inklusive Energieeffekt. Der kürzeste Rückzahlungszeitraum gewinnt. Gebäude ohne direkten Mehrertrag folgen in Planreihenfolge. Die explizite Bauwarteschlange hat Vorrang.
+- **Kolonien:** Auto-Bau und Kolonieentwicklung einschalten. Zielstufen je Planet eintragen. **Künftige Kolonien** gilt nur für Planeten, die nach Aktivierung hinzukommen und keinen eigenen Plan haben.
+- **Wunschflotte:** Planet, Schiffstyp und Zielbestand hinzufügen. Eigene Schiffe im Flug zählen zum Heimat- bzw. Stationierungsplaneten. Die Werft muss frei sein. Bauvoraussetzungen, Rohstoffe und laufende Aufträge werden geprüft. Bei aktivem Sondennachschub verwaltet dieser die Sonden.
+
+### Flotten und Verteidigung
+
+- **Platzreservierung:** Bei acht Plätzen, einer Notfallreserve und zwei reservierten Transportplätzen können Routineangriffe höchstens fünf Plätze belegen. Laufende Transporte zählen gegen die Reservierung. Spionage hat ein eigenes Kontingent. Explizite Raids und manuelle Flüge bleiben eigenständig.
+- **Farmer:** Bevorzugt profitable erlaubte Ziele. Der Bot schätzt die Nachproduktion anhand zeitlich getrennter Aufklärungen und berücksichtigt Beute und Scanpausen. Ein Besitzerwechsel verwirft den bisherigen Zielwert. Reichweite, Zeitplan, Berichtspflicht und Simulation bleiben maßgeblich.
+- **KI-Abfangen:** Rückkehrer derselben KI am selben Planeten innerhalb von 30 Sekunden können gemeinsam berücksichtigt werden. Mit aktiviertem Zweitflug plant der Bot von einem weiteren freigegebenen Startplaneten eine Ankunft etwa eine Sekunde nach der ersten Welle. Dafür müssen die erste Flotte eindeutig sichtbar, der Bericht aktuell und die zweite Simulation erfolgreich sein. Beide Starts unterliegen den Flottenlimits.
+- **Kampf-Recycling:** Nur für bestätigte automatische Angriffe. Der Bot prüft freie Recycler, Reichweite, Treibstoff, Zeitfenster und den eingestellten Nachlauf. Ist kein rechtzeitiger Start möglich, entfällt der Flug. Ein tatsächliches Trümmerfeld ist vor dem Kampf nicht garantiert.
+- **Notfallstrategie:** Standard ist der Saveflug. Im Simulationsmodus darf die Flotte nur bei einer einzelnen Welle, frischen passenden Spionagedaten und 100 verlustfreien Verteidigungssiegen bleiben. Sonst versucht der Bot die Rettung. Bei **Stationieren** bleiben die Schiffe auf dem ausgewählten unbedrohten eigenen Planeten; wenn das nicht möglich ist, versucht der Bot einen Saveflug.
+
+### Profile und Wochenplan
+
+Profile können laufende Automatikmodule einschränken, aber keine ausgeschalteten Module einschalten. Es gilt die lokale Serverzeit. Identische Start- und Endzeiten bedeuten einen ganzen Tag. Außerhalb des Fensters gilt das Grundprofil. Bestehende Zeit- und Schutzregeln gelten zusätzlich.
+
+| Profil | Erlaubte Routineaktionen |
+|---|---|
+| Standard | Alle aktivierten Module |
+| Wirtschaft | Aufbau, Forschung, Handel, Lieferungen, Kolonisation, Flottenbau, Recycling |
+| Krieg | Kampf, Flottenbau, Recycling, Lieferungen |
+| Farming | Kampf, Lieferungen, Recycling |
+| Nacht | Aufbau, Forschung, Warteschlangen, Flottenbau |
+| Urlaub | Keine Routineaktionen. Kein Urlaubsmodus im Spiel. |
+
+Notfallschutz, Nacht-Saveflug und separat geplante Raids laufen unabhängig vom Profil. Bereits gestartete Aufträge werden nicht abgebrochen.
+
+### Daten und Wartung
+
+Die Bilanz zeigt die letzten 60 Minuten, 24 Stunden und sieben Tage. Beute und Bonus stammen aus Kampfberichten, Verluste werden zu Grundkosten bewertet. Angriffstreibstoff zählt zum Startzeitpunkt. Unbeobachtete Starts können fehlen; die Anzeige nennt Berichte ohne zugeordneten Flugkostenbeleg. Der Rang bezieht sich auf die zuletzt gemeinsam gemeldeten Spieler. Fehlende Daten erscheinen als Strich. Die Tagesproduktion ist eine Hochrechnung.
+
+Die Chronik speichert bis zu 6.000 Ereignisse für maximal 31 Tage. Rohberichte und verdichtete Statistiken sind getrennt. Der Wächter erneuert bei ausbleibenden Spieldaten die Verbindung und startet ausgefallene Timer erneut. Ein gestoppter oder pausierter Bot wird nicht gestartet.
+
+**Tägliche Sicherung:** Unter `daten/<Konto>/sicherungen/` bleiben die letzten 14 Tagesstände mit Konfiguration, Plänen, Flugbuch und Statistiken erhalten. Zugangsdaten, Telegram-Token und Sitzungs-Cookies werden nicht in die Sicherung übernommen.
+
+### Telegram einrichten
+
+1. Über **@BotFather** einen Bot erstellen und den Chat mit dem Bot starten.
+2. Auf dem Server das Token als Umgebungsvariable pro Konto hinterlegen, z. B. `NEBULA_TELEGRAM_KONTO_1`. Die benötigte Variable steht im Reiter **Protokoll & Wartung**. Danach die EXE mit dieser Umgebung neu starten.
+3. Die numerische Chat-ID eintragen, Telegram aktivieren und speichern. Der Bot sendet eine Bestätigung. Das Token wird weder ins Webformular eingegeben noch über die API ausgegeben.
+
+Meldungen umfassen eingehende Angriffe, Kampfresultate, Verluste und Verbindungsabbrüche.
 
 ## Funktionen
 
@@ -53,7 +125,7 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 | **Log** | Alle Aktionen live im Terminal |
 | **Einstellungen** | Alle Automatik-Schalter inkl. Verteidigungs-Regel, Sonden-Zielbestand, Verkaufschwellen · **Bot-Update (GitHub)** |
 
-## Automatik-Regeln (wie vereinbart)
+## Automatik-Regeln
 
 - **Transportprüfung**: Fällige Lieferungen haben Vorrang vor neuen Routineangriffen und Recycling. Sonden nutzen separate Plätze. Eine Flottenreserve bleibt frei. Die Transportseite nennt je Quelle den Wartegrund. Nach eindeutiger Ablehnung wird frühestens nach zwei Minuten erneut geprüft, bei unklarer Bestätigung erst nach dem eingestellten Intervall.
 
@@ -71,8 +143,8 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 - **Nachtruhe:** Zeitplaner und Saveflüge aktivieren, Start und Rückkehr einstellen. Ein Sammel-Saveflug pro Konto und Nacht sichert alle verfügbaren Schiffe auf Planeten mit genug Tritium. Das Spiel übernimmt die Rückkehr (21:00–04:30 = 450 Minuten). Bei verspätetem Start wird die Restzeit auf 10 Minuten abgerundet, unter 60 Minuten entfällt der Start. Laufende Sammelflüge zählen bereits für die Nacht. Übersprungene Planeten stehen im Zeitplaner und im Log.
 - **Einstellungen → Saveflüge:** Notfallstart standardmäßig spätestens 30 Sekunden vor dem Einschlag (3 Sekunden Vorlauf für Wechsel und Netz), Rückruf 3 Minuten **nach dem Einschlag**. Der Rückflug dauert nochmals so lange wie der bisherige Hinflug. Bei nahen Wellen verschiebt sich der Rückruf. Voraussetzung: laufender, verbundener Bot, freier Platz und bezahlbare Route. Spät erkannte Angriffe lösen sofort einen Versuch aus.
 - **Warnungen:** Oben auf jeder Seite stehen Zielplanet, Angreifer, Ankunft, Restzeit und Schutzstatus. Zusätzlich sind betroffene Planetenkarten markiert. Spionage löst keinen Saveflug aus. Unter Einstellungen → Saveflüge gibt es eine lokale Vorschau.
-- Forschung nur **Waffensystem / Schildsysteme / Materialforschung**, nur wenn Labor frei, nie Abbrechen
-- Bau: max. 1 Bezahlbares pro Kolonie pro Lauf; Alpha nur Werft/Produktionsanlage (Ziel Lv. 6)
+- Forschung: niedrigste freigegebene Stufe zuerst, individuelle Ziele und explizite Warteschlange beachten. Nur bei freiem Labor und ausreichenden Rohstoffen am aktiven Planeten.
+- Bau: explizite Pläne und Zielstufen haben Vorrang. Ohne Plan gelten am konfigurierten Hauptplaneten die Alpha-Ziele.
 - Meldung nur bei Beute/Aktion/Bedrohung/neuem Blocker — sonst Stille
 - Befehls-Whitelist im Client. `flugAbbrechen` ist ausschließlich intern für eindeutig zugeordnete Notfall-Hinflüge freigegeben, nicht über die allgemeine Flotten-API.
 
@@ -85,19 +157,19 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 | ⚡ Minen-Optimierung | an | Energie-Defizit → Minenleistung in 10er-Schritten senken (zurück auf 100 %, wenn genug da) |
 | 🛡 Auto-Verteidigung | an | Unter Minimum (Default 10× Flak) → Ladung (5×) bauen, max. 1/Lauf |
 | 🏭 Auto-Kraftwerke | an | Defizit bleibt → Kraftwerk bauen (nur bei freiem Bauplatz) |
-| 🛰 Auto-Sonden | an | Bestand unter Ziel (30) →charge nachbauen (nur bei freier Werft) |
+| 🛰 Auto-Sonden | an | Unter Zielbestand die bezahlbare Fehlmenge in einer freien Werft nachbauen |
 | 💹 Auto-Verkauf | aus | Überschuss über Schwelle → an Handelsposten (1 Transaktion/Lauf, min. 1000) |
 | 🛸 Auto-Kolonisation | aus | Nächste freie Universums-Position (Koloniesschiff + Flugzeit-Check) |
 
 ## Wichtige Hinweise
 
 - Der Bot ist eine **zweite Sitzung** — die Browser-Anmeldung kann dadurch abgemeldet werden (einfach neu anmelden).
-- Läuft gleichzeitig die alte OpenCode-15-Minuten-Automation, verhindert die Ziel-Exklusionsliste doppelte Angriffe.
 - Raid-Ziele: Bot-Start erfordert manuelles Starten jedes Raids (keine Auto-Schleichschleifen auf Spieler).
 
 ## Dateien
 
-- `config.json` — Einstellungen · `bot-state.json` — Gedachtnis (Exclusions, Saveflüge)
+- `daten/<Konto>/config.json` — Einstellungen · `bot-state.json` — Laufzustand und Schutzflüge
+- `daten/<Konto>/chronik.json` — Bilanz, KI-Beobachtungen und Punkte · `flugbuch.json` — beobachtete eigene Flüge
 - `berichte.json` — Kampf-/Spionageberichte · `raids.json` — Raid-Automationen
 - `session.json` — nur Sitzungs-Cookie · `bot.log` — Protokoll (rotiert ab 512 KB)
 - `lib/referenz/` — offline Fallback der Spieldaten

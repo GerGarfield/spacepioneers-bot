@@ -47,6 +47,11 @@ config.transport = require('../lib/transport').standard;
 sp.fremdfluege = [{ name: 'KI · Demo', ki: true, rueckflug: true, zweck: 'angriff-rueckflug',
   start: 'sys_1_2:3', ziel: 'sys_3_4:5', ankunft: Date.now() + 3600000 }];
 const api={
+  strategie:{konto:'demo',profil:'standard',config:require('../lib/strategie').standard,planeten,
+    zeiten:[1,24,168].map(h=>({anzahl:h,beute:10000*h,verlust:1000*h,kosten:400*h,netto:8600*h,abwehr:0,offen:0})),
+    vergleich:[{name:konto.name,punkte:123456,rang:23,differenz:1,wert:1234000,slots:5,limit:10,netto:206400,produktion:planeten[0].produktion}],
+    engpaesse:['Gamma: Energiemangel · Kraftwerk prüfen'],punkte:[{zeit:start,punkte:123456,rang:23}],
+    muster:[{name:'KI · Demo',angriffe:3,scans:6,stunden:{17:3},zuletzt:start}],ziele:[],historie:[],entscheidungen:[],ausbau:[],telegram:'Vorschau'},
   spielerziele:{konto:'demo',ziele:spieler.filter(s=>!s.ki && s.besitzer!=='demo').flatMap(s=>s.planeten.map(p=>({name:s.name,besitzer:s.besitzer,key:`${p.sysKey}:${p.pos}`})))},
   konten:{konten:[konto],aktivesKonto:'demo'},config,katalog:kat,spielstand:sp,flugbuch:{fluege},
   status:{...konto,spielerName:konto.name,aktivesKonto:'demo',config,kampfModus:'ki',bedrohungen:{},notfallfluege:[]},

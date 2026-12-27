@@ -135,6 +135,47 @@ test('Abfangen vor Einschlag: volle Anflugstärke einrechnen, Rückruf bricht de
   }
 });
 
+test('Synchrone zweite Welle braucht bestätigte erste Flotte, anderen freigegebenen Start und erneute Simulation', async t=>{
+  const s = abfangSzene();
+  const zweite='sys_1_1:7';
+  s.sp.planeten[zweite]={...structuredClone(s.p),position:7,name:'Beta'};
+  s.bot._zustandFrisch();
+  s.bot.config.strategie={...require('../lib/strategie').standard,synchron:true};
+  const starts=[s.sp.aktiverPlanet,zweite].map((planetKey,i)=>({planetKey,id:'plan'+i,aktiv:true,umkreis:20}));
+  const mocks=[t.mock.method(plan,'liste',()=>starts),t.mock.method(plan,'reifeEintraege',()=>starts),
+    t.mock.method(plan,'markiereAngegriffen',()=>{}),t.mock.method(s.bot,'_planetWechseln',async pk=>{s.sp.aktiverPlanet=pk;return true;})];
+  t.after(()=>mocks.forEach(m=>m.mock.restore()));
+  await s.bot.abfangTick();
+  s.kampf();
+  await s.bot.abfangTick();
+  s.bericht(s.sonde);
+  await s.bot.abfangTick();
+  s.zeitSetzen(s.start);
+  await s.bot.abfangTick();
+  assert.equal(s.bot.state.kiMission?.start,zweite);
+  await s.bot.abfangTick();
+  assert.equal(s.befehle.length,2);
+  s.flotten.push({besitzer:'ich',zweck:'angriff',startPlanetKey:starts[0].planetKey,zielPlanetKey:'sys_1_1:9',
+    schiffe:s.befehle[1].schiffe,abflug:s.start,ankunft:s.start+s.dauer});
+  await s.bot.abfangTick();
+  const abflug=s.bot.state.kiMission.wecker;
+  assert.ok(abflug>s.start);
+  s.zeitSetzen(abflug);
+  await s.bot.abfangTick();
+  assert.equal(s.sp.aktiverPlanet,zweite);
+  assert.deepEqual(s.befehle.map(x=>x.typ),['spionage','angriff','angriff']);
+  assert.equal(s.bot.state.kiMission,undefined);
+});
+
+test('Wirtschaft bewertet zusätzliche Produktion mit Spielformeln ohne Level zu verändern',()=>{
+  const s=szene(), pk=s.sp.aktiverPlanet;
+  s.p.gebaeude={metallmine:3,kraftwerk:10};
+  s.bot._zustandFrisch();
+  const delta=g.mehrProduktion(pk,'metallmine');
+  assert.ok(delta>0);
+  assert.equal(s.p.gebaeude.metallmine,3);
+});
+
 test('Abfangen ignoriert Spieler, Spionage und Angriffe auf fremde Planeten', async () => {
   for (const patch of [{ besitzer: 'sp_fremd' }, { zweck: 'spionage' }, { zielPlanetKey: 'sys_1_1:5' }]) {
     const s = abfangSzene();
