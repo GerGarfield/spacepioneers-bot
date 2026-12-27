@@ -221,7 +221,7 @@
       <form id="tf-hook" autocomplete="off"><div class="plus-felder">
       <label>Discord-Webhook für den Zielkanal<input type="password" autocomplete="new-password" name="url" placeholder="${j.eingerichtet?'Gespeichert · leer lassen zum Behalten':'https://discord.com/api/webhooks/…'}"></label>
       <label><input type="checkbox" name="aktiv" ${j.aktiv?'checked':''}> Automatisch alle 4 Stunden posten</label></div>
-      <p>Die Adresse wird lokal auf dem Bot-Server gespeichert. Erster Versand vier Stunden nach Aktivierung. Ohne aktuelle Daten wartet der Bot.</p>
+      <p>Die Adresse wird lokal auf dem Bot-Server gespeichert. Die erste Rangliste kommt sofort nach Aktivierung, danach alle vier Stunden. Ohne aktuelle Daten wartet der Bot.</p>
       <div class="steuerleiste"><button class="knopf knopf-cyan">Speichern</button>${j.eingerichtet?'<button type="button" class="knopf knopf-rot" id="hook-weg">Webhook löschen</button>':''}<span role="status"></span></div></form>`)+
       panel('Versandstatus',`${j.aktiv?'Aktiv':'Aus'} · ${esc(j.status || 'Noch kein Versand')}<p>Zuletzt zugestellt: ${j.letzter?fmtZeit(j.letzter):'–'} · Nächster Termin: ${j.aktiv && j.naechster?fmtZeit(j.naechster):'–'}</p>`);
     const f=$('#tf-hook');

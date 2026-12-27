@@ -48,10 +48,7 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   assert.equal(discord.einstellen(k,{aktiv:true,url},jetzt),undefined);
   assert.ok(!JSON.stringify(discord.offen(k)).includes('xxxx'));
   for (let i=1;i<=15;i++) z.universum.truemmerfelder[`sys_${i}_1:1`]={metall:(16-i)*1000,kristall:10};
-  await discord.tick(k,g,jetzt+vier-1);
-  await discord.tick(k,g,jetzt+vier);
-  assert.equal(sent.length,0);
-  client.tfStand=jetzt+vier;
+  client.tfStand=jetzt;
   await Promise.all([discord.tick(k,g,client.tfStand),discord.tick(k,g,client.tfStand)]);
   assert.equal(sent.length,1);
   const text=sent[0].daten.content;
@@ -60,13 +57,34 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   assert.ok(!text.includes(a) && !text.includes(b) && !text.includes('sys_11_1'));
   assert.deepEqual(sent[0].daten.allowed_mentions.parse,[]);
   delete k.tfDiscord;
-  await discord.tick(k,g,jetzt+vier+1);
+  discord.einstellen(k,{aktiv:true,url:''},jetzt+1);
+  assert.equal(discord.offen(k).naechster,jetzt+vier);
+  client.tfStand=jetzt+vier-1;
+  await discord.tick(k,g,client.tfStand);
   assert.equal(sent.length,1);
-  client.tfStand+=vier;
+  client.tfStand++;
   await discord.tick(k,g,client.tfStand);
   assert.equal(sent.length,2);
+  discord.einstellen(k,{aktiv:false,url:''});
+  discord.einstellen(k,{aktiv:true,url:''},client.tfStand+1);
+  await discord.tick(k,g,client.tfStand+1);
+  assert.equal(sent.length,3);
   discord.einstellen(k,{aktiv:false,url:'',loeschen:true});
   assert.equal(discord.offen(k).eingerichtet,false);
+});
+test('Discord: offener Ersttermin aus alter Version wartet nur auf frische Daten',async t=>{
+  const {k,z,g,client}=daten(t), sent=netz(t), jetzt=Date.now();
+  const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);
+  discord.einstellen(k,{aktiv:true,url},jetzt+14400000);
+  delete k.tfDiscord;
+  z.universum.truemmerfelder[a]={metall:200,kristall:10};
+  client.tfStand=jetzt-600000;
+  await discord.tick(k,g,jetzt);
+  assert.equal(sent.length,0);
+  client.tfStand=jetzt+30000;
+  await discord.tick(k,g,client.tfStand);
+  assert.equal(sent.length,1);
+  assert.equal(discord.offen(k).naechster,client.tfStand+14400000);
 });
 test('Verlegung deckt nur den Fehlbestand, berücksichtigt anfliegende Schiffe und bleibt bei Angriff gesperrt',async t=>{
   const {bot,x,z,client}=daten(t);

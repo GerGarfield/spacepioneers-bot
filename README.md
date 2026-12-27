@@ -197,7 +197,7 @@ Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung 
 
 1. In Discord im gewünschten Kanal unter **Integrationen → Webhooks** einen eigenen Webhook erstellen und dessen URL kopieren.
 2. Unter **Farming → Discord · TF Top 10** beim gewünschten Konto die URL eintragen, automatisches Posten einschalten und speichern.
-3. Nach vier Stunden und danach alle vier Stunden erscheint **eine Nachricht** mit höchstens zehn aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Ohne aktuelle Felddaten wartet der Versand.
+3. **Sofort nach Aktivierung und danach alle vier Stunden** erscheint eine Nachricht mit höchstens zehn aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Fehlen aktuelle Felddaten, beginnt der Vier-Stunden-Takt mit dem ersten Versand.
 
 Der Versandtermin übersteht Neustarts. Die Adresse bleibt lokal in `daten/<Konto>/discord-tf.json` und wird beim erneuten Öffnen nicht zurückgegeben. Ein leeres Adressfeld behält den bisherigen Webhook. **Webhook löschen** entfernt ihn. Für allgemeine Benachrichtigungen einen anderen Webhook verwenden.
 

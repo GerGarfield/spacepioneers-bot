@@ -467,6 +467,7 @@ async function apiHandler(req, res, url) {
       if (methode==='POST') {
         const fehler=tfDiscord.einstellen(k,await leseBody(req));
         if (fehler) return json(res,400,{fehler});
+        await tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten));
       }
       return json(res,200,{...basis,...tfDiscord.offen(k)});
     }
