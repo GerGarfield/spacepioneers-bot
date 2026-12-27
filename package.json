@@ -14,6 +14,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "node-forge": "^1.5.0",
     "web-push": "^4.0.0",
     "ws": "^8.18.0"
   },

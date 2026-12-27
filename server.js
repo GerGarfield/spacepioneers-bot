@@ -1399,14 +1399,20 @@ async function apiHandler(req, res, url) {
 }
 
 /* ---------- Server ---------- */
-const server = http.createServer((req, res) => {
+let heimnetz;
+function webAnfrage(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname==='/nebula-heimnetz.crt' && heimnetz?.tls.listening) {
+    res.writeHead(200,{'Content-Type':'application/x-x509-ca-cert','Cache-Control':'no-store'});
+    return res.end(heimnetz.ca.raw);
+  }
   if (url.pathname.startsWith('/api/')) {
     apiHandler(req, res, url).catch(e => { log.fehler('API: ' + e.message); json(res, 500, { fehler: e.message }); });
   } else {
     statisch(req, res, url);
   }
-});
+}
+const server = http.createServer(webAnfrage);
 
 /* Alle Schnittstellen (LAN): http://192.168.178.11:8787 bzw. http://127.0.0.1:8787 */
 const HOST = process.env.NEBULA_HOST || '0.0.0.0';
@@ -1421,6 +1427,8 @@ process.on('uncaughtException', (e) => { log.fehler('Unerwarteter Fehler: ' + ((
 process.on('unhandledRejection', (e) => { log.fehler('Unerwartete Fehlerablehnung: ' + ((e && e.message) || e)); });
 server.listen(PORT, HOST, async () => {
   log.info('Nebula-Kommando auf http://' + HOST + ':' + PORT + ' (localhost + LAN)');
+  try { heimnetz=require('./lib/heimnetz').starten(HOST,webAnfrage,log); }
+  catch { log.fehler('Heimnetz-HTTPS konnte nicht eingerichtet werden.'); }
   try {
     await gameData.init();
     log.info('Spieldaten + Kampf-Simulation geladen');

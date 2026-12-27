@@ -97,7 +97,14 @@ Die optionale Lernfunktion gewichtet neuere Nettoergebnisse und die Siegquote. D
 
 Unter **Verwaltung → Benachrichtigungen** Ereignisse für Telegram, Discord und Push auswählen. Für allgemeine Discord-Meldungen den Webhook als Umgebungsvariable `NEBULA_DISCORD_KONTO_1` je Konto setzen. Für die TF-Rangliste gibt es einen getrennten Kanal, siehe unten.
 
-Die Installation als Web-App und Push benötigen **HTTPS oder localhost** und einen unterstützten Browser. Auf dem Smartphone reicht die unverschlüsselte LAN-Adresse dafür nicht aus. In **Ansicht & App** installieren, danach unter **Benachrichtigungen** das Gerät anmelden, Push einschalten und speichern. Die App speichert keine Spielstände im Offline-Cache.
+### Android und iPhone im Heimnetz
+
+1. Im gleichen WLAN `http://<Server-IP>:8787/#ansicht` öffnen und das Heimnetz-Zertifikat herunterladen. Vor dem Vertrauen den SHA-256-Fingerabdruck mit dem Startprotokoll auf dem Server vergleichen.
+2. **Android:** In den Einstellungen nach „Zertifikat installieren“ suchen und die Datei als CA-Zertifikat installieren. **iPhone/iPad:** In Safari den Download erlauben, unter Einstellungen → Allgemein → VPN und Geräteverwaltung das Profil installieren. Unter Allgemein → Info → Zertifikatsvertrauenseinstellungen das volle Vertrauen für „Nebula Heimnetz“ aktivieren.
+3. `https://<Server-IP>:8788/#ansicht` ohne Zertifikatswarnung öffnen. In Chrome unter ⋮ → Zum Startbildschirm hinzufügen → Installieren wählen. In Safari über Teilen → Zum Home-Bildschirm → Hinzufügen gehen.
+4. Vom Startbildschirm öffnen. Unter **Benachrichtigungen** das Gerät anmelden, Mitteilungen erlauben, Push einschalten und speichern (Apple ab iOS/iPadOS 16.4). Die App benötigt eine Verbindung zum Server.
+
+Der Bot erzeugt pro Installation ein eigenes Zertifikat für private IPv4-Adressen. Der CA-Schlüssel wird nach der Ausstellung verworfen. `daten/heimnetz.json` enthält den privaten Serverschlüssel und gehört nicht in eine Freigabe. Bei neuer Server-IP oder nach zwei Jahren erzeugt der nächste Start neue Zertifikate. Dann das alte Vertrauen auf den Geräten entfernen und die Einrichtung wiederholen. Eine feste LAN-IP wird empfohlen. Port 8788 nur im Heimnetz freigeben; die Oberfläche hat keine eigene Zugangskontrolle.
 
 ### Beispiel: Forschung mit Lieferungen finanzieren
 

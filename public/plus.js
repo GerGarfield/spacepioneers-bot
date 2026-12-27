@@ -110,15 +110,31 @@
     anzeige();
   };
   const sicher=window.isSecureContext && 'serviceWorker' in navigator;
-  if (sicher) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const installiert=()=>navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const registrierung=sicher && navigator.serviceWorker.register('/sw.js').catch(()=>null);
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;});
+  function appInfo() {
+    if (installiert()) return 'App installiert. Unter „Benachrichtigungen“ kannst du dieses Gerät für Push anmelden.';
+    const ziel=new URL('/#ansicht',location.origin);
+    ziel.protocol='https:';
+    ziel.port='8788';
+    const android=`<p><b>Android · Chrome</b></p>${sicher?'':`<p>In den Einstellungen nach „Zertifikat installieren“ suchen → CA-Zertifikat → heruntergeladene Datei auswählen. Dann den HTTPS-Link öffnen.</p>`}
+      <p>Menü ⋮ → Zum Startbildschirm hinzufügen → Installieren.</p>`;
+    const apple=`<p><b>iPhone und iPad · Safari</b></p>${sicher?'':`<p>Download erlauben. Einstellungen → Allgemein → VPN und Geräteverwaltung → Nebula Heimnetz → Installieren. Danach unter Allgemein → Info → Zertifikatsvertrauenseinstellungen das volle Vertrauen für Nebula Heimnetz aktivieren. Dann den HTTPS-Link öffnen.</p>`}
+      <p>Teilen → Zum Home-Bildschirm → Als Web-App öffnen (falls angezeigt) → Hinzufügen. Für Push die App vom Home-Bildschirm starten (ab iOS 16.4).</p>`;
+    return (sicher?(!ios?'<button class="knopf" id="installation">Installieren</button>':''):
+      `<p>Im selben WLAN das <a href="/nebula-heimnetz.crt">Heimnetz-Zertifikat laden</a>. Vor dem Vertrauen den SHA-256-Fingerabdruck mit dem Startprotokoll des Servers vergleichen.</p>
+       <p><a href="${esc(ziel.href)}">Nach Einrichtung per HTTPS öffnen</a></p>`)+
+      (ios?apple+android:android+apple);
+  }
   function anpassen() {
     box.innerHTML=panel('Reihenfolge der Übersicht',ansicht.reihe.map((i,n)=>`<div class="plus-zeile"><b>${namen[i]}</b>
       <button class="knopf" data-ort="${n}" data-richtung="-1" ${!n?'disabled':''}>↑</button>
       <button class="knopf" data-ort="${n}" data-richtung="1" ${n===4?'disabled':''}>↓</button></div>`).join('')+
       `<p>Seiten mit dem Stern neben der Überschrift als Favoriten markieren. Diese Ansicht wird je Konto in diesem Browser gespeichert.</p>
       <label>Akzentfarbe <select id="akzent"><option value="blau">Blau</option><option value="gruen">Smaragd</option><option value="violett">Violett</option></select></label>`)+
-      panel('App installieren',sicher?'<button class="knopf" id="installation">Installieren</button> Alternativ im Browsermenü „Zum Startbildschirm“ auswählen.':'Installation und Push benötigen HTTPS oder localhost. Im LAN per HTTP ist die normale Webansicht verfügbar.');
+      panel('App installieren',appInfo());
     $('#akzent').value=ansicht.farbe;
     $('#akzent').onchange=e=>{ansicht.farbe=e.target.value;speichern();};
     if ($('#installation')) $('#installation').onclick=async()=>{if (!install) return melde('Im Browsermenü „Zum Startbildschirm“ wählen.');await install.prompt();install=null;};
@@ -130,6 +146,9 @@
   async function push(entfernen) {
     const konto=aktivesKontoId;
     try {
+      if (!entfernen && Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')
+        return melde('Mitteilungen für Nebula in den Geräteeinstellungen erlauben.');
+      if (!await registrierung) return melde('App-Dienst nicht verfügbar. HTTPS und Zertifikat prüfen.');
       const key=(await api('/api/plus/push')).key;
       const sw=await navigator.serviceWorker.ready;
       let sub=await sw.pushManager.getSubscription();
@@ -153,7 +172,7 @@
       return `<label>${esc(label)}<input name="${k}" type="number" required min="${min}" max="${max}" value="${v}" step="${k==='panik'?10:1}"></label>`;
     };
     const teil=key==='meldungen'?panel('Geräte und Zustellung',`Discord: ${esc(j.discord)} · Push: ${esc(j.push)}
-      <p>${sicher && 'PushManager' in window?'<button class="knopf" id="push-an">Gerät anmelden</button> <button class="knopf" id="push-aus">Abmelden</button>':'Push ist nur über HTTPS oder localhost mit unterstütztem Browser verfügbar.'}</p>`+
+      <p>${ios && !installiert()?'Für Push ab iOS 16.4 die App vom Home-Bildschirm starten.':sicher && 'PushManager' in window && 'Notification' in window?'<button class="knopf" id="push-an">Gerät anmelden</button> <button class="knopf" id="push-aus">Abmelden</button>':'Push ist nur über HTTPS oder localhost mit unterstütztem Browser verfügbar.'}</p>`+
       tab(['Zeit','Kategorie','Nachricht'],j.liste.map(x=>[fmtZeit(x.zeit),x.art,x.text]))):
       key==='wache'?panel('Aktuelle Verteidigungsprognose',j.prognose?.length?tab(['Planet','Angriffe','Simulation'],j.prognose.map(x=>[x.name,x.angriffe,x.halten?'100× verlustfrei':'Keine sichere Prognose'])):'Keine Bedrohung.')+link('statistik','Angreiferhistorie'):
       key==='routen'?panel('Angriffsverluste heute',fmt(j.verluste || 0)+' Rohstoffe · '+link('ki-beobachtung','Zielerträge')) :
