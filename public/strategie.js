@@ -1,6 +1,5 @@
 'use strict';
 (() => {
-  const tabs = ['Bilanz','Wirtschaft','Flotte & Schutz','Profile & Woche','KI-Beobachtung','Protokoll & Wartung'];
   const profile = { standard:'Standard', wirtschaft:'Wirtschaft', krieg:'Krieg', farming:'Farming', nacht:'Nachtbetrieb', urlaub:'Urlaub' };
   const tage = { mo:'Montag', di:'Dienstag', mi:'Mittwoch', do:'Donnerstag', fr:'Freitag', sa:'Samstag', so:'Sonntag' };
   const box = $('#strategie-inhalt');
@@ -37,12 +36,7 @@
       <button class="knopf" type="button" data-neu="${k}" ${daten.planeten.length?'':'disabled'}>+ Ziel hinzufügen</button>`);
   }
   function wirtschaft() {
-    const b = daten.bedarf;
-    return panel('Bedarfsgesteuerte Logistik',gruppe(auswahl('bedarf','Liefermodus',{aus:'Normaler Transport',auto:'Bau vor Forschung',bau:'Nur Bau',forschung:'Nur Forschung'})) +
-      hinweis('Verwendet die ausgewählten Lieferplaneten und das Ausbauziel im Rohstofftransport. Bei Forschungsbedarf wird vor dem Start auf den Zielplaneten gewechselt. Die letzte Restlieferung darf kleiner als die Mindestladung sein.') +
-      (b?.key?hinweis(`${b.key} · Fehlmenge nach Anflügen: ${rs(b.fehlt)}`):'') +
-      '<button class="textlink" type="button" data-zu="@transport">Rohstofftransport einstellen</button>') +
-      panel('Ausbauplaner',schalter('optimieren','Freigegebene Gebäude nach kürzester Amortisation sortieren')+
+    return panel('Ausbauplaner',schalter('optimieren','Freigegebene Gebäude nach kürzester Amortisation sortieren')+
         schalter('entwicklung','Zusätzliche Kolonieziele bei aktivem Auto-Bau ausführen') +
         hinweis('Nur ausgewählte Gebäude. Explizite Warteschlangen gehen vor. „Künftige Kolonien“ gilt ab Aktivierung nur für neue Planeten ohne eigenen Plan.') +
         tabelle(['Planet','Nächster Ausbau','Amortisation'],daten.ausbau.map(x=>[x.planet,kat.gebaeude[x.key]?.name || x.key,x.stunden!=null?fmt(x.stunden)+' h':'–']))) +
@@ -51,14 +45,6 @@
   function flotte() {
     return panel('Flottenplätze reservieren',gruppe(zahl('reserveKampf','Angriffe'),zahl('reserveTransport','Lieferungen'),zahl('reserveRecycling','Recycling'))+
       hinweis('Zusätzlich zur Notfallreserve. Bereits fliegende Missionen belegen ihre Reservierung. Zu hohe Werte blockieren andere Starts.')) +
-      panel('Farmer & Abfangen',schalter('farmer','Profit und geschätzte Lagerfüllung bei der Zielwahl berücksichtigen')+
-        schalter('synchron','Zweiten KI-Abfangangriff von einem anderen freigegebenen Startplaneten synchronisieren')+
-        schalter('recycling','Recycler zu bestätigten Bot-Angriffen schicken')+
-        gruppe(zahl('nachlauf','Recycler nach Einschlag (Sek.)',3,600))+
-        hinweis('Zweitflug nur mit eigener Simulation und aktuellem Bericht. Für Recycler gelten die Anzahl und Flugzeit aus den Recycling-Einstellungen.')) +
-      panel('Notfallstrategie',gruppe(auswahl('schutz','Bei eingehendem Angriff',{save:'Notfall-Saveflug',simulation:'Verteidigung simulieren, sonst retten',station:'Stationieren, sonst Saveflug'}),
-        auswahl('station','Ausweichplanet',{'':'Keine Stationierung',...planeten()}))+
-        hinweis('Erfordert aktiven Notfallschutz. Halten nur bei 100 verlustfreien Siegen und frischen Gegnerdaten. Bei Stationierung bleiben Schiffe am Ziel.')) +
       panel('Flottenaufbau',schalter('flotte','Wunschbestand je Planet nachbauen')+hinweis('Fliegende Schiffe zählen mit. Laufende und vorgemerkte Werftaufträge sowie der Sondennachschub haben Vorrang.'))+
       reihen('wuensche','Wunschflotte · Zielbestand',kat.schiffe);
   }
@@ -87,14 +73,13 @@
       panel('Entscheidungsprotokoll',tabelle(['Zeit','Entscheidung'],daten.entscheidungen.map(x=>[fmtZeit(x.zeit),x.text])));
   }
   function render() {
-    $('#strategie-tabs').innerHTML = tabs.map((t,i)=>`<button class="knopf ${i===tab?'knopf-cyan':''}" data-tab="${i}">${t}</button>`).join('');
     const bearbeitbar = ![0,4].includes(tab);
     box.innerHTML = `<div class="steuerleiste"><b>${esc(daten.vergleich.find(x=>x.name===window._status?.spielerName)?.name || daten.konto)} · ${esc(profile[daten.profil])}</b>
       ${bearbeitbar?'':'<button type="button" class="textlink" id="strategie-neu">Aktualisieren</button>'}</div>
       <form id="strategie-form">${[bilanz,wirtschaft,flotte,woche,beobachtung,protokoll][tab]()}
-      <div class="steuerleiste strategie-speichern"><button type="submit" class="knopf knopf-cyan">Strategie speichern</button><span id="strategie-info" role="status"></span></div></form>`;
+      ${bearbeitbar?'<div class="steuerleiste strategie-speichern"><button type="submit" class="knopf knopf-cyan">Strategie speichern</button><span id="strategie-info" role="status"></span></div>':''}</form>`;
     const form = $('#strategie-form');
-    $('#strategie-neu')?.addEventListener('click',()=>window.kommandoSeite('strategie',false));
+    $('#strategie-neu')?.addEventListener('click',()=>window.kommandoSeite(location.hash.slice(1),false));
     form.oninput = e => {
       const el = e.target, d = el.dataset;
       const wert = el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
@@ -123,17 +108,13 @@
       } catch(err) { status.textContent=err.message; }
     };
   }
-  $('#strategie-tabs').onclick = e => {
-    if (e.target.dataset.tab!=null && daten?.konto===aktivesKontoId) { tab=Number(e.target.dataset.tab); render(); }
-  };
-  window.strategieLaden = async aktuell => {
+  window.strategieLaden = async (aktuell,index) => {
     box.textContent='Lade Strategie …';
-    $('#strategie-tabs').replaceChildren();
     try {
       if (!aktivesKontoId) await ladeKontenUI();
       const [j,k] = await Promise.all([api('/api/strategie'),katalogLade()]);
       if (!aktuell() || j.konto!==aktivesKontoId) return;
-      daten=j; c=j.config; kat=k;
+      tab=index; daten=j; c=j.config; kat=k;
       render();
     } catch (e) { if (aktuell()) box.textContent=e.message; }
   };

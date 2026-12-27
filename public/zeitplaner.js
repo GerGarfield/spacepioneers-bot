@@ -56,7 +56,7 @@ function ztpDauer() {
   const ende = ztpMin($('#ztp-sf-ende').value);
   const dauer = (ende - start + 1440) % 1440;
   const minuten = dauer - dauer % 10;
-  $('#ztp-dauer').textContent = !ztpSaveAktiv ? 'Saveflüge sind in den Einstellungen ausgeschaltet.' :
+  $('#ztp-dauer').textContent = !ztpSaveAktiv ? 'Saveflüge sind unter Defender → Saveflüge ausgeschaltet.' :
     !dauer ? 'Kein Nachtfenster eingestellt.' :
     minuten < 60 ? 'Zu kurz: Für den Sammel-Saveflug sind mindestens 60 Minuten nötig.' :
     `Geplante Flugdauer: ${minuten} Minuten` + (dauer % 10 ? ` · Rückkehr ${dauer % 10} Minuten früher` : '');

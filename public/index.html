@@ -11,19 +11,11 @@
 <body>
 
 <header id="kopfzeile">
+  <button type="button" id="menue-schalter" aria-controls="seitenleiste" aria-expanded="false" aria-label="Menü öffnen">☰</button>
   <div class="logo">
     <span class="logo-glyph">◢◤</span>
     <span class="logo-text">NEBULA<span class="logo-aczent">-KOMMANDO</span></span>
   </div>
-  <nav id="hauptnav" aria-label="Hauptbereiche">
-    <button data-zu="zentrale" class="aktiv">Bot</button>
-    <button data-zu="imperium">Imperium</button>
-    <button data-zu="scanner">Galaxie</button>
-    <button data-zu="fluege">Flüge</button>
-    <button data-zu="simulator">Simulator</button>
-    <button data-zu="zeitplaner">Zeitplan</button>
-    <button data-zu="hauptspiel">Spiel</button>
-  </nav>
   <div class="kopf-rechts">
     <div class="led-gruppe">
       <span class="led" id="led-verbindung"></span><span class="led-label">LINK</span>
@@ -42,22 +34,8 @@
 <div id="layout">
 <aside id="seitenleiste" aria-label="Bot-Module">
   <div class="profil"><span id="spieler-info" class="spieler-info"></span><span id="bot-status" class="bot-status"></span></div>
-  <div class="seitenkopf">Kommando</div>
-  <button class="nav-knopf aktiv" data-seite="zentrale">Übersicht</button>
-  <button class="nav-knopf" data-seite="strategie">Strategie &amp; Bilanz</button>
-  <button class="nav-knopf" data-seite="planung">Aufbau<span data-licht="bauen"></span></button>
-  <button class="nav-knopf" data-seite="warteschlange">Warteschlange</button>
-  <button class="nav-knopf" data-seite="schutz">Defender<span data-licht="savefluege"></span></button>
-  <button class="nav-knopf" data-seite="angriffsplan">Farmer<span data-licht="angreifen"></span></button>
-  <button class="nav-knopf" data-seite="ziele">Zielauswertung</button>
-  <button class="nav-knopf" data-seite="raids">Raids<span id="nav-raids"></span></button>
-  <div class="seitenkopf">Auswertung</div>
-  <button class="nav-knopf" data-seite="aktivitaet">Aktivität</button>
-  <button class="nav-knopf" data-seite="berichte">Berichte</button>
-  <button class="nav-knopf" data-seite="log">Protokoll</button>
-  <div class="seitenkopf">Verwaltung</div>
-  <button class="nav-knopf" data-seite="konten">Konten<span id="konten-anzahl" class="zaehler"></span></button>
-  <button class="nav-knopf" data-seite="einstellungen">Einstellungen</button>
+  <nav id="modul-nav" aria-label="Hauptmenü"></nav>
+  <button id="btn-spiel-oeffnen" class="nav-knopf">SpacePioneers öffnen <span aria-hidden="true">↗</span></button>
   <div class="bot-schalter">
     <button id="btn-bot-start" class="knopf knopf-gruen">▶ Start</button>
     <button id="btn-bot-pause" class="knopf knopf-amber">Ⅱ Pause</button>
@@ -68,11 +46,10 @@
 
 <main>
   <div id="bedrohung-banner" class="bedrohung-banner" role="alert" style="display:none"></div>
+  <div class="bereich-kopf"><div><div id="bereich-pfad"></div><h1 id="bereich-titel">Übersicht</h1></div></div>
   <section id="seite-strategie" class="seite">
-    <div class="steuerleiste" id="strategie-tabs"></div>
     <div id="strategie-inhalt"></div>
   </section>
-  <div class="bereich-kopf"><h1 id="bereich-titel">Übersicht</h1><div id="bereich-links"></div></div>
   <section id="seite-konten" class="seite">
     <div class="panel konten-panel">
       <h3>Verbindungen</h3>
@@ -98,10 +75,6 @@
       </div>
       <div id="npc-raid-auswahl" class="klein-text" style="margin-top:6px">Erst eine Planeten-Karte oben anklicken — sie ist der Startplanet.</div>
       <div id="aktionen-ergebnis" class="klein-text" style="margin-top:8px"></div>
-    </div>
-    <div class="panel">
-      <h3>⚡ Flotten <span id="flotten-anzahl" class="zaehler"></span></h3>
-      <div id="flotten-liste" class="tabelle"></div>
     </div>
     <div class="panel">
       <h3>Labor</h3>
@@ -153,13 +126,13 @@
 
   <!-- BAU & FORSCHUNG (Reiter: Gebäude / Forschung / Werft) -->
   <section id="seite-planung" class="seite">
-    <div class="reiter-leiste">
-      <button class="reiter aktiv" data-reiter="gebaeude">🏗 Gebäude &amp; Minen</button>
-      <button class="reiter" data-reiter="forschung">🔬 Forschung</button>
-      <button class="reiter" data-reiter="werft">🚀 Raumschiffwerft</button>
-      <span id="planung-info" class="klein-text" style="margin-left:auto"></span>
-    </div>
+    <div id="planung-info" class="klein-text"></div>
     <div id="reiter-gebaeude" class="reiter-inhalt aktiv">
+      <div class="panel steuerleiste">
+        <label><input id="plan-bauen" type="checkbox"> Auto-Bau</label>
+        <label>Alpha · Werft bis <input type="number" id="plan-werft" min="0" max="20" required></label>
+        <label>Produktionsanlage bis <input type="number" id="plan-anlage" min="0" max="20" required></label>
+      </div>
       <div class="panel">
         <div class="steuerleiste">
           <label style="font:11px var(--mono);color:var(--text-swach)">Planet</label>
@@ -176,6 +149,7 @@
       </div>
     </div>
     <div id="reiter-forschung" class="reiter-inhalt">
+      <div class="panel"><label><input id="plan-forschen" type="checkbox"> Automatisch forschen, sobald das Labor frei ist</label></div>
       <div class="panel"><div id="planung-forschung-kopf"></div></div>
       <div class="panel"><div id="planung-forschung-liste" class="tabelle"></div></div>
       <div class="steuerleiste">
@@ -192,35 +166,6 @@
         </div>
       </div>
       <div class="panel"><div id="planung-werft-liste" class="tabelle"></div></div>
-    </div>
-  </section>
-
-  <!-- HAUPTSPIEL -->
-  <section id="seite-hauptspiel" class="seite">
-    <div class="panel">
-      <h3>🎮 Hauptspiel</h3>
-      <p class="hinweis-text">Das Spiel öffnet sich in einem eigenen Fenster. Der Live-Stand unten wird alle 10 Sekunden aktualisiert.</p>
-      <div class="steuerleiste">
-        <button id="btn-spiel-oeffnen" class="knopf knopf-cyan">↗ Hauptspiel in neuem Fenster öffnen</button>
-        <button id="btn-spiel-aktualisieren" class="knopf knopf-geistig">⟳ Jetzt aktualisieren</button>
-        <span id="spiel-stand-info" class="klein-text"></span>
-      </div>
-    </div>
-    <div id="spiel-kopfdaten" class="steuerleiste" style="margin:12px 0"></div>
-    <div id="spiel-planeten" class="planeten-raster"></div>
-    <div class="sim-gitter" style="margin-top:12px">
-      <div class="panel">
-        <h3>🚀 Eigene Flotten</h3>
-        <div id="spiel-flotten" class="tabelle"></div>
-      </div>
-      <div class="panel">
-        <h3>🔬 Forschung &amp; Bau</h3>
-        <div id="spiel-forschung"></div>
-      </div>
-    </div>
-    <div class="panel" style="margin-top:12px">
-      <h3>💹 Handelsposten</h3>
-      <div id="spiel-posten"></div>
     </div>
   </section>
 
@@ -313,7 +258,7 @@
     <div class="panel" style="margin-top:12px">
       <h3>🪐 Meine Planeten — Wer darf angreifen? <span id="ap-anzahl" class="zaehler"></span></h3>
       <div id="ap-planeten" class="ap-liste"><div class="klein-text">Lade…</div></div>
-      <div class="hinweis-text" style="margin-top:10px">Priorität 1 startet zuerst, 3 zuletzt. NPC-MFS = Anzahl mittlerer Frachter für NPC-Angriffe. Spielerziele, Flottenlimits und Reserven unter Einstellungen → Auto-Fight &amp; Kampagne festlegen. Änderungen an bestehenden Einträgen werden sofort gespeichert.</div>
+      <div class="hinweis-text" style="margin-top:10px">Priorität 1 startet zuerst, 3 zuletzt. NPC-MFS = Anzahl mittlerer Frachter für NPC-Angriffe. Spielerziele und Flottenlimits unter Farmer → Auto-Fight &amp; Spionage festlegen. Änderungen an bestehenden Einträgen werden sofort gespeichert.</div>
     </div>
   </section>
 
@@ -433,10 +378,9 @@
   <!-- EINSTELLUNGEN -->
   <section id="seite-einstellungen" class="seite">
     <div class="config-layout">
-      <aside id="config-seitenleiste"></aside>
       <div class="config-haupt">
+        <div id="spiel-posten" class="panel matrix" hidden></div>
         <div class="panel">
-          <h3 id="config-titel">⚙ Bot-Konfiguration</h3>
           <form id="config-formular" class="config-formular"></form>
           <div id="config-zusatz"></div>
           <div class="steuerleiste" style="margin-top:12px">
@@ -444,6 +388,13 @@
             <span id="config-status" class="klein-text"></span>
           </div>
         </div>
+        <div class="panel" id="zugang-hinweis" hidden>
+          <p class="hinweis-text">Ohne Häkchen wird nur das Sitzungs-Cookie gespeichert. Mit Häkchen liegen die Zugangsdaten lokal im Klartext.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="seite-updates" class="seite">
         <div class="panel">
           <h3>🔄 Spieldaten-Update</h3>
           <p class="hinweis-text">Lädt alle Spieldaten/Formeln/Kampf-Simulation frisch von spacepioneers.net und baut die Sandbox neu auf (läuft der Bot, bleibt er einfach weiter — die Formeln werden beim nächsten Lauf aktualisiert).</p>
@@ -462,12 +413,6 @@
             <label class="check-zeile"><input type="checkbox" id="update-auto"> Automatisch aktualisieren</label>
           </div>
         </div>
-        <div class="panel">
-          <h3>ℹ️ Hinweis</h3>
-          <p class="hinweis-text">Der Bot verbindet sich als <b>zweite Sitzung</b> mit demselben Account — deine Browser-Session kann dadurch abgemeldet werden (einfach im Browser neu anmelden). Ohne Häkchen wird das Passwort <b>nie</b> gespeichert, nur das Sitzungs-Cookie; mit Häkchen liegen die Zugangsdaten als Klartext in der lokalen <b>config.json</b> (nur für dich auf dieser Maschine).</p>
-        </div>
-      </div>
-    </div>
   </section>
 </main>
 </div>

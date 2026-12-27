@@ -1,4 +1,4 @@
-/* Zwei Navigationsebenen, kompakte Tabellen und ein gemeinsames Raster. */
+/* Modulnavigation, kompakte Tabellen und ein gemeinsames Raster. */
 :root {
   --accent: #2874dc; --header: #212b3b; --text-swach: #a4b5cb;
   --panel: #141f33; --panel-hell: #1d2b42; --rand: #2a3951;
@@ -21,10 +21,9 @@ button:focus-visible { outline: 2px solid #649cff; outline-offset: 2px }
 .logo-glyph { color: #70adff; text-shadow: none }
 .logo-text { font-size:14px; letter-spacing:1px }
 .logo-aczent { text-shadow:none }
-#hauptnav { display:flex; flex:1; align-self:stretch; overflow:auto; gap:2px; scrollbar-width:thin }
-#hauptnav button,#ansicht-theme { border:0; background:none; color:#c8d3e2; padding: 15px 12px; font-weight:500; line-height:22px; }
-#hauptnav button:hover,#ansicht-theme:hover { color:white; background:#ffffff0b }
-#hauptnav button.aktiv { color:white; background:#ffffff10; box-shadow:inset 0 -3px #68a6ff }
+#menue-schalter,#ansicht-theme { border:0; background:none; color:#c8d3e2; font-weight:500; line-height:22px; }
+#menue-schalter { display:none; font-size:21px; width:36px; height:40px }
+#menue-schalter:hover,#ansicht-theme:hover { color:white; background:#ffffff0b }
 #ansicht-theme { font-size:20px; padding:5px }
 #kopfzeile .konto-label { display:none }
 #kopfzeile select { background:#2e3b50; color:white; border:1px solid #485870; font-size:12px; max-width:160px }
@@ -32,9 +31,24 @@ button:focus-visible { outline: 2px solid #649cff; outline-offset: 2px }
 .led-gruppe { margin-right:6px }
 #layout { min-height: calc(100vh - 52px); align-items:stretch; max-width:1760px; margin:auto }
 #seitenleiste {
-  top:0; width:211px; padding:18px 12px; gap:2px; background:var(--panel);
-  min-height:calc(100vh - 52px); height:auto; max-height:100vh; align-self:flex-start;
+  top:0; width:250px; padding:18px 12px 0; gap:2px; background:var(--panel);
+  min-height:0; height:calc(100dvh - 52px); max-height:100vh; align-self:flex-start;
 }
+#modul-nav { flex:1; min-height:0; position:relative; overflow-y:auto; scrollbar-width:thin; padding:8px 0 }
+#modul-nav summary { display:flex; align-items:center; gap:11px; cursor:pointer; padding:10px; font-size:14px; font-weight:600; border-radius:6px; list-style:none }
+#modul-nav summary::-webkit-details-marker { display:none }
+#modul-nav summary svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round; color:var(--text-swach) }
+#modul-nav summary::after { content:''; margin-left:auto; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); opacity:.65 }
+#modul-nav details[open] summary::after { transform:rotate(45deg) }
+#modul-nav summary:hover { background:var(--panel-hell) }
+#modul-nav details:has([aria-current]) summary,#modul-nav details:has([aria-current]) svg { color:var(--cyan) }
+#modul-nav .nav-knopf { padding:8px 10px 8px 38px; width:100%; font-size:13px; white-space:normal; line-height:1.35 }
+#modul-nav details { margin-bottom:2px }
+#btn-spiel-oeffnen { color:var(--text-swach); font-size:13px; flex:none; width:100%; border-top:1px solid var(--rand); padding:12px 10px }
+#bereich-pfad { font-size:11px; font-weight:600; letter-spacing:1px; color:var(--text-swach); text-transform:uppercase; margin-bottom:4px }
+#planung-info { margin-bottom:10px }
+#reiter-gebaeude input[type=number] { width:76px }
+#seite-einstellungen [hidden] { display:none!important }
 .profil { padding:0 10px 15px; border-bottom:1px solid var(--rand); display:grid; gap:5px }
 .spieler-info { font:bold 13px/1.5 var(--mono); color:var(--text); overflow-wrap:anywhere; white-space:pre-line }
 .bot-status { font:12px/1.5 var(--mono) }
@@ -130,26 +144,36 @@ table.daten tr:hover td { background:var(--panel-hell) }
 }
 @media(max-width:1180px){
   #kopfzeile { gap:0 10px; padding:0 14px }
-  #hauptnav { order:3; flex-basis:100% }
-  #hauptnav button { padding:9px 13px }
   main { padding:16px }
-  #seitenleiste { width:184px }
+  #seitenleiste { width:225px }
   .kennzahlen,#modul-status { grid-template-columns:repeat(auto-fit,minmax(115px,1fr)) }
   .kennzahlen button { padding:12px }
 }
 @media(max-width:800px){
   #layout { display:block }
-  #seitenleiste { flex-direction:row; width:100%; height:auto; min-height:0; padding:7px; overflow:auto; position:static; align-items:center }
+  #menue-schalter { display:block }
+  #kopfzeile { position:sticky; top:0; z-index:12; gap:4px; padding:0 8px; min-height:50px }
+  #seitenleiste { display:none; width:min(320px,100%); height:calc(100dvh - 50px); padding:10px 12px 0; position:fixed; top:50px; left:0; z-index:11; box-shadow:10px 18px 36px #0005 }
+  .menue-offen #seitenleiste { display:flex }
+  .menue-offen { overflow:hidden }
+  .menue-offen main { opacity:.45 }
+  .menue-offen main>* { pointer-events:none }
+  #modul-nav summary,#modul-nav .nav-knopf { min-height:42px }
   .nav-knopf { width:auto; flex:none; gap:8px; font-size:13px }
-  .profil,.seitenkopf,.led-gruppe { display:none }
-  .bot-schalter { flex:none; padding:0; margin:0; border:0 }
+  .seitenkopf,.led-gruppe { display:none }
+  .bot-schalter { flex:none; padding:6px 0 12px; margin:0; border:0 }
   .logo-text { font-size:11px }
   #kopfzeile select { max-width:114px }
-  #hauptnav button { font-size:13px; padding:7px 10px }
   main { padding:12px }
   #modul-status { gap:10px }
   .panel { padding:12px }
   .bereich-kopf h1 { font-size:21px }
+}
+@media(max-width:550px) {
+  #kopfzeile .logo-text { display:none }
+  #kopfzeile .kopf-rechts { gap:3px }
+  #kopfzeile .knopf { padding:5px 7px }
+  #kopfzeile select { max-width:32vw }
 }
 #seite-strategie .steuerleiste { flex-wrap:wrap; margin:12px 0; gap:8px }
 #seite-strategie .check-zeile { display:flex; align-items:center; gap:10px; margin:14px 0 }

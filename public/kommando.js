@@ -1,26 +1,45 @@
 'use strict';
 (() => {
-  const seiten = {
-    zentrale: ['Übersicht', 'imperium', 'fluege'],
-    strategie: ['Strategie & Bilanz','imperium','schutz','@transport','@angriff'],
-    konten: ['Konten', '@zugang'],
-    planung: ['Aufbau', 'warteschlange', '@gebaeude', '@forschung', '@minen'],
-    warteschlange: ['Warteschlange', 'planung', '@schiffe', '@verteidigung'],
-    schutz: ['Defender', '@savefluege', '@abfang', '@angriff', 'zeitplaner', '@verteidigung'],
-    angriffsplan: ['Farmer · Angriffsplan', '@angriff', '@schiffe', 'ziele', 'zeitplaner', 'raids'],
-    ziele: ['Zielauswertung', 'angriffsplan', 'berichte', 'simulator'],
-    raids: ['Raids', 'ziele', 'simulator', 'fluege'],
-    aktivitaet: ['Aktivität', 'fluege', 'log'],
-    berichte: ['Berichte', 'ziele', 'simulator'],
-    log: ['Protokoll', 'aktivitaet'],
-    einstellungen: ['Einstellungen'],
-    imperium: ['Imperium', 'planung', 'warteschlange', '@handel'],
-    scanner: ['Galaxie', 'ziele', '@recycling', '@kolonisation'],
-    fluege: ['Flüge', '@transport', 'aktivitaet', 'raids', 'schutz'],
-    simulator: ['Kampfsimulator', 'ziele', 'berichte', 'raids'],
-    zeitplaner: ['Zeitplan', 'schutz', 'angriffsplan'],
-    hauptspiel: ['SpacePioneers', 'imperium', 'fluege']
-  };
+  const gruppen = [
+    ['Kommando','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+      [['zentrale','Übersicht'],['imperium','Imperium'],['strategie','Bilanz & Vergleich'],['scanner','Galaxie']]],
+    ['Aufbau','M3 21h18 M5 21V10h5V4h5v9h4v8 M10 10v11 M15 13v8',
+      [['planung','Gebäude & Bauplan','bauen'],['forschung','Forschung'],['werft','Raumschiffwerft'],['warteschlange','Warteschlange'],['@minen','Minen & Energie'],['@kolonisation','Kolonisation']]],
+    ['Wirtschaft','M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4',
+      [['wirtschaft','Ausbau & Kolonieziele'],['@transport','Rohstofftransport'],['@handel','Handelsposten']]],
+    ['Flotten','M3 11l18-8-8 18-2-8z M11 13L21 3',
+      [['fluege','Aktuelle Flüge'],['aktivitaet','Flugbuch'],['@schiffe','Schiffe & Sonden'],['flottenstrategie','Wunschflotte & Plätze'],['@recycling','Recycling']]],
+    ['Farmer','M12 2v5 M12 17v5 M2 12h5 M17 12h5 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+      [['angriffsplan','Angriffsplan'],['@angriff','Auto-Fight & Spionage','angreifen'],['ziele','Zielauswertung'],['raids','Raids'],['simulator','Kampfsimulator']]],
+    ['Defender','M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6',
+      [['schutz','Bedrohungen'],['@savefluege','Saveflüge','savefluege'],['@abfang','KI-Abfangsystem'],['@verteidigung','Verteidigung']]],
+    ['Zeitplanung','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2',
+      [['zeitplaner','Flugzeiten & Nachtruhe'],['profile','Profile & Wochenplan']]],
+    ['Auswertung','M3 4v17h18 M8 16v-4 M13 16V5 M18 16V9',
+      [['berichte','Berichte'],['ki-beobachtung','KI & Abfanghistorie'],['log','Live-Protokoll']]],
+    ['Verwaltung','M4 6h5 M13 6h7 M4 18h8 M16 18h4 M4 12h1 M9 12h11 M9 4h4v4H9z M5 10h4v4H5z M12 16h4v4h-4z',
+      [['konten','Konten'],['@zugang','Zugangsdaten'],['@system','Bot-Einstellungen'],['wartung','Wartung & Telegram'],['updates','Updates']]]
+  ];
+  const strategieSeiten = ['strategie','wirtschaft','flottenstrategie','profile','ki-beobachtung','wartung'];
+  const planSeiten = { planung:'gebaeude', forschung:'forschung', werft:'werft' };
+  const alias = { einstellungen:'@system',hauptspiel:'imperium','@forschung':'forschung','@gebaeude':'planung','@spionage':'@angriff' };
+  const nav = $('#modul-nav'), schalter = $('#menue-schalter');
+  nav.innerHTML = gruppen.map(([titel,pfad,links])=>`<details><summary>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pfad}"/></svg>${titel}</summary>
+    ${links.map(([key,name,licht])=>`<button class="nav-knopf" data-seite="${key}">${esc(name)}${
+      licht?`<span data-licht="${licht}"></span>`:key==='konten'?'<span id="konten-anzahl" class="zaehler"></span>':
+      key==='raids'?'<span id="nav-raids"></span>':''}</button>`).join('')}</details>`).join('');
+  const knoepfe = new Map($$('#modul-nav [data-seite]').map(b=>[b.dataset.seite,b]));
+  function mobil(an) {
+    document.body.classList.toggle('menue-offen',an);
+    schalter.setAttribute('aria-expanded',String(an));
+    schalter.setAttribute('aria-label',an?'Menü schließen':'Menü öffnen');
+    schalter.textContent = an?'×':'☰';
+  }
+  schalter.onclick = ()=>mobil(!document.body.classList.contains('menue-offen'));
+  $('main').addEventListener('click',()=>{ if (document.body.classList.contains('menue-offen')) mobil(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') mobil(false); });
+  let route = 'zentrale';
   let seite = 'zentrale', abruf = 0, sp, kat, ziele = [], buch = [], stunde;
   const uhr = ms => new Date(ms).toLocaleTimeString('de-DE');
   const summe = o => Object.values(o || {}).reduce((a,b) => a + Number(b || 0), 0);
@@ -28,20 +47,27 @@
   const link = (ziel, name) => `<button class="textlink" data-zu="${ziel}">${esc(name)}</button>`;
   const tabelle = (kopf, zeilen) => `<table class="daten"><thead><tr>${kopf.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${zeilen.join('')}</tbody></table>`;
   function zeige(ziel, historyEintrag = true) {
-    if (ziel.startsWith('@')) {
-      configSection = CONFIG_SECTIONS.find(s => s.id === ziel.slice(1))?.id || 'system';
-      ziel = 'einstellungen';
+    if (Object.hasOwn(alias,ziel)) ziel=alias[ziel];
+    route = knoepfe.has(ziel) ? ziel : 'zentrale';
+    const b = knoepfe.get(route), gruppe=b.closest('details');
+    for (const d of nav.querySelectorAll('details')) d.open = d===gruppe;
+    for (const el of knoepfe.values()) el.removeAttribute('aria-current');
+    b.setAttribute('aria-current','page');
+    $('#bereich-titel').textContent = b.firstChild.textContent;
+    $('#bereich-pfad').textContent = gruppe.querySelector('summary').textContent.trim();
+    if (historyEintrag && location.hash !== '#'+route) history.pushState(null,'','#'+route);
+    seite = route;
+    if (route.startsWith('@')) { configSection=route.slice(1); seite='einstellungen'; }
+    if (strategieSeiten.includes(route)) seite='strategie';
+    if (Object.hasOwn(planSeiten,route)) {
+      seite='planung';
+      $$('#seite-planung .reiter-inhalt').forEach(el=>el.classList.toggle('aktiv',el.id==='reiter-'+planSeiten[route]));
     }
-    if (!Object.hasOwn(seiten, ziel)) ziel = 'zentrale';
-    seite = ziel;
-    const [titel, ...links] = seiten[ziel];
-    $('#bereich-titel').textContent = titel;
-    $('#bereich-links').innerHTML = links.map(k => link(k, k.startsWith('@') ?
-      CONFIG_SECTIONS.find(c => c.id === k.slice(1)).titel.replace(/^\S+\s*/, '') : seiten[k][0])).join('');
-    const oben = document.querySelector(`#hauptnav [data-zu="${ziel}"]`) || $('#hauptnav [data-zu="zentrale"]');
-    $$('#hauptnav button').forEach(b => b.classList.toggle('aktiv', b === oben));
-    if (historyEintrag && location.hash !== '#' + ziel) history.pushState(null, '', '#' + ziel);
-    oeffneSeite(ziel);
+    mobil(false);
+    oeffneSeite(seite);
+    b.classList.add('aktiv');
+    if (b.offsetTop<nav.scrollTop || b.offsetTop+b.offsetHeight>nav.scrollTop+nav.clientHeight)
+      nav.scrollTop=Math.max(0,b.offsetTop-70);
     window.scrollTo(0, 0);
     lade();
   }
@@ -56,7 +82,7 @@
     buch = []; ziele = [];
     window._status = null;
     $$('#ueberblick,#modul-status,#farmer-stand,#schutz-stand,#imperium-matrix,#flug-live,#flug-zahlen,#flug-raster,#flug-historie,#ziel-tabelle,#planeten-raster').forEach(el => el.replaceChildren());
-    zeige(seite, false);
+    zeige(route, false);
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-zu],.nav-knopf[data-seite]');
@@ -127,7 +153,7 @@
     try {
       const aktuell = () => nr === abruf && (!konto || konto === aktivesKontoId);
       if (seite === 'strategie') {
-        await window.strategieLaden(aktuell);
+        await window.strategieLaden(aktuell,strategieSeiten.indexOf(route));
       } else if (seite === 'imperium' || seite === 'fluege') {
         const [s, k] = await Promise.all([api('/api/spielstand?' + (seite === 'fluege' ? 'fremd=1' : 'imperium=1')), katalogLade()]);
         if (!aktuell()) return;
@@ -173,7 +199,7 @@
   }
   $('#imperium-matrix').onclick = e => {
     const pk = e.target.dataset.bau;
-    if (pk) { planungPlanet = pk; zeige('planung'); $('[data-reiter="gebaeude"]').click(); }
+    if (pk) { planungPlanet = pk; zeige('planung'); }
   };
   $('#imperium-filter').onchange = $('#imperium-leer').onchange = imperium;
   const zielKey = f => f.zielPlanetKey || `${f.zielSys}:${f.zielPos}`;

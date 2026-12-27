@@ -44,6 +44,7 @@ const berichte=Array.from({length:12},(_,i)=>({id:'bericht'+i,typ:'spionage',tit
   bericht:{ressourcen:planeten[i%5].resourcen,flotte:{grosser_frachter:i+2},verteidigung:{flak:i*6},forschung:{}}}));
 const plan = (obj, map) => Object.entries(obj).map(([key,stufe])=>({...map[key],stufe,zeit:1200,kosten:{metall:12500,kristall:8200,tritium:1200}}));
 config.transport = require('../lib/transport').standard;
+config.strategie = require('../lib/strategie').standard;
 sp.fremdfluege = [{ name: 'KI · Demo', ki: true, rueckflug: true, zweck: 'angriff-rueckflug',
   start: 'sys_1_2:3', ziel: 'sys_3_4:5', ankunft: Date.now() + 3600000 }];
 const api={

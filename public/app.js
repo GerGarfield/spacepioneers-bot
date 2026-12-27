@@ -67,15 +67,14 @@ $('#btn-aktion-npc-raid').addEventListener('click', async () => {
 function oeffneSeite(seite) {
   $$('.nav-knopf').forEach(x => x.classList.remove('aktiv'));
   $$('.seite').forEach(x => x.classList.remove('aktiv'));
-  $(`.nav-knopf[data-seite="${seite}"]`)?.classList.add('aktiv');
   $('#seite-' + seite).classList.add('aktiv');
   if (seite === 'konten') ladeKontenUI();
   if (seite === 'zentrale') ladeZentrale();
   if (seite === 'log') ladeLog(true);
   if (seite === 'berichte') ladeBerichte();
   if (seite === 'raids') ladeRaids();
-  if (seite === 'einstellungen') { ladeConfig(); ladeUpdateStatus(); }
-  if (seite === 'hauptspiel') ladeHauptspiel();
+  if (seite === 'einstellungen') ladeConfig();
+  if (seite === 'updates') ladeUpdateStatus();
   if (seite === 'planung') ladePlanung();
   if (seite === 'warteschlange') wsInit();
   if (seite === 'simulator') simInit();
@@ -83,7 +82,6 @@ function oeffneSeite(seite) {
   if (seite === 'zeitplaner') ztpInit();
   if (seite === 'angriffsplan') apInit();
 }
-planungNavRegister();
 
 /* ---------- Meldungen ---------- */
 function melde(text) {
@@ -395,13 +393,6 @@ async function ladeZentrale() {
       </tr>`;
     }).join('') + '</tbody></table>';
     syncRaidAuswahl();
-    /* Flotten */
-    const f = s.flotten || [];
-    $('#flotten-anzahl').textContent = f.length;
-    $('#flotten-liste').innerHTML = f.length ? '<table class="daten"><tr><th>Typ</th><th>Route</th><th>Ankunft</th><th>Schiffe</th></tr>' + f.map(fl => {
-      const zeit = fl.ankunft - Date.now();
-      return `<tr><td class="zweck-${esc(fl.zweck)}">${esc(fl.zweck)}</td><td>${esc(fl.startPlanetKey)} → ${esc((fl.zielSys || '?') + ':' + fl.zielPos)}</td><td>${zeit > 0 ? 'in ' + Math.round(zeit / 60000) + ' min' : '—'}</td><td>${Object.entries(fl.schiffe).map(([k, n]) => fmt(n) + '× ' + k).join(', ')}</td></tr>`;
-    }).join('') + '</table>' : '<div class="klein-text">Keine aktiven Flotten.</div>';
     /* Labor */
     const fa = s.forschungsauftrag;
     $('#labor-status').innerHTML = fa
@@ -439,11 +430,11 @@ async function katalogLade() {
 /* ---------- Config: Sektionen mit eigener Seitenleiste ---------- */
 let configAktuell = null;
 let configSection = 'system';
-let bauPlanLokal = {};
 
 const CONFIG_SECTIONS = [
   { id: 'transport', icon: '🚚', titel: '🚚 Rohstofftransport', felder: [
     ['transport.aktiv', 'Automatisch liefern', 'bool'],
+    ['strategie.bedarf', 'Liefermodus', 'select:bedarf'],
     ['transport.minuten', 'Abstand je Lieferplanet (Minuten)', 'number'],
     ['transport.minimum', 'Mindestladung gesamt', 'number'],
     ['transport.frachter', 'Max. Frachter je Flug', 'number'],
@@ -454,16 +445,8 @@ const CONFIG_SECTIONS = [
   { id: 'angriff', icon: '⚔', titel: '⚔ Auto-Fight & Kampagne', felder: [] },
   { id: 'abfang', icon: '🎯', titel: '🎯 KI-Abfangsystem', felder: [
     ['kiAbfang', 'KI-Angreifer automatisch abfangen', 'bool'],
+    ['strategie.synchron', 'Zweiten Angriff von einem anderen freigegebenen Planeten synchronisieren', 'bool'],
     ['kiAbfangSek', 'Ankunft nach KI-Rückkehr (3–120 Sekunden)', 'number']
-  ] },
-  { id: 'forschung', icon: '🔬', titel: '🔬 Forschung', sonder: 'forschung', felder: [
-    ['forschung', 'Auto-Forschung aktiv (Labor frei → nächste Tech)', 'bool'],
-    ['forschungsReihenfolge', 'Priorität (Keys, kommagetrennt)', 'keys']
-  ] },
-  { id: 'gebaeude', icon: '🏗', titel: '🏗 Gebäude & Bau-Plan', sonder: 'bauPlan', felder: [
-    ['bauen', 'Auto-Bau aktiv (max. 1 Kolonie/Lauf)', 'bool'],
-    ['alphaZiel.raumschiffswerft', 'Alpha: Zielstufe Werft', 'number'],
-    ['alphaZiel.produktionsanlage', 'Alpha: Zielstufe Produktionsanlage', 'number']
   ] },
   { id: 'verteidigung', icon: '🛡', titel: '🛡 Verteidigung', felder: [
     ['autoVerteidigung', 'Auto-Verteidigung aktiv', 'bool'],
@@ -480,15 +463,13 @@ const CONFIG_SECTIONS = [
     ['minenOptimierung', 'Minen-Optimierung (Defizit → Leistung runter)', 'bool'],
     ['autoKraftwerke', 'Auto-Kraftwerk (bei bleibendem Defizit)', 'bool']
   ] },
-  { id: 'spionage', icon: '🛰', titel: '🛰 Spionage', felder: [
-    ['spionage', 'Separate NPC-Spionage (nur im NPC-Modus)', 'bool'],
-    ['sondenProZiel', 'Sonden pro Ziel (auch Auto-Fight)', 'number']
-  ] },
   { id: 'kolonisation', icon: '🛸', titel: '🛸 Kolonisation', felder: [
     ['kolonisation', 'Auto-Kolonisation (nächste freie Position)', 'bool']
   ] },
   { id: 'recycling', icon: '♻', titel: '♻ Recycling', felder: [
     ['autoRecyceln', 'Auto-Recycling aktiv (Recycler → Trümmerfeld)', 'bool'],
+    ['strategie.recycling','Recycler zu bestätigten Bot-Angriffen schicken','bool'],
+    ['strategie.nachlauf','Ankunft nach Einschlag (3–600 Sekunden)','number'],
     ['recyclerAnzahl', 'Recycler pro Flug', 'number'],
     ['recyclerMaxMinuten', 'Max. Flugzeit (Minuten)', 'number']
   ] },
@@ -504,6 +485,8 @@ const CONFIG_SECTIONS = [
   ] },
   { id: 'savefluege', icon: '🚨', titel: '🚨 Saveflüge', felder: [
     ['savefluege', 'Saveflüge bei Bedrohung und Sammel-Saveflug nach Zeitplan', 'bool'],
+    ['strategie.schutz','Notfallstrategie','select:schutz'],
+    ['strategie.station','Ausweichplanet für Stationierung','select:station'],
     ['saveVorlaufSekunden', 'Spätestens so viele Sekunden vor dem Einschlag starten (1–3600)', 'number'],
     ['saveRueckrufMinuten', 'Rückruf nach dem Einschlag in Minuten (0–1440)', 'number'],
     ['saveflugStufen', 'Geschwindigkeiten bei Bedrohung in % (kommagetrennt)', 'liste']
@@ -527,35 +510,34 @@ function setzePfad(obj, pfad, wert) {
 }
 
 async function ladeConfig() {
+  const bereich = configSection;
+  $('#btn-config-speichern').disabled = true;
+  $('#config-formular').replaceChildren();
+  $('#config-zusatz').textContent='Lade Einstellungen …';
+  $('#spiel-posten').hidden = true;
+  $('#zugang-hinweis').hidden = true;
   try {
     if (!aktivesKontoId) await ladeKontenUI();
     const konto = aktivesKontoId;
     const cfg = await api('/api/config');
-    if (konto !== aktivesKontoId) return;
-    configAktuell = cfg;
-    bauPlanLokal = JSON.parse(JSON.stringify(configAktuell.bauPlan || {}));
     await katalogLade();
-    baueConfigSeitenleiste();
-    zeigeConfigSection(configSection);
-  } catch (e) { /* ignore */ }
-}
-
-function baueConfigSeitenleiste() {
-  const el = $('#config-seitenleiste');
-  el.innerHTML = CONFIG_SECTIONS.map(s =>
-    `<button type="button" class="config-knopf${s.id === configSection ? ' aktiv' : ''}" data-cs="${s.id}">${s.icon} ${s.titel.replace(/^\S+\s*/, '')}</button>`
-  ).join('');
-  el.querySelectorAll('[data-cs]').forEach(b => b.addEventListener('click', () => {
-    configSection = b.dataset.cs;
-    el.querySelectorAll('.config-knopf').forEach(x => x.classList.toggle('aktiv', x === b));
-    zeigeConfigSection(configSection);
-  }));
+    if (konto !== aktivesKontoId || bereich !== configSection) return;
+    configAktuell = cfg;
+    zeigeConfigSection(bereich);
+    $('#btn-config-speichern').disabled = false;
+  } catch (e) { $('#config-zusatz').textContent=e.message; }
 }
 
 function feldHtml(k, label, typ, wert) {
   const wertStr = Array.isArray(wert) ? wert.join(', ') : (wert != null ? String(wert) : '');
   if (typ === 'bool') {
     return `<label>${label}<select data-k="${k}"><option value="true"${wert ? ' selected' : ''}>Ja</option><option value="false"${!wert ? ' selected' : ''}>Nein</option></select></label>`;
+  }
+  if (['select:bedarf','select:schutz','select:station'].includes(typ)) {
+    const optionen = typ==='select:bedarf' ? {aus:'Überschüsse liefern',auto:'Bau vor Forschung',bau:'Nur Bau',forschung:'Nur Forschung'} :
+      typ==='select:schutz' ? {save:'Notfall-Saveflug',simulation:'Verteidigung simulieren, sonst retten',station:'Stationieren, sonst Saveflug'} :
+      {'':'Keine Stationierung',...(wert ? {[wert]:wert} : {})};
+    return `<label>${label}<select data-k="${k}">${Object.entries(optionen).map(([v,t])=>`<option value="${esc(v)}"${v===wert?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   }
   if (typ === 'select:kampf') {
     const modi = { auto: 'Automatisch · NPC / KI', npc: 'Nur NPC · Position 4', ki: 'Nur KI · Spionage + Simulation', spieler: 'Nur ausgewählte Spieler' };
@@ -617,6 +599,7 @@ function zeigeKampfFormular(f) {
   const typen = Object.entries(katalogCache.schiffe).filter(([, d]) => d.angriffErlaubt);
   f.innerHTML = gruppe('Zielauswahl', 'Startplaneten, Umkreis, Priorität und Abstände unter Angriffsplan festlegen.') +
     feld('angreifen', 'Auto-Fight aktiv') + feld('autoFightModus', 'Modus', 'select:kampf') +
+    feld('strategie.farmer','Ziele nach Ertrag und geschätzter Lagerfüllung priorisieren') +
     '<div class="kampf-gruppe" id="spieler-ziele" hidden></div>' +
     zahlen('kiAbPunkte', 'flotteReserve') +
     zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 150 Min.)', 1, 9000]) +
@@ -648,7 +631,7 @@ async function transportForm(box) {
   const konto = aktivesKontoId;
   box.textContent = 'Lade eigene Planeten …';
   try {
-    const { planeten } = await api('/api/spielstand');
+    const { planeten, bedarf } = await api('/api/strategie');
     if (!box.isConnected || konto !== aktivesKontoId) return;
     const c = configAktuell.transport;
     const text = p => `${esc(p.name)} · ${esc(p.key)}`;
@@ -656,7 +639,8 @@ async function transportForm(box) {
       `<option value="${esc(p.key)}"${p.key === c.ziel ? ' selected' : ''}>${text(p)}</option>`).join('')}</select></label>
       <h4>Lieferplaneten</h4><div class="spieler-auswahl">${planeten.map(p =>
         `<label><input type="checkbox" value="${esc(p.key)}"${c.quellen.includes(p.key) ? ' checked' : ''}> ${text(p)}</label>`).join('')}</div>
-      <p class="hinweis-text">Überschüsse werden anteilig verladen. Pro Bot-Lauf startet höchstens ein Flug. Frachter kehren leer zurück. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen.</p>
+      <p class="hinweis-text">Pro Lauf höchstens eine Lieferung. Bei Bedarfssteuerung zählen anfliegende Rohstoffe mit. Die Restlieferung darf kleiner als die Mindestladung sein. Forschung startet am Zielplaneten.</p>
+      ${bedarf?.key?`<p>${esc(bedarf.key)} · Fehlmenge nach Anflügen: ${['metall','kristall','tritium'].map(k=>`${fmt(bedarf.fehlt[k])} ${k}`).join(' · ')}</p>`:''}
       <h4>Letzte Transportprüfung</h4><div id="transport-stand"></div>`;
     const ziel = $('#transport-ziel');
     ziel.onchange = () => box.querySelectorAll('input').forEach(el => {
@@ -683,7 +667,9 @@ function zeigeTransportStand(s) {
 function zeigeConfigSection(id) {
   const s = CONFIG_SECTIONS.find(x => x.id === id) || CONFIG_SECTIONS[0];
   if (!configAktuell) return;
-  $('#config-titel').textContent = s.titel;
+  $('#btn-config-speichern').hidden = id === 'zugang';
+  $('#zugang-hinweis').hidden = id !== 'zugang';
+  if (id === 'handel') ladeHandelskurse();
   const f = $('#config-formular');
   f.oninput = null;
   f.classList.toggle('kampf-form', s.id === 'angriff');
@@ -691,6 +677,7 @@ function zeigeConfigSection(id) {
   $('#config-zusatz').innerHTML = '';
   f.innerHTML = s.felder.map(([k, label, typ]) => feldHtml(k, label, typ, holePfad(configAktuell, k))).join('');
   f.dataset.laden = '1';
+  if (s.id==='recycling') Object.assign(f.querySelector('[data-k="strategie.nachlauf"]'),{min:3,max:600,required:true});
   if (s.id === 'transport') {
     $('#config-zusatz').innerHTML = '<div id="transport-plan"></div>';
     transportForm($('#transport-plan'));
@@ -719,15 +706,22 @@ function zeigeConfigSection(id) {
     $('#config-zusatz').innerHTML = '<p class="hinweis-text">Nein: Alle Planeten zählen gemeinsam. Ja: Jede im Farmer freigegebene Werft baut für ihren eigenen Startplaneten nach. Ohne Planeinträge zählt der eingestellte Angriffsplanet.</p><p id="sonden-stand"></p>';
     zeigeSondenStand(window._status);
   }
-  if (s.sonder === 'forschung') zeigeForschungZusatz();
-  if (s.sonder === 'bauPlan') zeigeBauPlanZusatz();
   if (s.sonder === 'zugang') zeigeZugangZusatz();
   if (s.id === 'savefluege') {
+    const station = f.querySelector('[data-k="strategie.station"]');
+    const konto = aktivesKontoId;
+    api('/api/spielstand').then(j=>{
+      if (!station.isConnected || konto!==aktivesKontoId || !j.planeten) return;
+      const wert = station.value;
+      station.replaceChildren(new Option('Keine Stationierung',''),...j.planeten.map(p=>new Option(`${p.name} · ${p.key}`,p.key)));
+      station.value=wert;
+    }).catch(()=>{});
     const vor = f.querySelector('[data-k="saveVorlaufSekunden"]');
     const nach = f.querySelector('[data-k="saveRueckrufMinuten"]');
     Object.assign(vor, { min: 1, max: 3600, required: true });
     Object.assign(nach, { min: 0, max: 1440, required: true });
-    $('#config-zusatz').innerHTML = `<p class="klein-text">Der Bot beginnt den Start 3 Sekunden früher. Der Rückruf leitet die Umkehr ein. Die Rückreise dauert so lange wie der bisherige Hinflug. Bei nahen Angriffswellen verschiebt sich der Rückruf.</p>
+    $('#config-zusatz').innerHTML = `<p class="hinweis-text">Bei Stationierung bleiben Schiffe am Ausweichplaneten. Im Simulationsmodus wird nur bei aktuellen Gegnerdaten und 100 verlustfreien Siegen verteidigt.</p>
+      <p class="klein-text">Der Bot beginnt den Start 3 Sekunden früher. Der Rückruf leitet die Umkehr ein. Die Rückreise dauert so lange wie der bisherige Hinflug. Bei nahen Angriffswellen verschiebt sich der Rückruf.</p>
       <h3>Warnung auf allen Seiten</h3><div id="warn-demo" class="bedrohung-banner"></div><p id="warn-zeiten" class="klein-text"></p>`;
     const vorschau = () => {
       const ankunft = new Date().setHours(22, 0, 0, 0);
@@ -763,73 +757,12 @@ function leseConfigFormular() {
   });
 }
 
-/* --- Sonder: Forschungs-Reihenfolge als Chips --- */
-function zeigeForschungZusatz() {
-  const fo = (katalogCache || {}).forschung || {};
-  const keys = Object.keys(fo);
-  if (!keys.length) return;
-  $('#config-zusatz').innerHTML =
-    '<div class="klein-text" style="margin:10px 0 6px">Verfügbare Technologien — Klick fügt zur Priorität hinzu / entfernt sie (Reihenfolge = Priorität, Labor wird nie abgebrochen):</div>' +
-    '<div id="forschung-chips" class="chips"></div>';
-  const input = document.querySelector('[data-k="forschungsReihenfolge"]');
-  const box = $('#forschung-chips');
-  const zeichne = () => {
-    const aktiv = new Set(String(input.value).split(',').map(t => t.trim()).filter(Boolean));
-    box.innerHTML = keys.map(k => `<button type="button" class="chip${aktiv.has(k) ? ' aktiv' : ''}" data-fk="${k}">${esc(fo[k].name || k)}</button>`).join('');
-    box.querySelectorAll('[data-fk]').forEach(b => b.addEventListener('click', () => {
-      const k = b.dataset.fk;
-      const s = new Set(String(input.value).split(',').map(t => t.trim()).filter(Boolean));
-      if (s.has(k)) s.delete(k); else s.add(k);
-      input.value = [...s].join(', ');
-      zeichne();
-    }));
-  };
-  zeichne();
-}
-
-/* --- Sonder: Bau-Plan pro Planet (mehrere Einträge je Planet) --- */
-async function zeigeBauPlanZusatz() {
-  let planeten = [];
-  try { const s = await api('/api/spielstand'); planeten = s.planeten || []; } catch (e) { /* ignore */ }
-  const gb = (katalogCache || {}).gebaeude || {};
-  bauPlanLokal = normalizeBauPlan(bauPlanLokal);
-  $('#config-zusatz').innerHTML = `
-    <div class="klein-text" style="margin:10px 0 6px">Bau-Plan: eigener Auftrag pro Planet (hat Vorrang vor der Standard-Logik, mehrerer Einträge werden der Reihe nach abgebaut). Läuft ein Auftrag, wird niemals eingegriffen — der Plan wartet. Bequemer: Seite „🏗 Bau &amp; Forschung“.</div>
-    <div class="steuerleiste">
-      <select id="bauplan-planet" style="flex:1"><option value="">— Planet —</option>${planeten.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select>
-      <select id="bauplan-gebaeude" style="flex:1">${Object.entries(gb).map(([k, v]) => `<option value="${k}">${esc(v.name || k)}</option>`).join('')}</select>
-      <label>bis Stufe <input type="number" id="bauplan-bis" value="6" min="1" max="30" style="width:70px"></label>
-      <button type="button" id="btn-bauplan-add" class="knopf knopf-cyan">+ Einplanen</button>
-    </div>
-    <div id="bauplan-liste" style="margin-top:10px"></div>`;
-  const zeichneListe = () => {
-    const eintraege = [];
-    for (const pk in bauPlanLokal) for (const p of bauPlanLokal[pk]) eintraege.push({ pk, p });
-    $('#bauplan-liste').innerHTML = eintraege.length ? eintraege.map(({ pk, p }) => {
-      const pl = planeten.find(x => x.key === pk);
-      return `<div class="bauplan-zeile"><span>🪐 ${esc((pl && pl.name) || pk)} → ${esc((gb[p.key] && gb[p.key].name) || p.key)} bis Stufe ${p.bis}</span><button type="button" class="knopf knopf-rot klein" data-bp="${esc(pk)}" data-bpk="${esc(p.key)}">✕</button></div>`;
-    }).join('') : '<div class="klein-text">Kein Bau-Plan — es gilt die Standard-Logik (Alpha: Werft/Produktionsanlage im Wechsel, andere Kolonien nach Bedarf).</div>';
-    $('#bauplan-liste').querySelectorAll('[data-bp]').forEach(b => b.addEventListener('click', () => {
-      bauPlanLokal[b.dataset.bp] = (bauPlanLokal[b.dataset.bp] || []).filter(x => x.key !== b.dataset.bpk);
-      if (!bauPlanLokal[b.dataset.bp].length) delete bauPlanLokal[b.dataset.bp];
-      zeichneListe();
-    }));
-  };
-  zeichneListe();
-  $('#btn-bauplan-add').addEventListener('click', () => {
-    const pk = $('#bauplan-planet').value, k = $('#bauplan-gebaeude').value, bis = Number($('#bauplan-bis').value) || 1;
-    if (!pk || !k) { melde('⚠️ Planet + Gebäude wählen'); return; }
-    const list = bauPlanLokal[pk] = bauPlanLokal[pk] || [];
-    const alt = list.find(x => x.key === k);
-    if (alt) alt.bis = bis; else list.push({ key: k, bis });
-    zeichneListe();
-  });
-}
-
 /* --- Sonder: Zugangsdaten --- */
 async function zeigeZugangZusatz() {
+  const konto=aktivesKontoId;
   let z = {};
   try { z = await api('/api/zugang'); } catch (e) { /* ignore */ }
+  if (konto!==aktivesKontoId || configSection!=='zugang') return;
   $('#config-zusatz').innerHTML = `
     <div class="feld" style="margin-top:10px"><label>Rufzeichen (Spielername)<input type="text" id="zugang-name" value="${esc(z.name || '')}" autocomplete="username"></label></div>
     <div class="feld"><label>Passwort <span class="klein-text">(nur zum Login — wird nie angezeigt)</span>
@@ -877,11 +810,16 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   delete c.spielerZiele;
-  c.bauPlan = bauPlanLokal;
-  if (configSection !== 'transport') delete c.transport;
-  if (['angriff', 'abfang', 'schiffe', 'transport'].includes(configSection)) {
+  {
     const keys = new Set($$('#config-formular [data-k]').map(el => el.dataset.k.split('.')[0]));
     for (const k of Object.keys(c)) if (!keys.has(k)) delete c[k];
+    if (keys.has('strategie')) {
+      c.modulOptionen = Object.fromEntries($$('#config-formular [data-k^="strategie."]').map(el=>{
+        const k=el.dataset.k.split('.')[1];
+        return [k,c.strategie[k]];
+      }));
+      delete c.strategie;
+    }
     if (configSection === 'transport') {
       if ($('#transport-plan')?.dataset.konto !== aktivesKontoId) {
         $('#config-status').textContent = 'Planeten bitte neu laden.';
@@ -897,14 +835,6 @@ $('#btn-config-speichern').addEventListener('click', async () => {
       }
       c.spielerZiele = $$('#spieler-ziele input[data-ziel]:checked').map(el => ({ key: el.dataset.ziel, besitzer: el.dataset.besitzer }));
     }
-  } else {
-    delete c.autoFightModus;
-    delete c.kiAbfang;
-    delete c.kiAbfangSek;
-    delete c.angreifen;
-    delete c.sondenJeStartplanet;
-    delete c.sondenZiel;
-    delete c.autoSonden;
   }
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
@@ -924,59 +854,12 @@ function zeigeSondenStand(s) {
     : 'Noch kein automatischer Werftcheck.';
 }
 
-/* ---------- Hauptspiel (Live-Ansicht aus der Bot-Verbindung) ---------- */
-const TECH_ANZEIGE = ['waffensystem', 'schildsysteme', 'materialforschung', 'energietechnik', 'spionagetechnik', 'navigationstechnik'];
-
-async function ladeHauptspiel() {
+async function ladeHandelskurse() {
+  const konto=aktivesKontoId;
   try {
     const [s, kat] = await Promise.all([api('/api/spielstand'), katalogLade()]);
-    const info = $('#spiel-stand-info');
-    if (!info) return;
-    if (s.leer) {
-      $('#spiel-kopfdaten').innerHTML = '';
-      $('#spiel-planeten').innerHTML = '<div class="panel">Noch kein Spielstand — bitte zuerst anmelden.</div>';
-      return;
-    }
-    info.textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE') + ' · automatisch alle 10 s';
-    $('#spiel-kopfdaten').innerHTML =
-      `<span class="kennzeichen">👤 ${esc(s.spielerName || '?')}</span>` +
-      `<span class="kennzeichen">🏅 ${esc(s.klasse || '?')}</span>` +
-      `<span class="kennzeichen">⭐ ${fmt(s.punkte)} Punkte</span>` +
-      `<span class="kennzeichen">💳 ${fmt(s.credits)} Credits</span>`;
-    /* Planeten */
-    const gb = kat.gebaeude || {};
-    const bed = bedrohungInfo(s);
-    $('#spiel-planeten').innerHTML = s.planeten.map(p => {
-      const e = p.energie;
-      const faktorP = e ? Math.min(100, Math.round(e.faktor * 100)) : 100;
-      const geb = Object.entries(p.gebaeude || {}).slice(0, 10).map(([k, n]) => `${esc((gb[k] && gb[k].name) || k)} ${n}`).join(' · ');
-      const gebMehr = Object.keys(p.gebaeude || {}).length > 10 ? ' …' : '';
-      const bedrohungen = bed.jePlanet[p.key] || [];
-      const bedHtml = bedrohungen.map(b => `<span class="bedrohung-badge ${b.klass}" title="${esc(b.text)}">${b.symbol}</span>`).join('');
-      return `<div class="panel planet-karte${bedrohungen.length ? ' unter-angriff' : ''}">
-        <div class="planet-kopf">
-          <span class="planet-name">🪐 ${esc(p.name)} ${bedHtml}</span>
-          <span class="planet-pos">${esc(p.sysId)}:${p.position}${p.key === s.aktiverPlanet ? ' <span class="planet-aktiv">◆ AKTIV</span>' : ''}</span>
-        </div>
-        <div class="res-chips">${['metall', 'kristall', 'tritium'].map(r => `<span class="res-chip ${r}">${RES_ICON[r]} ${fmt(p.resourcen[r])}</span>`).join('')}</div>
-        <div class="energie-balken"><div class="energie-fuell" style="width:${faktorP}%"></div></div>
-        <div class="klein-text">⚡ ${e ? fmt(e.erzeugung) + ' / ' + fmt(e.verbrauch) + ' (' + faktorP + ' %)' : '—'}${p.bauauftrag ? ' · 🏗️ ' + esc(p.bauauftrag.key || p.bauauftrag.typ || 'Bau läuft…') + (p.bauauftrag.fertigUm ? ' bis ' + fmtZeit(p.bauauftrag.fertigUm) : '') : ''}</div>
-        <div class="klein-text">🏗 ${geb}${gebMehr}</div>
-        <div class="klein-text">🚀 ${Object.entries(p.schiffe || {}).filter(([, n]) => n > 0).map(([k, n]) => fmt(n) + '× ' + k).join(', ') || 'keine Schiffe'}</div>
-      </div>`;
-    }).join('');
-    /* Flotten */
-    const f = s.flotten || [];
-    $('#spiel-flotten').innerHTML = f.length ? '<table class="daten"><tr><th>Zweck</th><th>Route</th><th>Ankunft</th><th>Schiffe</th></tr>' + f.map(fl => {
-      const zeit = fl.ankunft - Date.now();
-      return `<tr><td>${esc(fl.zweck)}</td><td>${esc(fl.startPlanetKey || '?')} → ${esc((fl.zielSys || '?') + ':' + fl.zielPos)}</td><td>${zeit > 0 ? 'in ' + Math.round(zeit / 60000) + ' min' : '—'}</td><td>${Object.entries(fl.schiffe || {}).map(([k, n]) => fmt(n) + '× ' + k).join(', ')}</td></tr>`;
-    }).join('') + '</table>' : '<div class="klein-text">Keine aktiven Flotten.</div>';
-    /* Forschung & Bau */
-    const fa = s.forschungsauftrag;
-    const fo = s.forschung || {};
-    $('#spiel-forschung').innerHTML =
-      `<div class="klein-text" style="margin-bottom:8px">${fa ? '🔬 Labor: <b>' + esc((kat.forschung && kat.forschung[fa.key] && kat.forschung[fa.key].name) || fa.key || '?') + '</b>' + (fa.fertigUm ? ' · fertig ' + fmtZeit(fa.fertigUm) : '') : '🔬 Labor frei'}</div>` +
-      TECH_ANZEIGE.map(k => `<div class="res-zeile"><span class="res-label">${esc((kat.forschung && kat.forschung[k] && kat.forschung[k].name) || k)}</span><span class="res-wert">Stufe ${fo[k] || 0}</span></div>`).join('');
+    if (s.leer || konto!==aktivesKontoId || configSection!=='handel') return;
+    $('#spiel-posten').hidden=false;
     /* Handelsposten */
     const pk = kat.posten;
     if (pk && pk.kurse) {
@@ -993,7 +876,6 @@ async function ladeHauptspiel() {
   } catch (e) { /* ignore */ }
 }
 $('#btn-spiel-oeffnen').addEventListener('click', () => window.open('https://spacepioneers.net', '_blank', 'noopener'));
-$('#btn-spiel-aktualisieren').addEventListener('click', ladeHauptspiel);
 
 /* ---------- Bau & Forschung (Reiter: Gebäude / Forschung / Werft) ---------- */
 let planungDaten = null;
@@ -1024,17 +906,10 @@ function normalizeBauPlan(bp) {
   return out;
 }
 
-function planungNavRegister() {
-  $$('.reiter').forEach(b => b.addEventListener('click', () => {
-    $$('.reiter').forEach(x => x.classList.remove('aktiv'));
-    $$('.reiter-inhalt').forEach(x => x.classList.remove('aktiv'));
-    b.classList.add('aktiv');
-    document.getElementById('reiter-' + b.dataset.reiter).classList.add('aktiv');
-  }));
-}
-
 async function ladePlanung() {
+  if (!aktivesKontoId) await ladeKontenUI();
   const konto = aktivesKontoId;
+  $('#btn-bauplan-speichern').disabled = true;
   $('#btn-forschplan-speichern').disabled = true;
   try {
     const [p, c] = await Promise.all([api('/api/planung'), api('/api/config')]);
@@ -1044,6 +919,12 @@ async function ladePlanung() {
       return;
     }
     planungDaten = p;
+    $('#plan-bauen').checked = c.bauen;
+    $('#plan-forschen').checked = c.forschung;
+    $('#plan-werft').value = c.alphaZiel?.raumschiffswerft ?? 6;
+    $('#plan-anlage').value = c.alphaZiel?.produktionsanlage ?? 6;
+    $('#btn-bauplan-speichern').dataset.konto = konto;
+    $('#btn-bauplan-speichern').disabled = false;
     bauplanCache = normalizeBauPlan(c.bauPlan);
     forschplanCache = Array.isArray(c.forschungsReihenfolge) ? c.forschungsReihenfolge.slice() : [];
     /* Planeten-Auswahllisten befüllen */
@@ -1063,7 +944,7 @@ async function ladePlanung() {
     zeigePlanungForschung(c.forschungsZiele || {});
     $('#btn-forschplan-speichern').dataset.konto = konto;
     $('#btn-forschplan-speichern').disabled = false;
-    $('#forschplan-status').textContent = c.forschung ? '' : 'Auto-Forschung ist in den Einstellungen ausgeschaltet.';
+    $('#forschplan-status').textContent = '';
     zeigePlanungWerft();
     $('#planung-info').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE');
   } catch (e) { /* ignore */ }
@@ -1153,9 +1034,12 @@ function zeigePlanungGebaeude() {
   });
 }
 
-$('#btn-bauplan-speichern').addEventListener('click', async () => {
+$('#btn-bauplan-speichern').addEventListener('click', async e => {
+  if (e.currentTarget.dataset.konto !== aktivesKontoId) return ladePlanung();
+  if (!$('#plan-werft').reportValidity() || !$('#plan-anlage').reportValidity()) return;
   try {
-    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bauPlan: bauplanCache }) });
+    const alphaZiel = { raumschiffswerft: $('#plan-werft').valueAsNumber, produktionsanlage: $('#plan-anlage').valueAsNumber };
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bauPlan: bauplanCache, bauen:$('#plan-bauen').checked, alphaZiel }) });
     $('#bauplan-status').textContent = '✅ Auto-Bau-Plan gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('🏗 Auto-Bau-Plan gespeichert');
     setTimeout(ladePlanung, 400);
@@ -1224,7 +1108,7 @@ $('#btn-forschplan-speichern').addEventListener('click', async e => {
     if (feld.value && feld.validity.valid) forschungsZiele[feld.dataset.afBis] = feld.valueAsNumber;
   }
   try {
-    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forschungsReihenfolge: forschplanCache, forschungsZiele }) });
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forschung:$('#plan-forschen').checked, forschungsReihenfolge: forschplanCache, forschungsZiele }) });
     $('#forschplan-status').textContent = '✅ Auto-Forschungs-Plan gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('🔬 Auto-Forschungs-Plan gespeichert (' + forschplanCache.length + ' Technologien)');
   } catch (e) { $('#forschplan-status').textContent = '⚠️ ' + e.message; }
@@ -1289,9 +1173,11 @@ function zeigePlanungWerft() {
   });
 }
 
-/* ---------- Start ---------- */
-ladeKontenUI();
-ladeStatus();
+/* Die Konten- und Statusanzeigen werden beim Aufbau der Seitenleiste erzeugt. */
+document.addEventListener('DOMContentLoaded', () => {
+  ladeKontenUI();
+  ladeStatus();
+});
 setInterval(ladeStatus, 2000);
 setInterval(() => { if ($('#seite-zentrale').classList.contains('aktiv')) ladeZentrale(); }, 5000);
 setInterval(() => { if ($('#seite-log').classList.contains('aktiv')) ladeLog(false); }, 2500);

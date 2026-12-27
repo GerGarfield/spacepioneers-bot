@@ -1249,6 +1249,15 @@ async function apiHandler(req, res, url) {
           return json(res, 400, { fehler: 'Ungültige Zielstufe im Forschungsplan.' });
         }
       }
+      if (b.modulOptionen !== undefined) {
+        const erlaubt = ['bedarf','schutz','station','synchron','farmer','recycling','nachlauf'];
+        if (url.searchParams.get('konto')!==k0.id || !b.modulOptionen || typeof b.modulOptionen!=='object' ||
+            Object.keys(b.modulOptionen).some(k=>!erlaubt.includes(k))) return json(res,400,{fehler:'Ungültige Moduloptionen.'});
+        const neu = { ...k0.config.strategie, ...b.modulOptionen };
+        const fehler = strategie.pruefe(neu,k0.client.zustand?.spieler?.[k0.client.ich?.spielerId],apiVon(k0));
+        if (fehler) return json(res,400,{fehler});
+        k0.config.strategie = neu;
+      }
       for (const kk in CONFIG_DEFAULTS) if (!['zugang','strategie'].includes(kk) && b[kk] !== undefined) k0.config[kk] = b[kk];
       k0.sStore.saveConfig(k0.config);
       if (k0.bot) k0.bot.config = Object.assign({}, k0.bot.config, k0.config);

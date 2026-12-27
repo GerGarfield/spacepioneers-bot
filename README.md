@@ -15,7 +15,7 @@ Flugzeiten und die Kampf-Simulation.
 3. Browser öffnet sich automatisch: **http://127.0.0.1:8787** (im LAN zusätzlich unter der eigenen IP, Port 8787).
 4. Im Anmelde-Terminal Spielername + Passwort eingeben → ▶ **Start**.
 
-Der Bot hält sich selbst aktuell: **Einstellungen → Bot-Update** prüft alle 30 Minuten
+Der Bot hält sich selbst aktuell: **Verwaltung → Updates** prüft alle 30 Minuten
 auf GitHub und spielt neue Builds automatisch ein (oder manuell per Knopf).
 Vor dem Neustart sichert er die alte .exe als `.alt` und prüft die neue Version per
 HTTP — startet sie nicht, wird automatisch zurückgerollt. Laufende Bots werden nach
@@ -38,24 +38,27 @@ Commit-SHA (`lib/build-info.js`, wird bei jedem Build geschrieben).
 
 ## Strategie & Bilanz
 
-Nach dem Start links **Strategie & Bilanz** öffnen oder lokal [direkt aufrufen](http://127.0.0.1:8787/#strategie).
-Oben das Konto wählen, die gewünschten Optionen in den Reitern einstellen und **Strategie speichern** drücken.
+Alle Bereiche sind in der linken Seitenleiste erreichbar. Eine Gruppe aufklappen und den gewünschten Unterpunkt wählen. Auf kleinen Bildschirmen öffnet **☰** das Menü. Die [Bilanz direkt aufrufen](http://127.0.0.1:8787/#strategie).
+Oben das Konto wählen und Änderungen im jeweiligen Untermenü speichern.
 Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **Standard** aktiv; neue Flug-, Bau- und Benachrichtigungsoptionen sind ausgeschaltet.
 
-| Reiter | Einstellungen und Auswertung |
+| Seitenleiste | Einstellungen und Auswertung |
 |---|---|
-| **Bilanz** | Kontenvergleich, Punkte und Rangentwicklung, Flottenwert, Feuerkraft, Flottenauslastung, Produktion pro Stunde und Tag, Raid-Bilanz und Engpässe. |
-| **Wirtschaft** | Bedarfslieferungen, wirtschaftliche Reihenfolge der ausgewählten Gebäude, individuelle Kolonieziele und Vorlagen für künftige Planeten. |
-| **Flotte & Schutz** | Wunschflotte, Platzreservierungen, ertragsorientierte Zielwahl, synchrones Abfangen, Kampf-Recycling und Notfallstrategie. |
-| **Profile & Woche** | Grundprofil und ein Zeitfenster je Wochentag, auch über Mitternacht. |
-| **KI-Beobachtung** | Beobachtete Angriffszeiten, eigene Scans, durchschnittlicher Ertrag je Ziel, geschätzte Lagerfüllung und abgeschlossene Abfangversuche. |
-| **Protokoll & Wartung** | Letzte Entscheidungen, automatische Verbindungs- und Laufüberwachung, Sicherungen und Telegram. |
+| **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie. |
+| **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie und Kolonisation. |
+| **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen. |
+| **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze und Recycling inklusive Kampf-Recycling. |
+| **Farmer** | Angriffsplan, Auto-Fight & Spionage mit Zielpriorisierung, Zielauswertung, Raids, Kampfsimulator. |
+| **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug und Verteidigung. |
+| **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
+| **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
+| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram mit Entscheidungsprotokoll sowie Updates. |
 
 ### Beispiel: Forschung mit Lieferungen finanzieren
 
-1. Unter **Flüge → Rohstofftransport** das Forschungsziel als Zielplanet wählen, Lieferplaneten markieren, Reserven und Intervall festlegen und den Transport aktivieren.
+1. Unter **Wirtschaft → Rohstofftransport** das Forschungsziel als Zielplanet wählen, Lieferplaneten markieren, Reserven und Intervall festlegen und den Transport aktivieren.
 2. Unter **Aufbau → Forschung** die gewünschte Technologie und Zielstufe wählen oder einen Forschungsauftrag vormerken.
-3. Unter **Strategie & Bilanz → Wirtschaft** den Liefermodus **Nur Forschung** wählen und speichern.
+3. Unter **Wirtschaft → Rohstofftransport** den Liefermodus **Nur Forschung** wählen und speichern.
 
 Fehlen z. B. 150.000 Metall und 50.000 Kristall und sind bereits 40.000 Metall im Anflug, werden höchstens 110.000 Metall und 50.000 Kristall nachgefordert. Der Bot vergleicht den Treibstoff je gelieferter Einheit. Für die letzte Restmenge darf er die Mindestladung unterschreiten. Vor der Forschung wechselt er auf den Zielplaneten und prüft Labor und Rohstoffe. **Bau vor Forschung** bedient zuerst einen offenen Gebäudeauftrag. **Normaler Transport** liefert wieder Überschüsse.
 
@@ -99,14 +102,14 @@ Die Chronik speichert bis zu 6.000 Ereignisse für maximal 31 Tage. Rohberichte 
 ### Telegram einrichten
 
 1. Über **@BotFather** einen Bot erstellen und den Chat mit dem Bot starten.
-2. Auf dem Server das Token als Umgebungsvariable pro Konto hinterlegen, z. B. `NEBULA_TELEGRAM_KONTO_1`. Die benötigte Variable steht im Reiter **Protokoll & Wartung**. Danach die EXE mit dieser Umgebung neu starten.
+2. Auf dem Server das Token als Umgebungsvariable pro Konto hinterlegen, z. B. `NEBULA_TELEGRAM_KONTO_1`. Die benötigte Variable steht unter **Verwaltung → Wartung & Telegram**. Danach die EXE mit dieser Umgebung neu starten.
 3. Die numerische Chat-ID eintragen, Telegram aktivieren und speichern. Der Bot sendet eine Bestätigung. Das Token wird weder ins Webformular eingegeben noch über die API ausgegeben.
 
 Meldungen umfassen eingehende Angriffe, Kampfresultate, Verluste und Verbindungsabbrüche.
 
 ## Funktionen
 
-Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-Module und Verwaltung. Mit ◐ zwischen heller und dunkler Ansicht wechseln. Die getrennte Testansicht mit Beispieldaten startet lokal über `node scripts/vorschau.js` auf `http://127.0.0.1:8799`.
+Links stehen alle Module mit ihren Untermenüs. Der Spiel-Link öffnet SpacePioneers in einem eigenen Fenster. Mit ◐ zwischen heller und dunkler Ansicht wechseln. Die getrennte Testansicht mit Beispieldaten startet lokal über `node scripts/vorschau.js` auf `http://127.0.0.1:8799`.
 
 | Bereich | Was er tut |
 |---|---|
@@ -116,33 +119,33 @@ Oben: Bot, Imperium, Galaxie, Flüge, Simulator, Zeitplan und Spiel. Links: Bot-
 | **Defender** | Eingehende Bedrohungen, geplante Rückrufe, Notfallschutz und Nachtfenster. |
 | **Zielauswertung** | Neuester Bericht je Ziel aus den letzten 200 Spionageberichten, mit Suche, Sortierung und Übergabe an den Simulator. |
 | **Berichte** | Kampf- und Spionageberichte einzeln aufklappen und löschen oder den gewählten Reiter leeren. Nur im Bot, pro Konto. Gelöschte IDs verhindern erneuten Import. Für aktive Raids benötigte Berichte bleiben erhalten. |
-| **Auto-Forschung** | Unter Bau & Forschung → Forschung Technologien anhaken, „Bis Stufe“ setzen (leer = Spielmaximum) und speichern. Erreichte Ziele werden übersprungen. Explizite Einzelaufträge in der Warteschlange sind unabhängig davon. |
+| **Auto-Forschung** | Unter Aufbau → Forschung Technologien anhaken, „Bis Stufe“ setzen (leer = Spielmaximum) und speichern. Erreichte Ziele werden übersprungen. Explizite Einzelaufträge in der Warteschlange sind unabhängig davon. |
 | **Simulator** | Startplanet wählen, Spionagebericht laden oder Verteidigung eingeben und **⚡ Flottenmix optimieren**. Nur verfügbare, zum Angriff zugelassene Schiffe dieses Planeten zählen. Die Suche vergleicht reine und gemischte Flotten mit der Spielformel. Ab 90 % simulierten Siegen zählt die höchste Bilanz aus Beute + Bonus − Verlusten − Flugkosten (bei bekannter Strecke, 100 % Tempo). Trümmer zählen separat. Die besten Varianten werden mit bis zu 100 Durchläufen verglichen; bei großen Beständen ist die Suche eine Näherung. |
 | **Warteschlange** | Explizite Queue für **Forschung / Gebäude / Schiffe / Verteidigung** — wird abgearbeitet, wenn Labor/Bauplatz/Werft frei; Unbezahlbares wird **gewartet**, nie übersprungen |
 | **Raids** | **Spionage-First** (Standard): Sonden → Bericht → echte Sieg-Simulation → Angriff nur bei Sieg ≥ Schwelle · alternativ klassischer Zeitplan-Modus (Recycler zuerst, Angriffsflotte trifft kurz vor den Recyclern ein) |
 | **Angriffsplan** | Startplaneten für KI- oder NPC-Ziele im eigenen Umkreis freigeben, nur im Angriffsfenster, mit Cooldown und Saveflug-Reserve |
 | **Scanner** | Ganzes Universum: alle Planeten + Debris-Felder, echte Spielernamen, KI/Echt-Erkennung, Suche |
 | **Log** | Alle Aktionen live im Terminal |
-| **Einstellungen** | Alle Automatik-Schalter inkl. Verteidigungs-Regel, Sonden-Zielbestand, Verkaufschwellen · **Bot-Update (GitHub)** |
+| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung, Telegram und Updates |
 
 ## Automatik-Regeln
 
 - **Transportprüfung**: Fällige Lieferungen haben Vorrang vor neuen Routineangriffen und Recycling. Sonden nutzen separate Plätze. Eine Flottenreserve bleibt frei. Die Transportseite nennt je Quelle den Wartegrund. Nach eindeutiger Ablehnung wird frühestens nach zwei Minuten erneut geprüft, bei unklarer Bestätigung erst nach dem eingestellten Intervall.
 
-- **Einstellungen → KI-Abfangsystem** (auch direkt im Defender): Im aktiven KI-Modus berechnet der Bot für beobachtete reguläre KI-Angriffe die Rückkehr zum Ursprungsplaneten aus Einschlag plus Hinflugdauer. Zielankunft standardmäßig 10 Sekunden später (3–120 s). Ein eigener Start kann vor dem Einschlag liegen. Dann zählt die gesamte anfliegende Flotte zusätzlich zur gescannten Verteidigung; nach dem Einschlag braucht der Bot einen eindeutigen Kampfbericht mit Überlebenden. Ohne frischen Spionagebericht, bei verpasstem Startfenster oder verletzten Kampfgrenzen kein Abfangstart. Der Notfall-Saveflug hat Vorrang. Netzwerk- und Serverlaufzeit können den tatsächlichen Einschlag verschieben.
+- **Defender → KI-Abfangsystem**: Im aktiven KI-Modus berechnet der Bot für beobachtete reguläre KI-Angriffe die Rückkehr zum Ursprungsplaneten aus Einschlag plus Hinflugdauer. Zielankunft standardmäßig 10 Sekunden später (3–120 s). Ein eigener Start kann vor dem Einschlag liegen. Dann zählt die gesamte anfliegende Flotte zusätzlich zur gescannten Verteidigung; nach dem Einschlag braucht der Bot einen eindeutigen Kampfbericht mit Überlebenden. Ohne frischen Spionagebericht, bei verpasstem Startfenster oder verletzten Kampfgrenzen kein Abfangstart. Der Notfall-Saveflug hat Vorrang. Netzwerk- und Serverlaufzeit können den tatsächlichen Einschlag verschieben.
 
-- **Flüge → Rohstofftransport**: Ausbauziel und Lieferplaneten auswählen, Reserven je Rohstoff, Mindestladung, Frachterlimit und Intervall je Quelle einstellen und aktivieren. Standardmäßig aus. Pro Lauf maximal eine Lieferung mit leerem Rückflug. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen. Bei Gefahr, laufendem Transport der Quelle oder fehlendem Reserveplatz wartet der Bot.
-- **Flüge → Fremde Flotten**: Zeigt ausschließlich vom Server gemeldete laufende Flüge mit Ziel und Ankunft. Der Filter „KI-Rückflüge“ zeigt tatsächliche Rückwege, keine Vorhersagen.
+- **Wirtschaft → Rohstofftransport**: Ausbauziel und Lieferplaneten auswählen, Reserven je Rohstoff, Mindestladung, Frachterlimit und Intervall je Quelle einstellen und aktivieren. Standardmäßig aus. Pro Lauf maximal eine Lieferung mit leerem Rückflug. Bei aktivem Zeitplan muss der Rundflug ins Angriffsfenster passen. Bei Gefahr, laufendem Transport der Quelle oder fehlendem Reserveplatz wartet der Bot.
+- **Flotten → Aktuelle Flüge → Fremde Flotten**: Zeigt ausschließlich vom Server gemeldete laufende Flüge mit Ziel und Ankunft. Der Filter „KI-Rückflüge“ zeigt tatsächliche Rückwege, keine Vorhersagen.
 
 - **Schiffe & Sonden**: Standardmäßig gilt der Zielbestand für das gesamte Konto. Optional gilt er pro freigegebenem Startplaneten. Unterwegs befindliche und bestellte Sonden zählen mit. Der Bot baut höchstens die fehlende und vor Ort bezahlbare Menge. Den letzten Werftcheck siehst du direkt unter den Einstellungen.
-- **Farmer → Auto-Fight & Kampagne → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
+- **Farmer → Auto-Fight & Spionage → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
 
-- **Einstellungen → Auto-Fight & Kampagne**: Nur NPC (Standard), nur KI, nur ausgewählte Spieler oder Automatisch (NPC → KI bei einstellbarer Punktzahl, spätestens 35.000). Nur markierte Startplaneten, sobald Planeinträge existieren. Ohne Einträge gilt der konfigurierte Startplanet. Im Angriffsplan sind Radius, Pause, Priorität und NPC-Frachter pro Planet einstellbar.
+- **Farmer → Auto-Fight & Spionage**: Nur NPC (Standard), nur KI, nur ausgewählte Spieler oder Automatisch (NPC → KI bei einstellbarer Punktzahl, spätestens 35.000). Nur markierte Startplaneten, sobald Planeinträge existieren. Ohne Einträge gilt der konfigurierte Startplanet. Im Angriffsplan sind Radius, Pause, Priorität und NPC-Frachter pro Planet einstellbar.
 - **KI**: Sonden nur zu KI-Zielen. Nur ein eindeutig zugehöriger Bericht mit Flotte, Verteidigung, Forschung und Ressourcen zählt. Standard: 24 h Scanpause, Bericht bis 5 Minuten, mindestens 90 % Siege in 50 finalen Simulationen und positive Bilanz. Diese Werte sowie Verlustlimit, Tritium, Flottengröße, Flugzeit (bis 150 Minuten), Platzreserve und Puffer sind anpassbar. Pro Schiffstyp: leer = verfügbarer Bestand, 0 = ausschließen, sonst Höchstzahl. **Testmodus** startet echte Sonden, simuliert und protokolliert, aber sendet keine KI-Angriffsflotte.
 - **1 Freier Flottenplatz bleibt immer** als Saveflug-Reserve
 - **Nachtruhe:** Zeitplaner und Saveflüge aktivieren, Start und Rückkehr einstellen. Ein Sammel-Saveflug pro Konto und Nacht sichert alle verfügbaren Schiffe auf Planeten mit genug Tritium. Das Spiel übernimmt die Rückkehr (21:00–04:30 = 450 Minuten). Bei verspätetem Start wird die Restzeit auf 10 Minuten abgerundet, unter 60 Minuten entfällt der Start. Laufende Sammelflüge zählen bereits für die Nacht. Übersprungene Planeten stehen im Zeitplaner und im Log.
-- **Einstellungen → Saveflüge:** Notfallstart standardmäßig spätestens 30 Sekunden vor dem Einschlag (3 Sekunden Vorlauf für Wechsel und Netz), Rückruf 3 Minuten **nach dem Einschlag**. Der Rückflug dauert nochmals so lange wie der bisherige Hinflug. Bei nahen Wellen verschiebt sich der Rückruf. Voraussetzung: laufender, verbundener Bot, freier Platz und bezahlbare Route. Spät erkannte Angriffe lösen sofort einen Versuch aus.
-- **Warnungen:** Oben auf jeder Seite stehen Zielplanet, Angreifer, Ankunft, Restzeit und Schutzstatus. Zusätzlich sind betroffene Planetenkarten markiert. Spionage löst keinen Saveflug aus. Unter Einstellungen → Saveflüge gibt es eine lokale Vorschau.
+- **Defender → Saveflüge:** Notfallstart standardmäßig spätestens 30 Sekunden vor dem Einschlag (3 Sekunden Vorlauf für Wechsel und Netz), Rückruf 3 Minuten **nach dem Einschlag**. Der Rückflug dauert nochmals so lange wie der bisherige Hinflug. Bei nahen Wellen verschiebt sich der Rückruf. Voraussetzung: laufender, verbundener Bot, freier Platz und bezahlbare Route. Spät erkannte Angriffe lösen sofort einen Versuch aus.
+- **Warnungen:** Oben auf jeder Seite stehen Zielplanet, Angreifer, Ankunft, Restzeit und Schutzstatus. Zusätzlich sind betroffene Planetenkarten markiert. Spionage löst keinen Saveflug aus. Unter Defender → Saveflüge gibt es eine lokale Vorschau.
 - Forschung: niedrigste freigegebene Stufe zuerst, individuelle Ziele und explizite Warteschlange beachten. Nur bei freiem Labor und ausreichenden Rohstoffen am aktiven Planeten.
 - Bau: explizite Pläne und Zielstufen haben Vorrang. Ohne Plan gelten am konfigurierten Hauptplaneten die Alpha-Ziele.
 - Meldung nur bei Beute/Aktion/Bedrohung/neuem Blocker — sonst Stille
