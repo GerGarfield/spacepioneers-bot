@@ -778,7 +778,7 @@ function zeigeConfigSection(id) {
   }
   if (s.id === 'schiffe') {
     Object.assign(f.querySelector('[data-k="sondenZiel"]'), { min: 1, max: 100000, required: true });
-    $('#config-zusatz').innerHTML = '<p class="hinweis-text">Nein: Alle Planeten zählen gemeinsam. Ja: Jede im Farmer freigegebene Werft baut für ihren eigenen Startplaneten nach. Ohne Planeinträge zählt der eingestellte Angriffsplanet.</p><p id="sonden-stand"></p>';
+    $('#config-zusatz').innerHTML = '<p class="hinweis-text">Nein: Alle Planeten zählen gemeinsam. Ja: Jede im Farming freigegebene Werft baut für ihren eigenen Startplaneten nach. Ohne Planeinträge zählt der eingestellte Angriffsplanet.</p><p id="sonden-stand"></p>';
     zeigeSondenStand(window._status);
   }
   if (s.sonder === 'zugang') zeigeZugangZusatz();

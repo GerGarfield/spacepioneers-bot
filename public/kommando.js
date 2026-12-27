@@ -8,9 +8,9 @@
     ['Wirtschaft','M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4',
       [['wirtschaft','Ausbau & Kolonieziele'],['@transport','Rohstofftransport'],['@handel','Handelsposten']]],
     ['Flotten','M3 11l18-8-8 18-2-8z M11 13L21 3',
-      [['fluege','Aktuelle Flüge'],['aktivitaet','Flugbuch'],['@schiffe','Schiffe & Sonden'],['flottenstrategie','Wunschflotte & Plätze'],['@recycling','Recycling']]],
-    ['Farmer','M12 2v5 M12 17v5 M2 12h5 M17 12h5 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-      [['angriffsplan','Angriffsplan'],['@angriff','Auto-Fight & Spionage','angreifen'],['ziele','Zielauswertung'],['raids','Raids'],['simulator','Kampfsimulator']]],
+      [['fluege','Aktuelle Flüge'],['aktivitaet','Flugbuch'],['@schiffe','Schiffe & Sonden'],['flottenstrategie','Wunschflotte & Plätze']]],
+    ['Farming','M12 2v5 M12 17v5 M2 12h5 M17 12h5 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+      [['angriffsplan','Angriffsplan'],['@angriff','Auto-Fight & Spionage','angreifen'],['@recycling','Recycler & Trümmerfelder'],['ziele','Zielauswertung'],['raids','Raids'],['simulator','Kampfsimulator']]],
     ['Defender','M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6',
       [['schutz','Bedrohungen'],['@savefluege','Saveflüge','savefluege'],['@abfang','KI-Abfangsystem'],['@verteidigung','Verteidigung']]],
     ['Zeitplanung','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2',
@@ -122,7 +122,7 @@
     const module = [
       ['Aufbau', c.bauen ? 'Bauplan aktiv' : 'Aus', 'planung'],
       ['Forschung', c.forschung ? 'Automatisch' : 'Nur Aufträge', '@forschung'],
-      ['Defender', schutz, 'schutz'], ['Farmer', modus, 'angriffsplan'], ['Nachtschutz', fenster, 'zeitplaner']
+      ['Defender', schutz, 'schutz'], ['Farming', modus, 'angriffsplan'], ['Nachtschutz', fenster, 'zeitplaner']
     ];
     const html = module.map(([name, wert, ziel]) => zahl(name, wert, ziel)).join('');
     if ($('#modul-status').innerHTML !== html) $('#modul-status').innerHTML = html;

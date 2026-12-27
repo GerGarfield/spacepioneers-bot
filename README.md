@@ -34,7 +34,7 @@ Die Bilder zeigen die helle und dunkle Ansicht mit Beispieldaten. Ein Klick öff
 | [![Forschungsplan mit ausgewählten Technologien, Zielstufen, Kosten und Dauer](docs/screenshots/forschung.png)](docs/screenshots/forschung.png) | [![Eigene Angriffs- und Transportflüge sowie ein beobachteter KI-Rückflug mit Restzeiten](docs/screenshots/fluege.png)](docs/screenshots/fluege.png) |
 | Technologien auswählen und Zielstufen direkt neben den Kosten der nächsten Stufe festlegen. | Freie Flottenplätze prüfen und die Ankunftszeiten eigener und vom Spiel gemeldeter fremder Flotten vergleichen. |
 
-| Zeitplanung → Flugzeiten & Nachtruhe | Farmer → Auto-Fight & Spionage |
+| Zeitplanung → Flugzeiten & Nachtruhe | Farming → Auto-Fight & Spionage |
 |---|---|
 | [![Angriffsfenster je Wochentag und Sammel-Saveflug von 21:00 bis 04:30 Uhr](docs/screenshots/zeitplaner.png)](docs/screenshots/zeitplaner.png) | [![Auto-Fight mit Moduswahl, Spionageintervallen, Mindestgewinn und Schiffslimits](docs/screenshots/auto-fight.png)](docs/screenshots/auto-fight.png) |
 | Für jeden Wochentag festlegen, wann Angriffe starten dürfen und wann alle Flotten zurück sein sollen. | Zielmodus wählen und festlegen, wie aktuell ein Spionagebericht sein muss und welche Verluste zulässig sind. |
@@ -65,8 +65,8 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 | **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie. |
 | **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie und Kolonisation. |
 | **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen. |
-| **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze und Recycling inklusive Kampf-Recycling. |
-| **Farmer** | Angriffsplan, Auto-Fight & Spionage mit Zielpriorisierung, Zielauswertung, Raids, Kampfsimulator. |
+| **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze. |
+| **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator. |
 | **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug und Verteidigung. |
 | **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
 | **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
@@ -89,7 +89,7 @@ Fehlen z. B. 150.000 Metall und 50.000 Kristall und sind bereits 40.000 Metall i
 ### Flotten und Verteidigung
 
 - **Platzreservierung:** Bei acht Plätzen, einer Notfallreserve und zwei reservierten Transportplätzen können Routineangriffe höchstens fünf Plätze belegen. Laufende Transporte zählen gegen die Reservierung. Spionage hat ein eigenes Kontingent. Explizite Raids und manuelle Flüge bleiben eigenständig.
-- **Farmer:** Bevorzugt profitable erlaubte Ziele. Der Bot schätzt die Nachproduktion anhand zeitlich getrennter Aufklärungen und berücksichtigt Beute und Scanpausen. Ein Besitzerwechsel verwirft den bisherigen Zielwert. Reichweite, Zeitplan, Berichtspflicht und Simulation bleiben maßgeblich.
+- **Farming:** Bevorzugt profitable erlaubte Ziele. Der Bot schätzt die Nachproduktion anhand zeitlich getrennter Aufklärungen und berücksichtigt Beute und Scanpausen. Ein Besitzerwechsel verwirft den bisherigen Zielwert. Reichweite, Zeitplan, Berichtspflicht und Simulation bleiben maßgeblich.
 - **KI-Abfangen:** Rückkehrer derselben KI am selben Planeten innerhalb von 30 Sekunden können gemeinsam berücksichtigt werden. Mit aktiviertem Zweitflug plant der Bot von einem weiteren freigegebenen Startplaneten eine Ankunft etwa eine Sekunde nach der ersten Welle. Dafür müssen die erste Flotte eindeutig sichtbar, der Bericht aktuell und die zweite Simulation erfolgreich sein. Beide Starts unterliegen den Flottenlimits.
 - **Kampf-Recycling:** Nur für bestätigte automatische Angriffe. Der Bot prüft freie Recycler, Reichweite, Treibstoff, Zeitfenster und den eingestellten Nachlauf. Ist kein rechtzeitiger Start möglich, entfällt der Flug. Ein tatsächliches Trümmerfeld ist vor dem Kampf nicht garantiert.
 - **Notfallstrategie:** Standard ist der Saveflug. Im Simulationsmodus darf die Flotte nur bei einer einzelnen Welle, frischen passenden Spionagedaten und 100 verlustfreien Verteidigungssiegen bleiben. Sonst versucht der Bot die Rettung. Bei **Stationieren** bleiben die Schiffe auf dem ausgewählten unbedrohten eigenen Planeten; wenn das nicht möglich ist, versucht der Bot einen Saveflug.
@@ -148,7 +148,7 @@ Links stehen alle Module mit ihren Untermenüs. Der Spiel-Link öffnet SpacePion
 
 ## Trümmerfelder automatisch sammeln
 
-Unter **Flotten → Recycling** lässt sich die [TF-Suche](http://127.0.0.1:8787/#@recycling) für jedes Konto getrennt einrichten. Sie ist standardmäßig ausgeschaltet.
+Unter **Farming → Recycler & Trümmerfelder** lässt sich die [TF-Suche](http://127.0.0.1:8787/#@recycling) für jedes Konto getrennt einrichten. Sie ist standardmäßig ausgeschaltet.
 
 1. Alle eigenen Planeten zulassen oder einzelne Startplaneten auswählen. Neben jedem Namen steht der verfügbare Bestand an Recyclern und Megarecyclern.
 2. Mindestgröße, Mindestgewinn, Tritiumreserve und Fluggrenzen festlegen. **Vorschau berechnen** prüft auch ungespeicherte Eingaben, ohne Schiffe zu starten.
@@ -176,9 +176,9 @@ Pro Durchlauf startet höchstens ein Sammelflug. Der Bot hält mindestens einen 
 - **Flotten → Aktuelle Flüge → Fremde Flotten**: Zeigt ausschließlich vom Server gemeldete laufende Flüge mit Ziel und Ankunft. Der Filter „KI-Rückflüge“ zeigt tatsächliche Rückwege, keine Vorhersagen.
 
 - **Schiffe & Sonden**: Standardmäßig gilt der Zielbestand für das gesamte Konto. Optional gilt er pro freigegebenem Startplaneten. Unterwegs befindliche und bestellte Sonden zählen mit. Der Bot baut höchstens die fehlende und vor Ort bezahlbare Menge. Den letzten Werftcheck siehst du direkt unter den Einstellungen.
-- **Farmer → Auto-Fight & Spionage → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
+- **Farming → Auto-Fight & Spionage → Nur ausgewählte Spieler**: Namen oder Koordinate suchen, einzelne Planeten markieren und speichern. Nur im Spielermodus werden diese Ziele automatisch gescannt. Ohne Auswahl keine Starts. Besitzerwechsel sperren das Ziel. Es gelten die gleichen Berichts-, Simulations-, Testmodus-, Zeit- und Flottengrenzen wie für KI-Ziele.
 
-- **Farmer → Auto-Fight & Spionage**: Nur NPC (Standard), nur KI, nur ausgewählte Spieler oder Automatisch (NPC → KI bei einstellbarer Punktzahl, spätestens 35.000). Nur markierte Startplaneten, sobald Planeinträge existieren. Ohne Einträge gilt der konfigurierte Startplanet. Im Angriffsplan sind Radius, Pause, Priorität und NPC-Frachter pro Planet einstellbar.
+- **Farming → Auto-Fight & Spionage**: Nur NPC (Standard), nur KI, nur ausgewählte Spieler oder Automatisch (NPC → KI bei einstellbarer Punktzahl, spätestens 35.000). Nur markierte Startplaneten, sobald Planeinträge existieren. Ohne Einträge gilt der konfigurierte Startplanet. Im Angriffsplan sind Radius, Pause, Priorität und NPC-Frachter pro Planet einstellbar.
 - **KI**: Sonden nur zu KI-Zielen. Nur ein eindeutig zugehöriger Bericht mit Flotte, Verteidigung, Forschung und Ressourcen zählt. Standard: 24 h Scanpause, Bericht bis 5 Minuten, mindestens 90 % Siege in 50 finalen Simulationen und positive Bilanz. Diese Werte sowie Verlustlimit, Tritium, Flottengröße, Flugzeit (bis 150 Minuten), Platzreserve und Puffer sind anpassbar. Pro Schiffstyp: leer = verfügbarer Bestand, 0 = ausschließen, sonst Höchstzahl. **Testmodus** startet echte Sonden, simuliert und protokolliert, aber sendet keine KI-Angriffsflotte.
 - **1 Freier Flottenplatz bleibt immer** als Saveflug-Reserve
 - **Nachtruhe:** Zeitplaner und Saveflüge aktivieren, Start und Rückkehr einstellen. Ein Sammel-Saveflug pro Konto und Nacht sichert alle verfügbaren Schiffe auf Planeten mit genug Tritium. Das Spiel übernimmt die Rückkehr (21:00–04:30 = 450 Minuten). Bei verspätetem Start wird die Restzeit auf 10 Minuten abgerundet, unter 60 Minuten entfällt der Start. Laufende Sammelflüge zählen bereits für die Nacht. Übersprungene Planeten stehen im Zeitplaner und im Log.

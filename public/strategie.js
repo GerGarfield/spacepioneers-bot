@@ -61,7 +61,7 @@
   function beobachtung() {
     return panel('KI-Aktivität · letzte 31 Tage',hinweis('Angriffszeiten basieren auf beobachteten Abflügen. Scans sind eigene Aufklärungsberichte. Keine Aussage über unsichtbare Flüge.')+
       tabelle(['KI','Angriffe','Scans','Häufigste Startstunden','Zuletzt'],daten.muster.map(x=>[x.name,x.angriffe,x.scans,Object.entries(x.stunden).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([h,n])=>`${h} Uhr (${n})`).join(', ') || '–',fmtZeit(x.zuletzt)])))+
-      panel('Farmer · Zielerträge',tabelle(['Planet','Besitzer','Kämpfe','Ø Netto','Lager wieder voll (Schätzung)'],daten.ziele.slice(0,100).map(x=>[x.key,x.besitzer,x.anzahl,fmt(x.score),x.ab?fmtZeit(x.ab):'zu wenig Daten'])))+
+      panel('Farming · Zielerträge',tabelle(['Planet','Besitzer','Kämpfe','Ø Netto','Lager wieder voll (Schätzung)'],daten.ziele.slice(0,100).map(x=>[x.key,x.besitzer,x.anzahl,fmt(x.score),x.ab?fmtZeit(x.ab):'zu wenig Daten'])))+
       panel('Abfanghistorie',tabelle(['Rückkehr','KI','Ziel','Ergebnis'],daten.historie.map(x=>[fmtZeit(x.zeit),x.besitzer,x.key,x.text])));
   }
   function protokoll() {
