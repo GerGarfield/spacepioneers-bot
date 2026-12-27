@@ -93,6 +93,20 @@ test('Nach dem Planetenwechsel verhindern neue Angriffe, leere TF und Konfigurat
   }
 });
 
+test('Entfernungsgrenze spart Flugberechnungen, bleibt je Typ getrennt und gilt nur für einen Lauf',()=>{
+  const {bot,tf}=muster();
+  for(let i=4;i<104;i++) tf[`sys_${i}_1:1`]={metall:60000,kristall:40000};
+  bot.api.dist=(_,sys)=>sys==='sys_3_1'?12:13;
+  const flug=bot.api.flugzeit;
+  let aufrufe=0;
+  bot.api.flugzeit=(...args)=>{aufrufe++;return flug(...args);};
+  assert.equal(recycling.plan(bot).ziele.length,101);
+  assert.ok(aufrufe<110);
+  bot.config.recyclerMaxMinuten=150;
+  bot.config.tf.typ='recycler';
+  assert.equal(recycling.plan(bot).ziele.length,101);
+});
+
 test('Echte Spielformeln berücksichtigen Ökologie, Laderaum und Hin- und Rückflug',async t=>{
   const mock=t.mock.method(require('node:https'),'get',()=>{
     const r=new (require('node:events').EventEmitter)();
