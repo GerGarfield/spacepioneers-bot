@@ -28,6 +28,7 @@ const PUBLIC = path.join(__dirname, 'public');
 
 /* ---------- Konfiguration (Standard je Account) ---------- */
 const transport = require('./lib/transport');
+const recycling = require('./lib/recycling');
 const fremdfluege = require('./lib/fremdfluege');
 const strategie = require('./lib/strategie');
 const chronik = require('./lib/chronik');
@@ -35,6 +36,7 @@ const wirtschaft = require('./lib/wirtschaft');
 const CONFIG_DEFAULTS = {
   strategie: strategie.standard,
   transport: transport.standard,
+  tf: recycling.standard,
   ...kampfConfig.standard,
   ...notfall.STANDARD,
   spielerName: '',
@@ -156,6 +158,7 @@ function apiProxyVon(k) {
     dist: (a, s, p) => g().dist(a, s, p),
     flugzeit: (s, d, p, h) => g().flugzeit(s, d, p, h),
     ladekapazitaet: s => g().ladekapazitaet(s),
+    tfSicht: tf => g().tfSicht(tf),
     transportKosten: (s, d) => g().transportKosten(s, d),
     postenDaten: () => g().postenDaten(),
     simulieren: (e, d) => g().simulieren(e, d),
@@ -483,6 +486,22 @@ async function apiHandler(req, res, url) {
       ausbau, engpaesse, bedarf:bot && sp && bot.config.transport?.aktiv ? wirtschaft.bedarf(bot) : null,
       sicherung:k0.sicherung, telegram:k0.telegramStatus || (chronik.token(k0.id)?'Token eingerichtet':'Token fehlt'),
       planeten:Object.entries(sp?.planeten || {}).map(([key,p])=>({key,name:p.name})) });
+  }
+
+  if (p==='/api/recycling' && ['GET','POST'].includes(methode)) {
+    if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
+    const bot=k0.bot;
+    if (!bot) return json(res,409,{fehler:'Für die Vorschau zuerst mit dem Spiel verbinden.'});
+    // Nur rechnen. Der Entwurf darf niemals die laufende Konfiguration verändern.
+    const vorschau=Object.create(bot);
+    if (methode==='POST') {
+      const {tf,recyclerAnzahl,recyclerMaxMinuten,autoRecyceln}=await leseBody(req);
+      vorschau.config={...bot.config,tf,recyclerAnzahl,recyclerMaxMinuten,autoRecyceln};
+      if (!recycling.gueltig(vorschau.config,bot._spieler()?.planeten))
+        return json(res,400,{fehler:'Recycling-Grenzen und eigene Startplaneten prüfen.'});
+    }
+    const plan=recycling.plan(vorschau);
+    return json(res,200,{konto:k0.id,...plan,anzahl:plan.ziele.length,ziele:plan.ziele.slice(0,12)});
   }
 
   if (methode === 'GET' && p === '/api/status') {
@@ -1219,6 +1238,10 @@ async function apiHandler(req, res, url) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
       const kampfFehler = kampfConfig.pruefe(b, apiVon(k0).angriffsTypen());
+      if (['tf','autoRecyceln','recyclerAnzahl','recyclerMaxMinuten'].some(key=>Object.hasOwn(b,key)) &&
+          (url.searchParams.get('konto')!==k0.id || !recycling.gueltig({...k0.config,...b},
+            k0.client.zustand?.spieler?.[k0.client.ich?.spielerId]?.planeten)))
+        return json(res,400,{fehler:'Recycling-Grenzen und eigene Startplaneten prüfen.'});
       if (b.transport !== undefined && !transport.gueltig(b.transport, k0.client.zustand?.spieler?.[k0.client.ich?.spielerId]?.planeten)) {
         return json(res, 400, { fehler: 'Eigene Lieferplaneten und ein separates Ziel wählen. Intervall: 5–10080 Minuten. Mengen und Reserven prüfen.' });
       }

@@ -467,11 +467,19 @@ const CONFIG_SECTIONS = [
     ['kolonisation', 'Auto-Kolonisation (nächste freie Position)', 'bool']
   ] },
   { id: 'recycling', icon: '♻', titel: '♻ Recycling', felder: [
-    ['autoRecyceln', 'Auto-Recycling aktiv (Recycler → Trümmerfeld)', 'bool'],
+    ['autoRecyceln', 'Trümmerfelder automatisch sammeln', 'bool'],
+    ['tf.typ','Schiffstyp','select:recycler'],
+    ['tf.prioritaet','Zielauswahl','select:tf'],
+    ['tf.minimum','Mindestgröße TF (Metall + Kristall)','number'],
+    ['tf.netto','Mindestgewinn nach Tritium','number'],
+    ['tf.reserve','Tritium am Start zurückhalten','number'],
+    ['tf.radius','Max. Entfernung (0 = unbegrenzt)','number'],
+    ['tf.parallel','Max. gleichzeitige Sammelflüge','number'],
+    ['tf.pause','Zielpause nach Ankunft (Min.)','number'],
+    ['recyclerAnzahl', 'Max. Recycler pro Flug', 'number'],
+    ['recyclerMaxMinuten', 'Max. Hinflug (1–150 Min.)', 'number'],
     ['strategie.recycling','Recycler zu bestätigten Bot-Angriffen schicken','bool'],
-    ['strategie.nachlauf','Ankunft nach Einschlag (3–600 Sekunden)','number'],
-    ['recyclerAnzahl', 'Recycler pro Flug', 'number'],
-    ['recyclerMaxMinuten', 'Max. Flugzeit (Minuten)', 'number']
+    ['strategie.nachlauf','Ankunft nach Einschlag (3–600 Sekunden)','number']
   ] },
   { id: 'handel', icon: '💹', titel: '💹 Handelsposten', felder: [
     ['autoVerkauf', 'Auto-Verkauf (Überschuss über Schwelle)', 'bool'],
@@ -533,8 +541,10 @@ function feldHtml(k, label, typ, wert) {
   if (typ === 'bool') {
     return `<label>${label}<select data-k="${k}"><option value="true"${wert ? ' selected' : ''}>Ja</option><option value="false"${!wert ? ' selected' : ''}>Nein</option></select></label>`;
   }
-  if (['select:bedarf','select:schutz','select:station'].includes(typ)) {
-    const optionen = typ==='select:bedarf' ? {aus:'Überschüsse liefern',auto:'Bau vor Forschung',bau:'Nur Bau',forschung:'Nur Forschung'} :
+  if (['select:bedarf','select:schutz','select:station','select:tf','select:recycler'].includes(typ)) {
+    const optionen = typ==='select:tf' ? {stunde:'Netto pro Stunde',netto:'Größter Nettogewinn',zeit:'Kürzester Hinflug'} :
+      typ==='select:recycler' ? {auto:'Beste Wahl je Flug',recycler:'Nur Recycler',megarecycler:'Nur Megarecycler'} :
+      typ==='select:bedarf' ? {aus:'Überschüsse liefern',auto:'Bau vor Forschung',bau:'Nur Bau',forschung:'Nur Forschung'} :
       typ==='select:schutz' ? {save:'Notfall-Saveflug',simulation:'Verteidigung simulieren, sonst retten',station:'Stationieren, sonst Saveflug'} :
       {'':'Keine Stationierung',...(wert ? {[wert]:wert} : {})};
     return `<label>${label}<select data-k="${k}">${Object.entries(optionen).map(([v,t])=>`<option value="${esc(v)}"${v===wert?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -627,6 +637,71 @@ function zeigeKampfFormular(f) {
   f.oninput = () => { status.textContent = 'Änderungen noch nicht gespeichert'; };
 }
 
+function tfAuswahl(box) {
+  const alle=box.querySelector('#tf-alle').checked;
+  return {alle,starts:alle?[]:[...box.querySelectorAll('[data-start]:checked')].map(el=>el.value)};
+}
+
+async function recyclingForm(f) {
+  const konto=aktivesKontoId;
+  const grenzen={'tf.minimum':[1,1e12],'tf.netto':[1,1e12],'tf.reserve':[0,1e12],
+    'tf.radius':[0,1000],'tf.parallel':[1,100],'tf.pause':[1,1440],
+    recyclerAnzahl:[1,100000],recyclerMaxMinuten:[1,150],'strategie.nachlauf':[3,600]};
+  for (const [k,[min,max]] of Object.entries(grenzen))
+    Object.assign(f.querySelector(`[data-k="${k}"]`),{min,max,required:true});
+  const gruppe=(key,text)=>f.querySelector(`[data-k="${key}"]`).parentElement
+    .insertAdjacentHTML('beforebegin',`<div class="kampf-gruppe">${text}</div>`);
+  gruppe('autoRecyceln','<b>Freie Trümmerfelder</b> Pro Lauf höchstens ein Start. Die Automatik vergleicht Recycler, Megarecycler und gemischte Flotten.');
+  gruppe('recyclerAnzahl','<b>Gemeinsame Grenzen</b> Gelten auch für Kampf-Recycling. Das globale Fluglimit hat Vorrang.');
+  gruppe('strategie.recycling','<b>Kampf-Recycling</b> Separater Schalter für geplante Ankünfte nach eigenen Bot-Angriffen. Startorte laut Angriffsplan.');
+  $('#config-zusatz').innerHTML='<div id="tf-plan">Lade Trümmerfelder …</div>';
+  const box=$('#tf-plan');
+  const aktuell=()=>box.isConnected && konto===aktivesKontoId;
+  try {
+    const j=await api('/api/recycling');
+    if (!aktuell() || j.konto!==konto) return;
+    box.innerHTML=`<h4>Startplaneten für freie Trümmerfelder</h4>
+      <label class="check-zeile"><input type="checkbox" id="tf-alle">Alle eigenen Planeten, auch neue Kolonien</label>
+      <div class="spieler-auswahl">${j.starts.map(p=>`<label><input type="checkbox" data-start value="${esc(p.key)}"${configAktuell.tf.starts.includes(p.key)?' checked':''}>
+        ${esc(p.name)} · ${fmt(p.recycler)} Recycler · ${fmt(p.megarecycler)} Mega</label>`).join('')}</div>
+      <div class="steuerleiste"><button type="button" class="knopf" id="tf-vorschau">Vorschau berechnen</button>
+      <span class="klein-text">Prüft die Eingaben ohne Speichern oder Flugauftrag.</span></div>
+      <div id="tf-liste" aria-live="polite"></div>
+      <p class="hinweis-text">Schätzung: mögliche Ladung minus Tritium für Hin- und Rückflug. Andere Flotten können das Feld vorher leeren. Lieferungen und Schutzflüge haben Vorrang. Die Parallelgrenze zählt auch manuelle Recycler und Rückflüge mit.</p>`;
+    box.dataset.konto=konto;
+    const alle=$('#tf-alle'), liste=$('#tf-liste');
+    alle.checked=configAktuell.tf.alle;
+    alle.onchange=()=>box.querySelectorAll('[data-start]').forEach(el=>{el.disabled=alle.checked;});
+    alle.onchange();
+    const render=p=>{
+      liste.innerHTML=`<p><b>${esc(p.text)}</b> · ${p.anzahl} von ${p.felder} Feldern geeignet${p.stand?' · Stand '+fmtZeit(p.stand):''}</p>`+
+        (p.ziele.length?`<div class="matrix"><table class="daten"><thead><tr><th>Start</th><th>Ziel</th><th>Metall / Kristall</th><th>Flotte</th><th>Hinflug</th><th>Ladung</th><th>Tritium</th><th>Netto</th><th>Netto/h</th></tr></thead>
+        <tbody>${p.ziele.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.key)}</td><td>${fmt(x.metall)} / ${fmt(x.kristall)}</td>
+          <td>${Object.entries(x.schiffe).map(([k,n])=>`${n} × ${k==='megarecycler'?'Megarecycler':'Recycler'}`).join(' + ')}</td><td>${Math.ceil(x.sekunden/60)} min</td>
+          <td>${fmt(x.ladung)}</td><td>${fmt(x.tritium)}</td><td>${fmt(x.netto)}</td><td>${fmt(x.stunde)}</td></tr>`).join('')}</tbody></table></div>`:'')+
+        (Object.keys(p.gruende).length?`<p class="klein-text">Ausgeschlossene Felder oder Flugvarianten: ${Object.entries(p.gruende).map(([k,n])=>`${esc(k)} (${n})`).join(' · ')}</p>`:'')+
+        (p.letzter?`<p>Letzter Versuch · ${fmtZeit(p.letzter.zeit)} · ${esc(p.letzter.text)}</p>`:'');
+    };
+    render(j);
+    let version=0;
+    f.oninput=box.oninput=()=>{version++;liste.textContent='Eingaben geändert – Vorschau neu berechnen.';};
+    $('#tf-vorschau').onclick=async()=>{
+      if (!aktuell() || !f.reportValidity()) return;
+      const v=++version;
+      const entwurf={tf:tfAuswahl(box)};
+      for (const el of f.querySelectorAll('[data-k]')) {
+        const k=el.dataset.k;
+        if (!k.startsWith('strategie.')) setzePfad(entwurf,k,el.type==='number'?el.valueAsNumber:k==='autoRecyceln'?el.value==='true':el.value);
+      }
+      liste.textContent='Prüfe Routen …';
+      try {
+        const p=await api('/api/recycling',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(entwurf)});
+        if (aktuell() && v===version && p.konto===konto) render(p);
+      } catch(e) { if (v===version) liste.textContent=e.message; }
+    };
+  } catch(e) { box.textContent=e.message; }
+}
+
 async function transportForm(box) {
   const konto = aktivesKontoId;
   box.textContent = 'Lade eigene Planeten …';
@@ -677,7 +752,7 @@ function zeigeConfigSection(id) {
   $('#config-zusatz').innerHTML = '';
   f.innerHTML = s.felder.map(([k, label, typ]) => feldHtml(k, label, typ, holePfad(configAktuell, k))).join('');
   f.dataset.laden = '1';
-  if (s.id==='recycling') Object.assign(f.querySelector('[data-k="strategie.nachlauf"]'),{min:3,max:600,required:true});
+  if (s.id==='recycling') recyclingForm(f);
   if (s.id === 'transport') {
     $('#config-zusatz').innerHTML = '<div id="transport-plan"></div>';
     transportForm($('#transport-plan'));
@@ -804,9 +879,18 @@ async function zeigeZugangZusatz() {
 }
 
 $('#btn-config-speichern').addEventListener('click', async () => {
+  const konto=aktivesKontoId, formular=configAktuell;
   if (!$('#config-formular').reportValidity()) return;
   leseConfigFormular();
   const c = JSON.parse(JSON.stringify(configAktuell));
+  if (configSection==='recycling') {
+    const box=$('#tf-plan');
+    if (box?.dataset.konto!==aktivesKontoId) {
+      $('#config-status').textContent='Startplaneten bitte neu laden.';
+      return;
+    }
+    Object.assign(c.tf,tfAuswahl(box));
+  }
   delete c.zugang;                      /* Zugangsdaten laufen über /api/zugang */
   delete c.forschungsZiele;             /* nur im Forschungsplan bearbeitbar */
   delete c.spielerZiele;
@@ -838,8 +922,13 @@ $('#btn-config-speichern').addEventListener('click', async () => {
   }
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    if (konto!==aktivesKontoId || formular!==configAktuell) return;
     if (c.spielerZiele) configAktuell.spielerZiele = c.spielerZiele;
     if (c.transport) configAktuell.transport = c.transport;
+    if (c.tf && configSection==='recycling' && $('#tf-plan')?.dataset.konto===aktivesKontoId) {
+      configAktuell.tf=c.tf;
+      $('#tf-vorschau').click();
+    }
     $('#config-status').textContent = '✅ Gespeichert ' + new Date().toLocaleTimeString('de-DE');
     melde('💾 Konfiguration gespeichert');
   } catch (e) { $('#config-status').textContent = '⚠️ ' + e.message; }

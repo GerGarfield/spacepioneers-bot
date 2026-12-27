@@ -146,6 +146,26 @@ Links stehen alle Module mit ihren Untermenüs. Der Spiel-Link öffnet SpacePion
 | **Log** | Alle Aktionen live im Terminal |
 | **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung, Telegram und Updates |
 
+## Trümmerfelder automatisch sammeln
+
+Unter **Flotten → Recycling** lässt sich die [TF-Suche](http://127.0.0.1:8787/#@recycling) für jedes Konto getrennt einrichten. Sie ist standardmäßig ausgeschaltet.
+
+1. Alle eigenen Planeten zulassen oder einzelne Startplaneten auswählen. Neben jedem Namen steht der verfügbare Bestand an Recyclern und Megarecyclern.
+2. Mindestgröße, Mindestgewinn, Tritiumreserve und Fluggrenzen festlegen. **Vorschau berechnen** prüft auch ungespeicherte Eingaben, ohne Schiffe zu starten.
+3. Die besten zwölf Routen vergleichen. Unter **Trümmerfelder automatisch sammeln** auf **Ja** stellen und **Speichern** drücken. Der laufende Bot prüft die Felder bei jedem Durchlauf.
+
+| Zielauswahl | Wann sie sinnvoll ist |
+|---|---|
+| Netto pro Stunde | Für häufige kurze Flüge. Die Rechnung berücksichtigt auch die Rückflugzeit. |
+| Größter Nettogewinn | Für möglichst viele Rohstoffe pro belegtem Flottenplatz und Flug. |
+| Kürzester Hinflug | Wenn die Recycler möglichst schnell am Feld sein sollen. |
+
+Der Bot berücksichtigt den Ökologie-Bonus und vergleicht normale Recycler, Megarecycler und gemischte Flotten. **Netto** ist die voraussichtliche Ladung aus Metall und Kristall abzüglich des Tritiums für beide Flugrichtungen. Andere Spieler können ein Feld vor der Ankunft leeren.
+
+Pro Durchlauf startet höchstens ein Sammelflug. Der Bot hält mindestens einen Flottenplatz frei, berücksichtigt Zeitfenster und Reserven und wartet bei Bedrohungen. Er prüft das Ziel nach dem Planetenwechsel erneut. Bereits angeflogene Felder, aktive Raid-Ziele und vorgemerkte Kampfbergungen werden übersprungen. Die Zielpause gilt auch nach einem Neustart.
+
+**Kampf-Recycling** bleibt separat schaltbar. Es plant eine Ankunft nach einem bestätigten Bot-Angriff. Die maximale Schiffszahl und die maximale Hinflugzeit gelten für beide Funktionen.
+
 ## Automatik-Regeln
 
 - **Transportprüfung**: Fällige Lieferungen haben Vorrang vor neuen Routineangriffen und Recycling. Sonden nutzen separate Plätze. Eine Flottenreserve bleibt frei. Die Transportseite nennt je Quelle den Wartegrund. Nach eindeutiger Ablehnung wird frühestens nach zwei Minuten erneut geprüft, bei unklarer Bestätigung erst nach dem eingestellten Intervall.

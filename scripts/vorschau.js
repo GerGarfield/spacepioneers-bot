@@ -4,6 +4,7 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 const { standard, felder } = require('../lib/kampf-config');
+const recycling = require('../lib/recycling');
 const root = path.join(__dirname, '../public');
 const host = process.argv[2] || '127.0.0.1';
 const start = Date.now();
@@ -44,6 +45,8 @@ const berichte=Array.from({length:12},(_,i)=>({id:'bericht'+i,typ:'spionage',tit
   bericht:{ressourcen:planeten[i%5].resourcen,flotte:{grosser_frachter:i+2},verteidigung:{flak:i*6},forschung:{}}}));
 const plan = (obj, map) => Object.entries(obj).map(([key,stufe])=>({...map[key],stufe,zeit:1200,kosten:{metall:12500,kristall:8200,tritium:1200}}));
 config.transport = require('../lib/transport').standard;
+Object.assign(config,{tf:recycling.standard,autoRecyceln:false,recyclerAnzahl:10,recyclerMaxMinuten:90});
+planeten[0].schiffe.megarecycler=2;
 config.strategie = require('../lib/strategie').standard;
 sp.fremdfluege = [{ name: 'KI · Demo', ki: true, rueckflug: true, zweck: 'angriff-rueckflug',
   start: 'sys_1_2:3', ziel: 'sys_3_4:5', ankunft: Date.now() + 3600000 }];
@@ -68,6 +71,32 @@ http.createServer((req,res)=>{
   if(u.pathname.startsWith('/api/')){
     res.setHeader('Content-Type','application/json; charset=utf-8');
     const k=u.pathname.slice(5);
+    if(k==='recycling' && ['GET','POST'].includes(req.method)){
+      let body='';
+      req.on('data',d=>{body+=d; if(body.length>16384) req.destroy();});
+      return req.on('end',()=>{
+        const eigen=Object.fromEntries(planeten.map(p=>[p.key,{...p,ressourcen:p.resourcen}]));
+        let c;
+        try {
+          c={...config};
+          const b=JSON.parse(body||'{}');
+          for (const key of ['tf','autoRecyceln','recyclerAnzahl','recyclerMaxMinuten']) if(Object.hasOwn(b,key)) c[key]=b[key];
+        } catch { c=null; }
+        if(!c || !recycling.gueltig(c,eigen)){
+          res.statusCode=400;
+          return res.end(JSON.stringify({fehler:'Recycling-Grenzen und eigene Startplaneten prüfen.'}));
+        }
+        const p=recycling.plan({
+          config:c,state:{},_spieler:()=>({planeten:eigen}),_eigeneFlotten:()=>[],_aktiveRaids:()=>[],
+          _freieFlottenplaetze:()=>6,_ztpStatus:()=>({aktiv:false}),
+          client:{verbunden:true,jetzt:Date.now,tfStand:Date.now(),zustand:{universum:scan}},
+          api:{dist:(pk,sys)=>Math.abs(keys.indexOf(pk)-(sys.endsWith('_10')?0:2))+1,tfSicht:x=>x,
+            ladekapazitaet:s=>(s.recycler||0)*25000+(s.megarecycler||0)*250000,
+            flugzeit:(s,d)=>({flugzeit:d*(s.recycler?1500:900),tritium:d*((s.recycler||0)*68+(s.megarecycler||0)*58)})}
+        });
+        return res.end(JSON.stringify({...p,konto:'demo',anzahl:p.ziele.length}));
+      });
+    }
     if(req.method!=='GET' && k!=='universum/scan'){
       res.statusCode=403;
       return res.end(JSON.stringify({fehler:'Vorschau – keine Änderungen oder Spielbefehle.'}));
