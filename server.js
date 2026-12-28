@@ -1656,12 +1656,18 @@ async function autoUpdatePruefe() {
     }
   } catch (e) { /* offline o. ä. — beim nächsten Versuch wieder */ }
 }
-function tfTermine() {
-  setTimeout(tfTermine,60000-Date.now()%60000);
+function tfTermine(vorlauf=false) {
+  if (!vorlauf) {
+    const jetzt=Date.now(), rest=60000-jetzt%60000;
+    const naechsteMinute=new Date(jetzt+rest);
+    if (rest>15000 && naechsteMinute.getMinutes()===0 && naechsteMinute.getHours()%4===0)
+      setTimeout(()=>tfTermine(true),rest-15000);
+    setTimeout(tfTermine,rest);
+  }
   for (const k of Object.values(konten)) {
     if (k.bot) tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten))
       .catch(()=>log.fehler('TF-Rangliste nicht zugestellt.'));
-    try {funk.verbinden(k,apiVon(k));funk.beobachten(k,apiVon(k));} catch {log.fehler('Discord-Dienst prüfen.');}
+    if (!vorlauf) try {funk.verbinden(k,apiVon(k));funk.beobachten(k,apiVon(k));} catch {log.fehler('Discord-Dienst prüfen.');}
   }
 }
 tfTermine();

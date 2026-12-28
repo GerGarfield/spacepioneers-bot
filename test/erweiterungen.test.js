@@ -77,6 +77,45 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   discord.einstellen(k,{aktiv:false,url:'',loeschen:true});
   assert.equal(discord.offen(k).eingerichtet,false);
 });
+test('TF-Report: Vollbild vor dem Termin, ohne Eingriff in Spielzustand oder offene Befehle',async t=>{
+  const {k,g,client,z}=daten(t), sent=netz(t);
+  const slot=new Date(2026,11,28,12).getTime();
+  t.mock.method(Date,'now',()=>slot-15000);
+  k.client=Object.assign(new (require('../lib/game-client').GameClient)(),client,{cookie:'demo',tfStand:slot-600000});
+  const ws=new EventEmitter();
+  ws.readyState=1;
+  ws.close=t.mock.fn();
+  k.client._spielSocket=t.mock.fn(()=>ws);
+  discord.einstellen(k,{aktiv:true,url:'https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60)},slot-60000);
+  await discord.tick(k,g,slot-30000);
+  assert.equal(k.client._spielSocket.mock.callCount(),0);
+  await discord.tick(k,g,slot-15000);
+  assert.equal(k.client._spielSocket.mock.callCount(),1);
+  ws.emit('message',JSON.stringify({typ:'takt'}));
+  ws.emit('message',JSON.stringify({...z,typ:'voll',universum:{truemmerfelder:{[a]:{metall:1234,kristall:10}}}}));
+  assert.equal(ws.close.mock.callCount(),1);
+  assert.equal(sent.length,0);
+  await discord.tick(k,g,slot);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].daten.content,/1\.244/);
+  assert.equal(discord.offen(k).tfStand,slot-15000);
+  assert.deepEqual(z.universum.truemmerfelder,{});
+  assert.equal(k.client.tfStand,slot-600000);
+});
+test('TF-Report: Abruf nach Fehler wiederholen und neueren Live-Stand bevorzugen',async t=>{
+  const {k,g,client,z}=daten(t), sent=netz(t);
+  const slot=new Date(2026,11,28,12).getTime();
+  discord.einstellen(k,{aktiv:true,url:'https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60)},slot-60000);
+  let n=0;
+  client.tfAbrufen=async()=>++n===1?null:{stand:slot-1000,felder:{[a]:{metall:1,kristall:2}}};
+  await discord.tick(k,g,slot-15000);
+  client.tfStand=slot;
+  z.universum.truemmerfelder[a]={metall:4000,kristall:10};
+  await discord.tick(k,g,slot);
+  assert.equal(n,2);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].daten.content,/4\.010/);
+});
 test('Discord: alter Termin wird ausgerichtet, fehlende Daten und Ausfälle lösen keine Nachsendung aus',async t=>{
   const {k,z,g,client}=daten(t), sent=netz(t), jetzt=new Date(2026,11,28,12).getTime();
   const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);

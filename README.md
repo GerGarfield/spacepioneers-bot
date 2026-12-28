@@ -273,6 +273,8 @@ Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung 
 2. Unter **Farming → Discord · TF Top 10** beim gewünschten Konto die URL eintragen, automatisches Posten einschalten und speichern.
 3. **Um 00:00, 04:00, 08:00, 12:00, 16:00 und 20:00 Uhr (Serverzeit)** erscheint eine Nachricht mit höchstens zehn aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Der Versand beginnt zum nächsten festen Termin. Verpasste Termine oder Termine ohne aktuelle Daten entfallen.
 
+15 Sekunden vor dem Termin ruft der Bot über eine kurzzeitige, nur lesende Spielverbindung frische Trümmerfelder ab. Bei einem Fehler oder Neustart versucht er es direkt zum Termin erneut. Er nutzt den neuesten Stand aus Abruf und laufender Verbindung, nur wenn er weniger als fünf Minuten alt ist. Im Versandstatus steht der Datenstand des letzten zugestellten Reports.
+
 Der Versandtermin übersteht Neustarts. Die Adresse bleibt lokal in `daten/<Konto>/discord-tf.json` und wird beim erneuten Öffnen nicht zurückgegeben. Ein leeres Adressfeld behält den bisherigen Webhook. **Webhook löschen** entfernt ihn. Für allgemeine Benachrichtigungen einen anderen Webhook verwenden.
 
 **Kampf-Recycling** bleibt separat schaltbar. Es plant eine Ankunft nach einem bestätigten Bot-Angriff. Die maximale Schiffszahl und die maximale Hinflugzeit gelten für beide Funktionen.

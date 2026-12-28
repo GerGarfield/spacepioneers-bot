@@ -309,9 +309,9 @@
       <form id="tf-hook" autocomplete="off"><div class="plus-felder">
       <label>Discord-Webhook für den Zielkanal<input type="password" autocomplete="new-password" name="url" placeholder="${j.eingerichtet?'Gespeichert · leer lassen zum Behalten':'https://discord.com/api/webhooks/…'}"></label>
       <label><input type="checkbox" name="aktiv" ${j.aktiv?'checked':''}> Automatisch alle 4 Stunden posten</label></div>
-      <p>Versand um 00:00, 04:00, 08:00, 12:00, 16:00 und 20:00 Uhr (Serverzeit). Die erste Rangliste kommt zum nächsten Termin. Ohne aktuelle Daten entfällt der Termin. Die Adresse bleibt auf dem Bot-Server.</p>
+      <p>Versand um 00:00, 04:00, 08:00, 12:00, 16:00 und 20:00 Uhr (Serverzeit). 15 Sekunden vorher ruft der Bot die Trümmerfelder neu ab. Bei einem Fehler versucht er es zum Termin erneut. Ohne aktuelle Daten entfällt der Termin. Die Adresse bleibt auf dem Bot-Server.</p>
       <div class="steuerleiste"><button class="knopf knopf-cyan">Speichern</button>${j.eingerichtet?'<button type="button" class="knopf knopf-rot" id="hook-weg">Webhook löschen</button>':''}<span role="status"></span></div></form>`)+
-      panel('Versandstatus',`${j.aktiv?'Aktiv':'Aus'} · ${esc(j.status || 'Noch kein Versand')}<p>Zuletzt zugestellt: ${j.letzter?fmtZeit(j.letzter):'–'} · Nächster Termin: ${j.aktiv && j.naechster?fmtZeit(j.naechster):'–'}</p>`);
+      panel('Versandstatus',`${j.aktiv?'Aktiv':'Aus'} · ${esc(j.status || 'Noch kein Versand')}<p>Zuletzt zugestellt: ${j.letzter?fmtZeit(j.letzter):'–'} · Nächster Termin: ${j.aktiv && j.naechster?fmtZeit(j.naechster):'–'}</p>${j.tfStand?`<p>TF-Daten des letzten Reports: ${fmtZeit(j.tfStand)}</p>`:''}`);
     const f=$('#tf-hook');
     const save=async loeschen=>{
       if (j.konto!==aktivesKontoId) return;
