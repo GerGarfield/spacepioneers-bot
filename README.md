@@ -162,12 +162,16 @@ Unter **Verwaltung → Benachrichtigungen** Ereignisse für Telegram, Discord un
 
 ### Android und iPhone im Heimnetz
 
-1. Im gleichen WLAN `http://<Server-IP>:8787/#ansicht` öffnen und das Heimnetz-Zertifikat herunterladen. Vor dem Vertrauen den SHA-256-Fingerabdruck mit dem Startprotokoll auf dem Server vergleichen.
+1. Beim ersten Start erzeugt der Bot automatisch ein individuelles Zertifikat und speichert die öffentliche Datei `daten/nebula-heimnetz.crt` neben der EXE im Datenordner. Auf dem Server im Anmeldefenster **Zertifikat speichern · HTTPS & QR-Codes** wählen oder **Verwaltung → Ansicht & App** öffnen. Dafür ist kein Spielkonto nötig. Das Zertifikat kann als Datei gespeichert oder mit **QR-Code 1** im selben WLAN direkt auf dem Handy geöffnet werden. Vor dem Vertrauen den SHA-256-Fingerabdruck mit dem Startprotokoll am Server vergleichen.
 2. **Android:** In den Einstellungen nach „Zertifikat installieren“ suchen und die Datei als CA-Zertifikat installieren. **iPhone/iPad:** In Safari den Download erlauben, unter Einstellungen → Allgemein → VPN und Geräteverwaltung das Profil installieren. Unter Allgemein → Info → Zertifikatsvertrauenseinstellungen das volle Vertrauen für „Nebula Heimnetz“ aktivieren.
-3. `https://<Server-IP>:8788/#ansicht` ohne Zertifikatswarnung öffnen. In Chrome unter ⋮ → Zum Startbildschirm hinzufügen → Installieren wählen. In Safari über Teilen → Zum Home-Bildschirm → Hinzufügen gehen.
+3. **QR-Code 2** scannen oder `https://<Server-IP>:8788/#ansicht` ohne Zertifikatswarnung öffnen. In Chrome unter ⋮ → Zum Startbildschirm hinzufügen → Installieren wählen. In Safari über Teilen → Zum Home-Bildschirm → Hinzufügen gehen.
 4. Vom Startbildschirm öffnen. Unter **Benachrichtigungen** das Gerät anmelden, Mitteilungen erlauben, Push einschalten und speichern (Apple ab iOS/iPadOS 16.4). Die App benötigt eine Verbindung zum Server.
 
-Der Bot erzeugt pro Installation ein eigenes Zertifikat für private IPv4-Adressen. Der CA-Schlüssel wird nach der Ausstellung verworfen. `daten/heimnetz.json` enthält den privaten Serverschlüssel und gehört nicht in eine Freigabe. Bei neuer Server-IP oder nach zwei Jahren erzeugt der nächste Start neue Zertifikate. Dann das alte Vertrauen auf den Geräten entfernen und die Einrichtung wiederholen. Eine feste LAN-IP wird empfohlen. Port 8788 nur im Heimnetz freigeben; die Oberfläche hat keine eigene Zugangskontrolle.
+**Adresse wählen:** Der Bot erkennt private IPv4-Adressen und den Computernamen. Die Auswahl ändert beide QR-Codes. Wenn der Router oder mDNS den Namen auflöst, funktionieren auch `http://<Computername>:8787/` bzw. `https://<Computername>.local:8788/`. Die QR-Codes entstehen lokal, ohne externe Dienste. Bei einem IP-Wechsel kann ein bereits im Zertifikat enthaltener Computername weiterverwendet werden.
+
+**HTTPS ein- und ausschalten:** Der Schalter gilt für den gesamten Server und wirkt ohne Neustart. Die Einstellung bleibt in `daten/https.json` erhalten. HTTP auf Port 8787 und der Zertifikatsdownload bleiben auch bei ausgeschaltetem HTTPS verfügbar. QR-Code 2 führt dann zur Webansicht; die installierte HTTPS-App und Push benötigen wieder HTTPS. Die Ports nur im Heimnetz freigeben.
+
+**Bestehende Installation:** Ein Update oder eine neue IP ersetzt kein gültiges Zertifikat. Bei „nur HTTP“ für eine gewünschte Adresse einmal **Zertifikat erneuern → Neues Zertifikat erzeugen** wählen. Dann auf den Geräten das alte Zertifikat entfernen und das neue installieren. Nach Ablauf der zweijährigen Gültigkeit erzeugt der nächste Start ein neues Zertifikat. Der private CA-Schlüssel wird nach der Ausstellung verworfen. Nur die `.crt`-Datei weitergeben, niemals `daten/heimnetz.json` mit dem privaten Serverschlüssel.
 
 ### Beispiel: Forschung mit Lieferungen finanzieren
 

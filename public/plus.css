@@ -28,6 +28,13 @@ body.hell[data-akzent="violett"] { --cyan:#643dc6 }
 @media(prefers-reduced-motion:no-preference) { .live-karte path { animation:fluss 1s linear infinite } }
 @keyframes fluss { to { stroke-dashoffset:-20 } }
 #seite-plus select {max-width:100%}
+#netz-status { overflow-wrap:anywhere }
+#netz-codes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:16px }
+#netz-codes>div { text-align:center; padding:14px; border:1px solid var(--rand); border-radius:12px }
+#netz-codes a,#netz-codes img { display:block; margin:10px auto; max-width:100% }
+#netz-codes img { height:auto; background:white }
+#netz-status a { color:var(--cyan) }
+#netz-status a.knopf-cyan { display:inline-block; color:#081827 }
 #seite-planung .reiter-inhalt .panel { overflow-x:auto; min-width:0 }
 .plus-felder,.plus-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px }
 .plus-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)) }

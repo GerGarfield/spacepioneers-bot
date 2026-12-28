@@ -6,6 +6,8 @@ NEBULA-KOMMANDO.exe
 
 # --- Laufzeit-Daten (pro Maschine, niemals committen) ---
 daten/
+nebula-heimnetz*.crt
+heimnetz.json
 konten.json
 config.json
 bot.log

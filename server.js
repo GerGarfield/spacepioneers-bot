@@ -371,6 +371,34 @@ async function apiHandler(req, res, url) {
   const p = url.pathname;
   const methode = req.method;
 
+  if (p==='/api/heimnetz' || p==='/api/heimnetz/qr') {
+    if (!heimnetz) return json(res,503,{fehler:'Heimnetz nicht verfügbar. Serverprotokoll prüfen.'});
+    await heimnetz.bereit;
+    const lokal=req.socket.localAddress;
+    if (p==='/api/heimnetz/qr') {
+      const {ziele,aktiv}=heimnetz.status(lokal);
+      const ziel=ziele.find(x=>x.name===url.searchParams.get('host'));
+      if (!ziel || methode!=='GET') return json(res,400,{fehler:'Unbekannte Heimnetzadresse.'});
+      const link=url.searchParams.get('art')==='cert'?`http://${ziel.name}:8787/nebula-heimnetz.crt`:
+        aktiv && ziel.gueltig?`https://${ziel.name}:8788/#ansicht`:`http://${ziel.name}:8787/#ansicht`;
+      const svg=await require('./lib/heimnetz').qrCode(link);
+      res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'no-store'});
+      return res.end(svg);
+    }
+    if (methode==='POST') {
+      const origin=`${req.socket.encrypted?'https':'http'}://${req.headers.host}`;
+      const name=new URL(origin).hostname;
+      if (req.headers.origin!==origin || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '') ||
+          !['localhost','127.0.0.1',...heimnetz.status(lokal).ziele.map(z=>z.name)].includes(name))
+        return json(res,403,{fehler:'Bitte direkt über die Heimnetzadresse öffnen.'});
+      const b=await leseBody(req);
+      if (req.socket.encrypted && (b.aktiv===false || b.erneuern)) res.setHeader('Connection','close');
+      try {await heimnetz.setzen(b);}
+      catch {return json(res,409,{fehler:heimnetz.status(lokal).fehler || 'Änderung fehlgeschlagen. Neu laden und Serverprotokoll prüfen.'});}
+    }
+    return json(res,200,heimnetz.status(lokal));
+  }
+
   /* ===== Konten (Multi-Account) ===== */
   if (p === '/api/konten' && methode === 'GET') {
     return json(res, 200, {
@@ -801,7 +829,8 @@ async function apiHandler(req, res, url) {
   if (methode === 'GET' && p === '/api/flugbuch' && k0) {
     return json(res, 200, { fluege: k0.flugbuch.hole() });
   }
-  if (methode === 'GET' && p === '/api/spielstand' && k0) {
+  if (methode === 'GET' && p === '/api/spielstand') {
+    if (!k0) return json(res,200,{leer:true});
     const k = k0;
     const id = k.client.ich && k.client.ich.spielerId;
     const sp = k.client.zustand && id ? k.client.zustand.spieler[id] : null;
@@ -1523,7 +1552,8 @@ async function apiHandler(req, res, url) {
 let heimnetz;
 function webAnfrage(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname==='/nebula-heimnetz.crt' && heimnetz?.tls.listening) {
+  if (url.pathname==='/nebula-heimnetz.crt' && heimnetz) {
+    if (url.searchParams.has('speichern')) res.setHeader('Content-Disposition','attachment; filename="nebula-heimnetz.crt"');
     res.writeHead(200,{'Content-Type':'application/x-x509-ca-cert','Cache-Control':'no-store'});
     return res.end(heimnetz.ca.raw);
   }
@@ -1651,6 +1681,7 @@ setTimeout(() => { autoUpdatePruefe().catch(() => {}); }, 90 * 1000);
 
 process.on('SIGINT', () => {
   log.info('Beende…');
+  heimnetz?.aus();
   for (const k of Object.values(konten)) { try { if (k.bot) k.bot.stoppe(true); k.client.stoppe(); } catch (e) { /* egal */ } }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000);

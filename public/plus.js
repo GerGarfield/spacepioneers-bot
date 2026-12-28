@@ -120,25 +120,71 @@
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;});
   function appInfo() {
     if (installiert()) return 'App installiert. Unter „Benachrichtigungen“ kannst du dieses Gerät für Push anmelden.';
-    const ziel=new URL('/#ansicht',location.origin);
-    ziel.protocol='https:';
-    ziel.port='8788';
-    const android=`<p><b>Android · Chrome</b></p>${sicher?'':`<p>In den Einstellungen nach „Zertifikat installieren“ suchen → CA-Zertifikat → heruntergeladene Datei auswählen. Dann den HTTPS-Link öffnen.</p>`}
+    const android=`<p><b>Android · Chrome</b></p><p>In den Einstellungen nach „Zertifikat installieren“ suchen → CA-Zertifikat → heruntergeladene Datei auswählen. Dann den HTTPS-Link öffnen.</p>
       <p>Menü ⋮ → Zum Startbildschirm hinzufügen → Installieren.</p>`;
-    const apple=`<p><b>iPhone und iPad · Safari</b></p>${sicher?'':`<p>Download erlauben. Einstellungen → Allgemein → VPN und Geräteverwaltung → Nebula Heimnetz → Installieren. Danach unter Allgemein → Info → Zertifikatsvertrauenseinstellungen das volle Vertrauen für Nebula Heimnetz aktivieren. Dann den HTTPS-Link öffnen.</p>`}
+    const apple=`<p><b>iPhone und iPad · Safari</b></p><p>Download erlauben. Einstellungen → Allgemein → VPN und Geräteverwaltung → Nebula Heimnetz → Installieren. Danach unter Allgemein → Info → Zertifikatsvertrauenseinstellungen das volle Vertrauen für Nebula Heimnetz aktivieren. Dann den HTTPS-Link öffnen.</p>
       <p>Teilen → Zum Home-Bildschirm → Als Web-App öffnen (falls angezeigt) → Hinzufügen. Für Push die App vom Home-Bildschirm starten (ab iOS 16.4).</p>`;
-    return (sicher?(!ios?'<button class="knopf" id="installation">Installieren</button>':''):
-      `<p>Im selben WLAN das <a href="/nebula-heimnetz.crt">Heimnetz-Zertifikat laden</a>. Vor dem Vertrauen den SHA-256-Fingerabdruck mit dem Startprotokoll des Servers vergleichen.</p>
-       <p><a href="${esc(ziel.href)}">Nach Einrichtung per HTTPS öffnen</a></p>`)+
+    return (sicher && !ios?'<button class="knopf" id="installation">Installieren</button>':'')+
       (ios?apple+android:android+apple);
   }
+  async function netzLaden(el,aktion) {
+    try {
+      const j=await api('/api/heimnetz',aktion?post(aktion):undefined);
+      if (!el.isConnected) return;
+      if (j.demo) {el.textContent='Vorschau · Zertifikat und QR-Codes findest du auf dem installierten Bot-Server.';return;}
+      if (location.protocol==='https:' && aktion && (!j.aktiv || aktion.erneuern)) {
+        location.replace(`http://${location.hostname}:8787/#ansicht`);return;
+      }
+      const auswahl=el.querySelector('select')?.value || location.hostname;
+      el.innerHTML=`<div class="steuerleiste"><b>HTTPS ${j.aktiv?'aktiv · Port 8788':'aus'}</b>
+        <button id="netz-schalter" class="knopf">${j.aktiv?'HTTPS ausschalten':'HTTPS einschalten'}</button>
+        <button id="netz-neu" class="textlink">Adressen aktualisieren</button></div>
+        <p>${esc(j.fehler)} Gilt für alle Konten. HTTP auf Port 8787 bleibt erreichbar. ${j.aktiv?'':'App-Installation und Push im WLAN benötigen HTTPS.'}</p>
+        <p><a class="knopf knopf-cyan" href="/nebula-heimnetz.crt?speichern" download="nebula-heimnetz.crt">Zertifikat speichern</a> · <a href="/nebula-heimnetz.crt">Direkt öffnen</a></p>
+        <p>Beim ersten Start erzeugt und unter <code>daten/nebula-heimnetz.crt</code> gespeichert. Gültig bis ${fmtZeit(j.ablauf)}. Vor dem Vertrauen mit dem Fingerabdruck am Server vergleichen.</p>
+        <small>SHA-256</small><br><code>${esc(j.fingerabdruck)}</code>
+        ${j.ziele.length?`<p><label>Adresse für beide QR-Codes <select id="netz-ziel">${j.ziele.map(z=>`<option value="${esc(z.name)}">${esc(z.name)}${z.gueltig?'':' · nur HTTP'}</option>`).join('')}</select></label></p>
+        <div id="netz-codes"></div><p>Im gleichen WLAN zuerst das Zertifikat installieren, danach die App öffnen. Computernamen funktionieren bei lokaler Namensauflösung. Andernfalls die LAN-IP wählen.</p>`:
+        '<p>Keine LAN-Adresse verfügbar. Serverbindung oder Netzwerk prüfen.</p>'}
+        <details><summary>Zertifikat erneuern</summary><p>Nur nötig, wenn die gewünschte Adresse fehlt oder das Zertifikat ersetzt werden soll. Danach auf jedem Gerät das alte Zertifikat entfernen und das neue installieren.</p>
+        <button class="knopf" id="netz-ersetzen">Neues Zertifikat erzeugen</button></details>`;
+      const sel=$('#netz-ziel');
+      if (sel) {
+        if (j.ziele.some(z=>z.name===auswahl)) sel.value=auswahl;
+        sel.onchange=()=>{
+          const z=j.ziele.find(t=>t.name===sel.value), https=j.aktiv && z.gueltig;
+          const qr=(art,titel,url)=>`<div><b>${titel}</b><a href="${esc(url)}"><img width="192" height="192" alt="${titel}" src="/api/heimnetz/qr?art=${art}&amp;host=${encodeURIComponent(z.name)}&amp;tls=${Number(https)}">${esc(url)}</a></div>`;
+          $('#netz-codes').innerHTML=qr('cert','1 · Zertifikat',`http://${z.name}:8787/nebula-heimnetz.crt`)+
+            qr('app',https?'2 · App öffnen':'2 · Webansicht',`${https?'https':'http'}://${z.name}:${https?8788:8787}/#ansicht`)+
+            (!z.gueltig?'<p>Für HTTPS mit dieser Adresse das Zertifikat einmal erneuern.</p>':'');
+        };
+        sel.onchange();
+      }
+      const aendern=async b=>{
+        el.querySelectorAll('button').forEach(x=>x.disabled=true);
+        await netzLaden(el,b);
+      };
+      $('#netz-neu').onclick=()=>aendern();
+      $('#netz-schalter').onclick=()=>{
+        if (!j.aktiv || confirm('HTTPS für alle Konten ausschalten? Offene HTTPS-Verbindungen müssen zu HTTP wechseln.')) aendern({aktiv:!j.aktiv});
+      };
+      $('#netz-ersetzen').onclick=()=>{
+        if (confirm('Zertifikat ersetzen? Alle verbundenen Geräte müssen dem neuen Zertifikat erneut vertrauen.')) aendern({erneuern:true,fingerabdruck:j.fingerabdruck});
+      };
+    } catch(e) {
+      if (!el.isConnected) return;
+      el.textContent=e.message+' ';
+      const neu=document.createElement('button');neu.className='knopf';neu.textContent='Neu laden';neu.onclick=()=>netzLaden(el);el.append(neu);
+    }
+  }
   function anpassen() {
-    box.innerHTML=panel('Reihenfolge der Übersicht',ansicht.reihe.map((i,n)=>`<div class="plus-zeile"><b>${namen[i]}</b>
+    box.innerHTML=panel('Heimnetz · HTTPS & QR-Codes','<div id="netz-status">Ermittle Netzwerkadressen …</div>')+
+      panel('App installieren',appInfo())+panel('Reihenfolge der Übersicht',ansicht.reihe.map((i,n)=>`<div class="plus-zeile"><b>${namen[i]}</b>
       <button class="knopf" data-ort="${n}" data-richtung="-1" ${!n?'disabled':''}>↑</button>
       <button class="knopf" data-ort="${n}" data-richtung="1" ${n===4?'disabled':''}>↓</button></div>`).join('')+
       `<p>Seiten mit dem Stern neben der Überschrift als Favoriten markieren. Diese Ansicht wird je Konto in diesem Browser gespeichert.</p>
-      <label>Akzentfarbe <select id="akzent"><option value="blau">Blau</option><option value="gruen">Smaragd</option><option value="violett">Violett</option></select></label>`)+
-      panel('App installieren',appInfo());
+      <label>Akzentfarbe <select id="akzent"><option value="blau">Blau</option><option value="gruen">Smaragd</option><option value="violett">Violett</option></select></label>`);
+    netzLaden($('#netz-status'));
     $('#akzent').value=ansicht.farbe;
     $('#akzent').onchange=e=>{ansicht.farbe=e.target.value;speichern();};
     if ($('#installation')) $('#installation').onclick=async()=>{if (!install) return melde('Im Browsermenü „Zum Startbildschirm“ wählen.');await install.prompt();install=null;};

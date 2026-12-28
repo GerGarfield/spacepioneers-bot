@@ -98,6 +98,7 @@ function zeigeLogin(zeig) { $('#login-modal').style.display = zeig ? 'flex' : 'n
 $('#btn-anmelden-offen').addEventListener('click', () => { $('#login-fehler').textContent = ''; zeigeLogin(true); });
 $('#btn-konto-neu').addEventListener('click', () => { $('#login-fehler').textContent = ''; zeigeLogin(true); });
 $('#btn-login-abbrechen').addEventListener('click', () => zeigeLogin(false));
+$('#login-heimnetz').addEventListener('click', () => zeigeLogin(false));
 $('#btn-login').addEventListener('click', async () => {
   const name = $('#login-name').value.trim(), passwort = $('#login-passwort').value;
   if (!name || !passwort) { $('#login-fehler').textContent = 'Name und Passwort eingeben.'; return; }
@@ -217,7 +218,7 @@ async function ladeStatus() {
     $('#btn-bot-pause').style.display = b.pausiert || b.gestoppt ? 'none' : '';
     /* aktives Konto aus der Server-Antwort nachziehen (nur wenn wir keins gesetzt haben) */
     if (!aktivesKontoId && s.aktivesKonto) { aktivesKontoId = s.aktivesKonto; }
-    if (s.leer) zeigeLogin(true);
+    if (s.leer && !window._status?.leer && location.hash!=='#ansicht') zeigeLogin(true);
     window._status = s;
     window.kommandoStatus?.(s);
   } catch (e) { /* Server noch nicht da */ }

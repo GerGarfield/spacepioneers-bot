@@ -75,6 +75,7 @@ for (const [k,schema] of Object.entries(moduleRegeln.gruppen)) api['plus/'+k]={
   konto:'demo',schema,werte:config.plus,planeten,liste:[],prognose:[],discord:'Vorschau',push:'Vorschau'
 };
 api['plus/tf-discord']={konto:'demo',aktiv:false};
+api.heimnetz={demo:true};
 api['plus/farmdaten']={konto:'demo',orte:planeten,von:keys[0],minimum:100000,modus:'ki',angriffe:true,test:true,
   wechsel:[{art:'Inaktiv erkannt',zeit:start-3600000,name:'Orion'}],
   ziele:api.spielerziele.ziele.map((p,i)=>({...p,seit:start-(i+1)*3600000,dist:5+i,sek:95+i*15,
