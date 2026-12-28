@@ -80,6 +80,20 @@ api['plus/farmdaten']={konto:'demo',orte:planeten,von:keys[0],minimum:100000,mod
   ziele:api.spielerziele.ziele.map((p,i)=>({...p,seit:start-(i+1)*3600000,dist:5+i,sek:95+i*15,
     freigabe:i===0,proStunde:i===0?82500:null,historie:i?[]:[{zeit:start-1200000,sieg:true,beute:84000,netto:82500,kosten:1500}]}))};
 api['plus/farm'].farm=api['plus/farmdaten'];
+const rollen=require('../lib/projekt').rollen;
+api['plus/mission']={konto:'demo',plan:{version:0,aktiv:false,kraft:true,ziele:[{art:'bau',planet:keys[0],key:'metallmine',bis:22}]},
+  orte:planeten,katalog:{bau:Object.values(kat.gebaeude),tech:Object.values(kat.forschung),schiff:Object.values(kat.schiffe),
+    rolle:Object.keys(rollen).map(key=>({key,name:key}))},kosten:{metall:135000,kristall:34500},fehlt:{metall:9659},sek:4500,eta:10940,
+  fortschritt:[{pk:keys[0],key:'metallmine',ist:21,bis:22}],schritte:[{pk:keys[0],name:'Metallmine',stufe:22,grund:'Ziel',kosten:{metall:135000,kristall:34500},sek:4500}]};
+api['plus/kolonien']={konto:'demo',orte:planeten,start:keys[0],rollen,frei:[{key:'sys_8_1:6',felder:242,geschaetzt:true,dist:7,energie:0,tritium:0}]};
+api['plus/technik']={konto:'demo',cpu:1.2,ram:118,frei:14500,laufzeit:7200,hinweise:[],dateien:[],gruppen:[]};
+api['plus/minister'].wirtschaft={ziele:[300000,200000,100000],produktion:planeten[0].resourcen,plan:planeten.map(p=>({name:p.name,reihe:Array.from({length:10},(_,i)=>({key:'metallmine',l:21+i,stunden:120+i*40,kraft:20+i,energie:55,kosten:{metall:123456,kristall:34567}}))}))};
+api['plus/pilot'].lage='Farming und Ausbau';
+api['plus/live']={konto:'demo',werte:{punkte:36184,rang:82,slots:2,limit:8,produktion:{metall:18530,kristall:11840,tritium:6200}},
+  lage:'Farming und Ausbau',lager:planeten[0].resourcen,wert:45800000,prognose:80,orte:planeten.map(p=>({pk:p.key,name:p.name,energie:230,schiffe:150})),
+  fluege:flotten.map(f=>({...f,start:f.startPlanetKey,ziel:f.zielPlanetKey || f.zielSys+':'+f.zielPos})),feinde:sp.fremdfluege,
+  angriffe:[],beobachtet:[],entscheidungen:[{zeit:start,text:'Transport · Reserve erreicht'}],vergleich:[{name:'Kommandant',heute:312000,gestern:214500}],
+  naechste:['Nächster Lauf in einer Minute'],tipps:['Beta: Werft frei']};
 api['plus/suche']=Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])]));
 const reihe=Array.from({length:24},(_,i)=>({zeit:start-(23-i)*3600000,netto:i%5?30000+i*1300:-5000,verlust:i*150,
   punkte:120000+i*150,produktion:35000+100*Math.floor(i/4),bergung:i%6?0:22000}));

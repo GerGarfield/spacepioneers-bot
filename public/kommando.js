@@ -21,12 +21,13 @@
       [['konten','Konten'],['@zugang','Zugangsdaten'],['@system','Bot-Einstellungen'],['wartung','Wartung & Telegram'],['updates','Updates']]]
   ];
   const extra={
-    Kommando:[['statistik','Live-Statistik'],['zeitachse','Zeitachse']],
-    Aufbau:[['prognose','Imperiumsplaner']],
+    Kommando:[['live','Live-Kommandocenter'],['pilot','Autopilot & Taktik'],['statistik','Live-Statistik'],['zeitachse','Zeitachse']],
+    Aufbau:[['mission','Missionsplaner'],['kolonien','Kolonie-Manager'],['prognose','Imperiumsplaner']],
+    Wirtschaft:[['minister','Wirtschaftsminister']],
     Flotten:[['einsatz','Verteilung & Ausgleich']],
     Farming:[['farm','Farm-Manager'],['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
     Defender:[['wache','Verstärkung & Wertschutz']],
-    Verwaltung:[['meldungen','Benachrichtigungen'],['ansicht','Ansicht & App']]
+    Verwaltung:[['meldungen','Benachrichtigungen'],['funk','Discord-Kommando'],['technik','System & Wiederherstellung'],['ansicht','Ansicht & App']]
   };
   for (const [name,,links] of gruppen) links.push(...(extra[name] || []));
   const plusSeiten=Object.values(extra).flat().map(x=>x[0]);

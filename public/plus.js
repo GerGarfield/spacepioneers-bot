@@ -6,6 +6,9 @@
   const tab=(kopf,zeilen)=>`<div class="matrix"><table class="daten"><thead><tr>${kopf.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${zeilen.map(r=>`<tr>${r.map(w=>`<td>${esc(String(w??'–'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const post=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   const info={
+    pilot:`Das Standardprofil passt sich an Flotte, Tritium, Missionsbedarf und Bedrohungen an. Der Wochenplan hat Vorrang. Bestehende Freigaben bleiben erforderlich. Freundesliste: eine ID, ein Name oder @Allianz je Zeile. Verbandsflug nur bei freiem Platz und zwei passenden Startplaneten. ${link('live','Live-Kommandocenter')} · ${link('routen','Lernfunktion')}`,
+    minister:`Nur markierte Planeten und Zielstufen. Baupläne haben Vorrang. Auto-Bau und bei Bedarf Auto-Kraftwerke einschalten. Versorgung und Überschussabfuhr nutzen die aktiven Transportquellen und Reserven. ${link('@transport','Transport')} · ${link('mission','Missionen')}`,
+    funk:`Für Meldungen den allgemeinen Webhook konfigurieren und Discord unter ${link('meldungen','Benachrichtigungen')} einschalten. Der Kanal für TF Top 10 bleibt separat. Für Befehle Bot-Token und IDs am Server setzen (siehe README).`,
     farm:`Nur einzeln freigegebene Inaktive im KI- oder Spielermodus. Der Manager vergleicht erreichbare Starts nach geschätztem Ertrag pro Flugzeit. Jeder Angriff verlangt neue Spionage und Simulation. Die Prognose ist keine Freigabe. ${link('scanner','Galaxie')} · ${link('@angriff','Auto-Fight & Mindestmenge')} · ${link('routen','Farmrouten & Grenzen')} · ${link('@recycling','Bergung')}`,
     routen:`Nur automatische Angriffe. Sperren haben Vorrang. Einträge durch Komma oder Zeilenumbruch trennen. @ID verwendet die gemeldete Allianz. Die Positivliste erweitert keine Zielfreigabe. Wellen warten auf den Einschlag, die Scanpause und einen neuen Bericht mit eigener Simulation. ${link('@angriff','Auto-Fight & Inaktive')}`,
     einsatz:`Stationierungen bleiben am Ziel. Die Verteilung deckt bestehende Sollbestände aus freigegebenen Überschüssen. Der Ausgleich nutzt freie Frachter und lässt fest konfigurierte Lieferquellen und das Ausbauziel in Ruhe. ${link('flottenstrategie','Wunschflotte bearbeiten')}`,
@@ -189,6 +192,9 @@
     const teil=key==='farm'?farmAnzeige(j.farm):key==='meldungen'?panel('Geräte und Zustellung',`Discord: ${esc(j.discord)} · Push: ${esc(j.push)}
       <p>${ios && !installiert()?'Für Push ab iOS 16.4 die App vom Home-Bildschirm starten.':sicher && 'PushManager' in window && 'Notification' in window?'<button class="knopf" id="push-an">Gerät anmelden</button> <button class="knopf" id="push-aus">Abmelden</button>':'Push ist nur über HTTPS oder localhost mit unterstütztem Browser verfügbar.'}</p>`+
       tab(['Zeit','Kategorie','Nachricht'],j.liste.map(x=>[fmtZeit(x.zeit),x.art,x.text]))):
+      key==='minister'?leitstand.minister(j.wirtschaft,panel,tab):
+      key==='pilot'?panel('Aktuelle Entscheidung',esc(j.lage || 'Kein Spielstand')):
+      key==='funk'?panel('Verbindung',`Allgemeiner Webhook: ${j.funk?.webhook?(j.funk.aktiv?'aktiv':'deaktiviert'):'fehlt'} · Bot: ${esc(j.funk?.bot || 'Vorschau')}<p>/status · /flotten · /rohstoffe · /angriffe · /save · /pause</p>`):
       key==='wache'?panel('Aktuelle Verteidigungsprognose',j.prognose?.length?tab(['Planet','Angriffe','Simulation'],j.prognose.map(x=>[x.name,x.angriffe,x.halten?'100× verlustfrei':'Keine sichere Prognose'])):'Keine Bedrohung.')+link('statistik','Angreiferhistorie'):
       key==='routen'?panel('Angriffsverluste heute',fmt(j.verluste || 0)+' Rohstoffe · '+link('ki-beobachtung','Zielerträge')) :
       key==='bergung'?panel('Errechneter Sollbestand',(j.bedarf || []).map(x=>`${esc(j.planeten.find(p=>p.key===x.planet)?.name)}: ${x.bis} × ${esc(x.key)}`).join(' · ') || 'Kein aktueller Bedarf oder Nachbau und Verteilung ausgeschaltet.'):'';
@@ -354,13 +360,14 @@
         const j=await api(['prognose','zeitachse'].includes(key)?'/api/spielstand':'/api/plus/'+key);
         const kat=key==='prognose'?await katalogLade():null;
         if (!aktuell() || konto!==aktivesKontoId) return;
-        if (key==='prognose') prognose(j,kat);
+        if (['live','mission','kolonien','technik'].includes(key)) leitstand[key](j,{box,panel,tab,link,post,aktuell});
+        else if (key==='prognose') prognose(j,kat);
         else if (key==='zeitachse') zeitachse(j);
         else if (key==='statistik') statistik(j);
         else if (key==='tf-discord') discord(j);
         else einstellungen(key,j);
       } catch(e) {if (aktuell()) box.textContent=e.message;}
-      if (aktuell() && ['statistik','zeitachse'].includes(key)) timer=setTimeout(laden,key==='statistik'?30000:5000);
+      if (aktuell() && ['statistik','zeitachse','live'].includes(key)) timer=setTimeout(laden,key==='statistik'?30000:5000);
     };
     await laden();
   };

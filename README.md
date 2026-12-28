@@ -25,6 +25,8 @@ Vor dem Neustart sichert er die alte .exe als `.alt` und prüft die neue Version
 HTTP — startet sie nicht, wird automatisch zurückgerollt. Laufende Bots werden nach
 dem Update selbstständig fortgesetzt.
 
+Der Windows-Build führt die Tests aus und vergleicht den veröffentlichten Download mit der gebauten EXE. Erst danach löscht der Workflow ältere automatische `build-…`-Releases. Tags und Commit-Historie bleiben erhalten.
+
 ## Screenshots
 
 Die Bilder zeigen die helle und dunkle Ansicht mit Beispieldaten. Ein Klick öffnet das jeweilige Bild in voller Größe.
@@ -62,15 +64,66 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 
 | Seitenleiste | Einstellungen und Auswertung |
 |---|---|
-| **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie, Live-Statistik und Zeitachse. |
-| **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie, Kolonisation und Imperiumsplaner. |
-| **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen. |
+| **Kommando** | Übersicht, Imperium, Bilanz & Vergleich, Galaxie, Live-Kommandocenter, Autopilot & Taktik, Live-Statistik und Zeitachse. |
+| **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie, Kolonisation, Missionsplaner, Kolonie-Manager und Imperiumsplaner. |
+| **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen, Wirtschaftsminister. |
 | **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze, Verteilung & Ausgleich. |
 | **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator, Farmrouten & Grenzen, Recycler-Manager und [Discord · TF Top 10](#discord-rangliste). |
 | **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug, Verteidigung, Verstärkung & Wertschutz. |
 | **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
 | **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
-| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram, Updates, Benachrichtigungen, Ansicht & App. |
+| **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram, Updates, Benachrichtigungen, Discord-Kommando, System & Wiederherstellung, Ansicht & App. |
+
+### Missionsplaner
+
+1. **Aufbau → Missionsplaner** öffnen. Ziele in gewünschter Reihenfolge hinzufügen, beispielsweise 100 Zerstörer und 50 Recycler auf einem Planeten, anschließend Metallmine 25 auf allen Planeten. Schiffe sind Zielbestände, keine zusätzlichen Stückzahlen. Eigene Flüge zählen mit.
+2. **Berechnen** zeigt Voraussetzungen, Zwischenstufen, Restkosten, fehlende Rohstoffe je Planet, Transportquellen und Fortschritt. Die Zeitschätzung verwendet die aktuelle Produktion und die derzeitigen Bauzeitboni. Laufende Aufträge, künftige Boni und Lieferzeiten können die tatsächliche Dauer verändern.
+3. Erforderliche Kraftwerke bei Bedarf ausdrücklich freigeben. Ohne diese Freigabe blockiert ein vorhersehbares Energiedefizit die Aktivierung. Zum Ausführen die Automatik markieren und **Speichern**. Bau und Forschung müssen zusätzlich eingeschaltet sein. Die Mission selbst gibt die angegebenen Schiffstypen und Mengen frei.
+4. Der Bot berechnet den ersten offenen Schritt vor dem Start erneut. Er wartet auf freie Bauplätze, Werft, Labor, individuelle Forschungsgrenzen und Ressourcen. **Mission anhalten** beendet die Planung weiterer Starts. Bestehende Spielaufträge laufen weiter. Endliche Missionen schalten sich bei Zielerreichung ab.
+
+**Kolonie-Manager:** Die Top 25 Kandidaten berücksichtigen Entfernung und gemeldete bzw. geschätzte Baufelder. Energie und Tritium hängen von der Position ab. Die Liste startet keine Kolonisation. Im Missionsplaner lassen sich Industrie, Militär, Rohstoffe, Flottenwerft und Versorgung als Ausbauvorlagen wählen. „Künftige Kolonien“ gilt für Planeten, die nach dem Speichern der Vorlage dazukommen.
+
+**Wirtschaftsminister:** Minenorte und Obergrenzen auswählen. Die Automatik priorisiert die kürzeste Amortisation innerhalb dieser Grenzen. Persönliche Baupläne gehen vor. Die separate Vorschau zeigt zehn hypothetische Minenstufen und die benötigten Kraftwerke bei Volllast. Tagesziele vergleichen die aus laufenden Produktionsraten geschätzten Mengen seit Mitternacht; Offline-Zeiten werden nicht hochgerechnet. Die Lagergrenze lässt den angegebenen Bestand pro Ressource bei regulären Überschusslieferungen zurück. Missionsversorgung nutzt nur freigegebene Quellen der aktiven Transportautomatik, deren Reserven und Fluggrenzen.
+
+### Live-Kommandocenter und Autopilot
+
+Das Kommandocenter aktualisiert alle fünf Sekunden Planeten, gemeldete Flugbewegungen, Bedrohungen, Entscheidungen und den Tagesvergleich. Der Imperiumswert ist ein geschätzter Rohstoffwert aus Lager, Flotte, Verteidigung, Gebäuden und Forschung zu aktuellen Kosten. Die Rangprognose schreibt die letzte beobachtete Entwicklung linear fort. Die Flugkarte zeigt schematische Routen.
+
+**Autopilot & Taktik** ist pro Konto optional. Im Standardprofil berücksichtigt der Bot bisherige Zielerträge und Siegquoten. Bei zu kleiner Flotte, Tritiumknappheit oder Missionsbedarf beschränkt er sich auf Wirtschaft, bei Bedrohungen pausieren Routineflüge. Andere Profile des Wochenplans bleiben vorrangig. Der Autopilot erteilt keine neuen Ziel- oder Baufreigaben.
+
+- Die Freundesliste sperrt Namen, IDs und `@Allianz` für die automatische Zielsuche. Bei nicht bestätigten Allianzdaten wird bei einer Allianz-Sperre kein Spielerziel angeflogen.
+- Verbandsflüge betreffen reguläre KI-Ziele. Ein zweiter freigegebener Startplanet benötigt einen bestätigten Erstflug, einen weiterhin frischen, passenden Bericht, eine eigene erfolgreiche Simulation und einen freien Platz zusätzlich zur Reserve. Zielzeit: eine Sekunde nach dem Erstflug. Der Verteidigungsbrecher prüft zusätzliche Flottenmischungen gegen stationäre Abwehr.
+- Der Flottenjäger wertet die vom Spiel gemeldeten Bewegungen während der aktuellen Sitzung aus. Die Angreiferliste basiert auf der Chronik. Eine neue fremde Flotte auf dem Weg zum eigenen Angriffsziel kann eine Rückzugswarnung auslösen. Über einen Abbruch entscheidet der Spieler.
+
+### Discord-Kommando
+
+Für allgemeine Meldungen `NEBULA_DISCORD_KONTO_1` setzen und **Benachrichtigungen → Discord** einschalten. **Discord-Kommando** bietet farbige Berichte um 08:00 und 22:00 Uhr (Serverzeit) und Schwellwerte für Großbeute und neu erkannte große Trümmerfelder. Bestehende Felder beim Start bilden die Vergleichsbasis. Der separate Top-10-Webhook bleibt ausschließlich der Rangliste vorbehalten.
+
+Für Slash-Befehle eine eigene Discord-Anwendung mit Bot je Konto anlegen und mit `bot` und `applications.commands` einladen. Die Anwendung benötigt keine privilegierten Gateway-Intents. Folgende Umgebungsvariablen am Bot-Server setzen und die EXE neu starten; für weitere Konten den Suffix anpassen:
+
+| Variable | Wert |
+|---|---|
+| `NEBULA_BOT_KONTO_1` | Bot-Token, nur auf dem Server |
+| `NEBULA_APP_KONTO_1` | Anwendungs-ID |
+| `NEBULA_GUILD_KONTO_1` | Discord-Server-ID |
+| `NEBULA_CHANNEL_KONTO_1` | Freigegebene Kanal-ID |
+| `NEBULA_USER_KONTO_1` | Freigegebene Benutzer-ID |
+
+Statusbefehle `/status`, `/flotten`, `/rohstoffe` und `/angriffe` einschalten. Antworten sind nur für den Aufrufer sichtbar. `/pause` und `/save` benötigen zusätzlich die Fernsteuerungsfreigabe. `/save` nutzt die unter Defender konfigurierte Panikdauer.
+
+### Wartung und Wiederanlauf
+
+**System & Wiederherstellung** zeigt die CPU- und RAM-Nutzung, Diagnosen und vorhandene Tagessicherungen. Unter **Wartung & Telegram** zuerst die Sicherungen aktivieren. Bei einer Wiederherstellung wird nur die ausgewählte Einstellungsgruppe samt ihren Schaltern übernommen. Zugangsdaten und laufende Aufträge sind nicht Teil dieser Funktion.
+
+Für einen Windows-Neustart unter **Autopilot & Taktik** den Wiederanlauf einschalten. Der zuvor laufende Bot benötigt eine gültige Sitzung. Pausierte und gestoppte Konten starten damit nicht automatisch. Die EXE muss von Windows gestartet werden. Dazu [windows-start.ps1](scripts/windows-start.ps1) einmal auf dem Server ausführen:
+
+```powershell
+.\scripts\windows-start.ps1 -Exe "C:\Nebula\NEBULA-KOMMANDO.exe"
+```
+
+Standard: Start bei Benutzeranmeldung. Optional `-BeimSystemstart` in einer administrativen PowerShell für den Start über die Aufgabenplanung ohne interaktive Anmeldung. Lokalen EXE-Pfad verwenden.
+
+**Serverausfall:** Ein ausgefallener Server kann selbst keine Meldungen senden. Auf einem zweiten, dauerhaft laufenden Windows-Gerät `NEBULA_AUSFALL_DISCORD` für einen separaten Webhook setzen und [ausfallwaechter.ps1](scripts/ausfallwaechter.ps1) mit `-Server "http://<Server-IP>:8787/"` starten. Das Skript meldet drei aufeinanderfolgende Fehlprüfungen im Minutenabstand und die Wiedererreichbarkeit.
 
 ### Bedienung, Planung und Statistik
 

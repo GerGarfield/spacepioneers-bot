@@ -1,0 +1,168 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const projekt=require('../lib/projekt');
+const strategie=require('../lib/strategie');
+const modul=require('../lib/module');
+const funk=require('../lib/funk');
+const leitstand=require('../lib/leitstand');
+const transport=require('../lib/transport');
+const {Bot}=require('../lib/bot');
+const pk='sys_1_1:1', zweite='sys_2_1:3';
+let g;
+test.before(async()=>{
+  const stub=test.mock.method(require('node:https'),'get',()=>{
+    const r=new(require('node:events').EventEmitter)();
+    queueMicrotask(()=>r.emit('error',Error('offline')));
+    return r;
+  });
+  try { g=(await require('../lib/game-data').init()).api; } finally {stub.mock.restore();}
+});
+function szene(t) {
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'nebula-projekt-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const p={name:'Orion',sysId:'sys_1_1',position:1,gebaeude:{},schiffe:{},ressourcen:{metall:1e8,kristall:1e8,tritium:1e8}};
+  const sp={spielerName:'Test',klasse:'krieger',aktiverPlanet:pk,planeten:{[pk]:p},forschung:{navigationstechnik:6},nachrichten:[]};
+  const befehle=[],flotten=[];
+  const client={verbunden:true,ich:{spielerId:'sp_a'},jetzt:Date.now,zustand:{spieler:{sp_a:sp},universum:{systeme:{},truemmerfelder:{}},flotten},
+    befehl:async(typ,d)=>{befehle.push({typ,...d});return {ok:true};}};
+  const config={bauen:true,forschung:true,strategie:{...strategie.standard},plus:{...modul.standard}};
+  const store={pfade:{dir},loadBotState:x=>x,saveBotState:()=>{},saveConfig:()=>{}};
+  const bot=new Bot({kontoId:'demo',store,api:g,client,config,berichte:{addNeu:()=>[]}});
+  bot.gestoppt=false;bot._bauGestartet=new Set();bot._zustandFrisch();
+  bot.state.warteschlange.forschung=[];
+  const k={id:'demo',info:{name:'Test'},bot,client,config:bot.config,sStore:store};
+  const plan=bot.state.projekt={ich:'sp_a',version:1,aktiv:true,kraft:true,basis:[pk],ziele:[]};
+  return {k,bot,sp,plan,p,befehle,flotten,plus:k.config.plus};
+}
+test('Projekt: echte Werft- und Forschungsabhängigkeiten vor Schiffen, Kosten und Vorschau ohne Start',t=>{
+  const {bot,plan,p,befehle}=szene(t);
+  plan.ziele=[{planet:pk,art:'schiff',key:'zerstoerer',bis:20}];
+  assert.equal(projekt.pruefe(bot,plan),undefined);
+  const d=projekt.planen(bot);
+  assert.equal(d.fehler,'');
+  const keys=d.schritte.map(x=>x.key);
+  assert.ok(keys.indexOf('produktionsanlage')>=0 && keys.lastIndexOf('produktionsanlage')<keys.indexOf('raumschiffswerft'));
+  assert.ok(keys.indexOf('forschungslabor')>=0 && keys.indexOf('forschungslabor')<keys.indexOf('ionentechnik'));
+  assert.ok(d.schritte.some(x=>x.key==='ionentechnik' && x.stufe===2));
+  assert.equal(d.schritte.at(-1).n,20);
+  assert.ok(d.kosten.metall>20*18000);
+  assert.deepEqual(p.gebaeude,{});
+  assert.deepEqual(befehle,[]);
+});
+test('Projekt: Kraftwerk nur bei Freigabe, fehlende Mittel, Bauauftrag und Wiederholung blockiert',async t=>{
+  const {bot,plan,p,befehle}=szene(t);
+  plan.ziele=[{planet:pk,art:'bau',key:'metallmine',bis:10}];
+  plan.kraft=false;
+  assert.ok(projekt.planen(bot).fehler);
+  plan.kraft=true;
+  const lauf=()=>projekt.tick(bot,projekt.vorbereiten(bot),()=>{});
+  p.ressourcen.metall=0;
+  await lauf();
+  assert.ok(bot.projektBedarf);
+  p.ressourcen.metall=50000;
+  p.bauauftrag={key:'andere'};
+  await lauf();
+  assert.equal(befehle.length,0);
+  p.bauauftrag=null;
+  await lauf();await lauf();
+  assert.deepEqual(befehle,[{typ:'bauen',key:'kraftwerk'}]);
+});
+test('Projekt: Forschung nur frei und innerhalb persönlicher Grenze, Freigabe nach Planetwechsel erneut prüfen',async t=>{
+  const {bot,plan,p,sp,befehle}=szene(t);
+  plan.ziele=[{planet:pk,art:'tech',key:'geologie',bis:3}];
+  p.gebaeude.forschungslabor=4;
+  const lauf=()=>projekt.tick(bot,projekt.vorbereiten(bot),()=>{});
+  sp.forschungsauftrag={key:'waffensystem'};await lauf();
+  sp.forschungsauftrag=null;
+  bot.config.forschungsZiele={geologie:0};await lauf();
+  bot.config.forschungsZiele={geologie:3};
+  bot._planetWechseln=async()=>{bot.state.projekt={...plan,aktiv:false};return true;};
+  await lauf();
+  assert.equal(befehle.length,0);
+  bot.state.projekt=plan;bot._planetWechseln=async()=>true;
+  await lauf();
+  assert.deepEqual(befehle,[{typ:'forschen',key:'geologie'}]);
+});
+test('Projekt: belegte Werft, Rückkehrer und endlicher Zielbestand',async t=>{
+  const {bot,plan,p,befehle,flotten,sp}=szene(t);
+  sp.forschung.triebwerkstechnik=2;
+  plan.ziele=[{planet:pk,art:'schiff',key:'frachtschiff',bis:8}];
+  p.gebaeude.raumschiffswerft=5;p.gebaeude.produktionsanlage=2;
+  p.schiffe.frachtschiff=2;
+  flotten.push({besitzer:'sp_a',zweck:'transport-rueckflug',zielPlanetKey:pk,schiffe:{frachtschiff:3}});
+  const lauf=()=>projekt.tick(bot,projekt.vorbereiten(bot),()=>{});
+  p.schiffAuftrag={};await lauf();assert.equal(befehle.length,0);
+  p.schiffAuftrag=null;await lauf();
+  assert.deepEqual(befehle,[{typ:'schiffeBauen',key:'frachtschiff',menge:3}]);
+  p.schiffe.frachtschiff=5;await lauf();
+  assert.equal(bot.state.projekt.aktiv,false);
+});
+test('Neue Kolonie erhält nur den fehlenden Bedarf, laufender Transport sperrt Mehrfachlieferung',async t=>{
+  const {bot,plan,p,sp,flotten,befehle,plus}=szene(t);
+  plan.ziele=[{planet:'neu',art:'rolle',key:'Industrie',bis:1}];
+  assert.equal(projekt.planen(bot).schritte.length,0);
+  sp.planeten[zweite]={...structuredClone(p),position:3,sysId:'sys_2_1',ressourcen:{metall:0,kristall:0,tritium:0}};
+  p.schiffe.grosser_frachter=10;
+  bot.config.transport={...transport.standard,aktiv:true,quellen:[pk],ziel:zweite};
+  plus.versorgen=true;
+  bot._zustandFrisch();projekt.vorbereiten(bot);
+  assert.ok(transport.faellig(bot));
+  await transport.tick(bot,()=>{});
+  assert.deepEqual(befehle[0].hinfracht,bot.projektBedarf.fehlt);
+  flotten.push({besitzer:'sp_a',zweck:'transport',zielPlanetKey:zweite});
+  assert.equal(transport.faellig(bot),false);
+});
+test('Autopilot: Verteidigung, Wirtschaft, Farming, Wochenplan und Freundesperre',t=>{
+  const {bot,p,plus,flotten}=szene(t);
+  plus.dynamik=true;plus.freunde='sp_b';
+  assert.equal(modul.filter(bot)('sys_1_1:2','sp_b'),false);
+  assert.equal(strategie.darf(bot,'kampf'),false);
+  p.schiffe.zerstoerer=100;
+  assert.equal(strategie.darf(bot,'kampf'),true);
+  flotten.push({zweck:'angriff',besitzer:'sp_b',zielPlanetKey:pk,ankunft:Date.now()+10000});
+  assert.equal(strategie.darf(bot,'kampf'),false);
+  bot.config.strategie.profil='urlaub';
+  assert.equal(strategie.darf(bot,'bau'),false);
+});
+test('Discord: Berichte einmal pro Termin, Neustart und Schwellenwechsel ohne Nachrichtenflut',t=>{
+  const {k,plus}=szene(t);
+  const zeit=new Date(2026,1,1,8,0,1).getTime();
+  plus.morgens=true;plus.abends=true;
+  funk.beobachten(k,g,zeit);delete k.funkTag;funk.beobachten(k,g,zeit+5000);
+  funk.beobachten(k,g,zeit+14*3600000);
+  assert.equal(k.meldungen.length,2);
+  plus.grossTF=1000;k.client.tfStand=zeit;
+  funk.beobachten(k,g,zeit+61000);
+  k.client.zustand.universum.truemmerfelder[pk]={metall:10000,kristall:2000};
+  funk.beobachten(k,g,zeit+62000);funk.beobachten(k,g,zeit+63000);
+  assert.equal(k.meldungen.length,3);
+  assert.ok(!k.meldungen[0].text.includes(pk));
+});
+test('Discord-Befehle prüfen Konto, Server, Kanal, Nutzer und Fernsteuerung, Save nicht doppelt',async t=>{
+  const {k,plus,befehle}=szene(t);
+  const id='12345678901234567';
+  for (const key of ['BOT','USER','GUILD','APP','CHANNEL']) process.env[`NEBULA_${key}_DEMO`]=id;
+  const x={data:{name:'save'},application_id:id,guild_id:id,channel_id:id,member:{user:{id}}};
+  plus.befehle=true;
+  await funk.kommando(k,g,x);
+  plus.fernsteuerung=true;
+  await funk.kommando(k,g,{...x,channel_id:'falsch'});
+  await funk.kommando(k,g,{...x,member:{user:{id:'falsch'}}});
+  assert.equal(befehle.length,0);
+  await Promise.all([funk.kommando(k,g,x),funk.kommando(k,g,x)]);
+  assert.equal(befehle.length,1);
+});
+test('Wiederherstellung nur aus lokalen Sicherungen der ausgewählten Gruppe',t=>{
+  const {k}=szene(t);
+  const dir=path.join(k.sStore.pfade.dir,'sicherungen');
+  fs.mkdirSync(dir);
+  const name='2026-01-01.json';
+  fs.writeFileSync(path.join(dir,name),JSON.stringify({config:{plus:{dynamik:true,jackpot:55}}}));
+  assert.ok(leitstand.wiederherstellen(k,'../'+name,'pilot'));
+  assert.equal(leitstand.wiederherstellen(k,name,'pilot'),undefined);
+  assert.ok(k.bot.config.plus.dynamik);
+  assert.equal(k.bot.config.plus.jackpot,0);
+});

@@ -18,14 +18,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Abhängigkeiten installieren
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Regressionstests
+        run: node --test
 
       - name: Build-Info schreiben + Exe bauen
         shell: bash
@@ -45,3 +48,24 @@ jobs:
             gh release delete "$TAG" --yes --cleanup-tag
           fi
           gh release create "$TAG" NEBULA-KOMMANDO.exe --title "NEBULA-KOMMANDO $SHA" --notes "Automatischer Build von Commit $SHA ($BETREFF). NEBULA-KOMMANDO.exe einfach herunterladen und starten — Windows 10/11, keine Installation nötig. Der Bot hält sich selbst aktuell (Einstellungen → Bot-Update)." --latest
+
+      - name: Frühere automatische Releases nach Downloadprüfung entfernen
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="build-$(git rev-parse --short HEAD)"
+          gh release download "$TAG" -p NEBULA-KOMMANDO.exe -D pruefung
+          cmp NEBULA-KOMMANDO.exe pruefung/NEBULA-KOMMANDO.exe
+          DATE=$(gh release view "$TAG" --json publishedAt --jq '.publishedAt')
+          gh release list --limit 500 --json tagName,isDraft,isPrerelease,publishedAt \
+            | jq -r --arg date "$DATE" '.[] | select((.isDraft or .isPrerelease) == false and .publishedAt < $date) | .tagName' > alt.txt
+          while read -r alt; do
+            alt="${alt%$'\r'}"
+            [[ "$alt" =~ ^build-[0-9a-f]{7,40}$ && "$alt" != "$TAG" ]] || continue
+            [[ "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
+            [[ "$(gh release view --json tagName --jq .tagName)" == "$TAG" ]] || exit 0
+            gh release delete "$alt" --yes
+          done < alt.txt

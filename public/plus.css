@@ -23,6 +23,11 @@ body.hell[data-akzent="violett"] { --cyan:#643dc6 }
 .farm-zeile p,.farm-profil { margin:6px 0; font-size:13px }
 .farm-profil summary { cursor:pointer; color:var(--cyan) }
 #gal-inaktiv select { max-width:100% }
+.live-karte { width:100%;max-height:350px;color:var(--cyan);background:repeating-linear-gradient(90deg,transparent 0 39px,#829faa20 39px 40px),repeating-linear-gradient(0deg,transparent 0 39px,#829faa20 39px 40px) }
+.live-alarm { font-size:1.2em; color:#f05b62; font-weight:bold }
+@media(prefers-reduced-motion:no-preference) { .live-karte path { animation:fluss 1s linear infinite } }
+@keyframes fluss { to { stroke-dashoffset:-20 } }
+#seite-plus select {max-width:100%}
 #seite-planung .reiter-inhalt .panel { overflow-x:auto; min-width:0 }
 .plus-felder,.plus-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px }
 .plus-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)) }

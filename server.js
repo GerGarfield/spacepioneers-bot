@@ -19,6 +19,9 @@ const notfall = require('./lib/notfall');
 const kampfConfig = require('./lib/kampf-config');
 const spielerziele = require('./lib/spielerziele');
 const farm=require('./lib/farm');
+const projekt=require('./lib/projekt');
+const leitstand=require('./lib/leitstand');
+const funk=require('./lib/funk');
 const flugbuch = require('./lib/flugbuch');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
@@ -153,6 +156,9 @@ function apiProxyVon(k) {
     forschungDaten: () => g().forschungDaten(),
     schiffDaten: () => g().schiffDaten(),
     schiffKosten: (sk, menge) => g().schiffKosten(sk, menge),
+    schiffBauzeit: (sk,n,pk)=>g().schiffBauzeit(sk,n,pk),
+    projektEnergie: (pk,d)=>g().projektEnergie(pk,d),
+    projektForschung: (key,pk,lvl)=>g().projektForschung(key,pk,lvl),
     verteidigungDaten: () => g().verteidigungDaten(),
     angriffsTypen: () => g().angriffsTypen(),
     beuteRate: () => g().beuteRate(),
@@ -185,6 +191,11 @@ function botErstellen(k) {
   });
   k.bot.onReport = zeilen => { for (const z of zeilen) log.aktion(z); };
   k.bot.ereignis=(art,text)=>meldungen.ereignis(k,art,text);
+  k.bot.merkeBetrieb=()=>{
+    const b=k.bot;
+    b.state.wiederanlauf=b.config.plus?.wiederanlauf && !b.gestoppt && !b.pausiert?k.client.ich?.spielerId:null;
+    k.sStore.saveBotState(b.state);
+  };
   return k.bot;
 }
 
@@ -206,6 +217,10 @@ function zustandBehandeln(k, m, typ) {
     if (sp) k.flugbuch.erfasse(id, m.flotten);
     if (sp) chronik.erfasse(k,apiVon(k),m,sp,typ);
     if (sp && typ==='voll') farm.beobachten(k);
+    if (sp && (typ==='voll' || Date.now()-(k.funkZeit || 0)>5000)) {
+      k.funkZeit=Date.now();
+      funk.beobachten(k,apiVon(k));
+    }
   } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
 }
 
@@ -216,7 +231,8 @@ async function verbindeKonto(k, cookie, spielerName) {
     const b = botErstellen(k);
     const t0 = Date.now();
     while (!k.client.zustand && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 300));
-    if (k.config.autoStart && !b.gestoppt) {
+    if (b.gestoppt && k.config.plus?.wiederanlauf && b.state.wiederanlauf && b.state.wiederanlauf===k.client.ich?.spielerId && b._spieler()) b.starte();
+    else if (k.config.autoStart && !b.gestoppt && !b.pausiert && !b._laufTimer) {
       b.starte();
       log.info('[' + (k.info.name || k.id) + '] Bot automatisch gestartet (autoStart=true).');
     }
@@ -426,6 +442,8 @@ async function apiHandler(req, res, url) {
       const datenLoeschen = url.searchParams.get('datenLoeschen') === '1';
       if (k.bot) k.bot.stoppe();
       k.client.stoppe();
+      k.config.plus={...k.config.plus,befehle:false};
+      k.gateway?.close();
       delete konten[k.id];
       store.speichereKonten(Object.values(konten).map(x => {
         const o = { id: x.id, name: x.info.name || '', spielerId: x.info.spielerId || null };
@@ -463,6 +481,53 @@ async function apiHandler(req, res, url) {
     if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
     const k=k0, gruppe=p.slice('/api/plus/'.length), bot=k.bot, sp=bot?._spieler();
     const basis={konto:k.id};
+    if (gruppe==='technik') {
+      if (methode==='POST') {
+        const x=await leseBody(req);
+        const fehler=leitstand.wiederherstellen(k,x.datei,x.gruppe);
+        if (fehler) return json(res,400,{fehler});
+        if (x.gruppe==='pilot') bot?.merkeBetrieb();
+      }
+      return json(res,200,{...basis,...leitstand.diagnose(k)});
+    }
+    if (['mission','kolonien','live'].includes(gruppe)) {
+      if (!sp || !k.client.verbunden) return json(res,409,{fehler:'Kein aktueller Spielstand.'});
+      const g=apiVon(k);
+      const orte=Object.entries(sp.planeten).map(([key,p])=>({key,name:p.name}));
+      if (gruppe==='live') return json(res,200,{...basis,...leitstand.live(k,g),
+        vergleich:Object.values(konten).map(x=>leitstand.bilanz(x,apiVon(x)))});
+      if (gruppe==='kolonien') return json(res,200,{...basis,orte,...leitstand.kolonien(k,g,url.searchParams.get('start'))});
+      const ich=k.client.ich.spielerId;
+      const alt=bot.state.projekt?.ich===ich?bot.state.projekt:null;
+      let plan=alt || {aktiv:false,kraft:false,ziele:[],basis:Object.keys(sp.planeten),ich,version:0};
+      if (methode==='POST') {
+        const b=await leseBody(req);
+        if (bot!==k.bot || k.client.ich?.spielerId!==ich || (bot.state.projekt?.ich===ich?bot.state.projekt:null)!==alt ||
+            b.version!==plan.version) return json(res,409,{fehler:'Mission wurde geändert. Seite neu öffnen.'});
+        if (b.stop===true && alt) {
+          const projekt={...alt,aktiv:false,version:alt.version+1};
+          k.sStore.saveBotState({...bot.state,projekt});
+          bot.state.projekt=projekt;
+          bot.projektBedarf=null;
+          return json(res,200,{ok:true,...basis});
+        }
+        const fehler=projekt.pruefe(bot,b);
+        if (fehler) return json(res,400,{fehler});
+        plan={ich,aktiv:b.aktiv,kraft:b.kraft,version:plan.version,basis:plan.ziele.some(z=>z.planet==='neu')?plan.basis:Object.keys(sp.planeten),
+          ziele:b.ziele.map(({art,key,planet,bis})=>({art,key,planet,bis}))};
+        if (b.speichern===true) {
+          const v=projekt.planen(bot,plan);
+          if (plan.aktiv && v.fehler) return json(res,400,{fehler:v.fehler});
+          plan.version++;
+          k.sStore.saveBotState({...bot.state,projekt:plan});
+          bot.state.projekt=plan;
+          bot.projektBedarf=null;
+        }
+      }
+      const katalog=Object.fromEntries(Object.entries(projekt.katalog(g)).map(([art,d])=>[art,
+        Object.entries(d).filter(([,v])=>!v.klassenLimit || v.klassenLimit.includes(sp.klasse)).map(([key,v])=>({key,name:v.name || key}))]));
+      return json(res,200,{...basis,plan,orte,katalog,...projekt.planen(bot,plan)});
+    }
     if (gruppe==='farmziel' && methode==='POST') {
       const {key,besitzer,aktion,start}=await leseBody(req);
       if (!bot || !sp || !k.client.verbunden || bot!==k.bot || k!==konten[k.id] ||
@@ -573,12 +638,18 @@ async function apiHandler(req, res, url) {
       k.sStore.saveConfig(config);
       k.config=config;
       if (bot) bot.config={...bot.config,plus:config.plus};
+      if (gruppe==='pilot') bot?.merkeBetrieb();
+      if (gruppe==='funk') funk.verbinden(k,apiVon(k));
       return json(res,200,{...basis,ok:true});
     }
     const schema=moduleRegeln.gruppen[gruppe];
     const daten={...basis,schema,werte:Object.fromEntries(Object.keys(schema).map(key=>[key,k.config.plus[key]])),
       planeten:Object.entries(sp?.planeten || {}).map(([key,p])=>({key,name:p.name}))};
     if (gruppe==='routen' && sp) daten.verluste=moduleRegeln.verluste(bot);
+    if (gruppe==='minister' && sp) daten.wirtschaft=leitstand.wirtschaft(k,apiVon(k));
+    if (gruppe==='pilot' && sp) daten.lage=strategie.lage(bot)?.text || strategie.profil(k.config.strategie);
+    if (gruppe==='funk') daten.funk={bot:funk.eingerichtet(k)?k.gatewayStatus || 'Konfiguriert':'Zugangsdaten fehlen',
+      webhook:!!meldungen.webhook(k),aktiv:k.config.plus.discord};
     if (gruppe==='farm' && sp && k.client.verbunden) {
       const d=farm.profil(k,apiVon(k));
       daten.farm={...d,ziele:d.ziele.filter(z=>z.freigabe || z.historie.length)};
@@ -1523,7 +1594,7 @@ server.listen(PORT, HOST, async () => {
 const BOT_FLAG = path.join(process.pkg ? path.dirname(process.execPath) : __dirname, 'bot-lief.json');
 updater.setzeHook(() => {
   try {
-    const aktiv = Object.values(konten).filter(k => k.bot && !k.bot.gestoppt).map(k => k.id);
+    const aktiv = Object.values(konten).filter(k => k.bot && !k.bot.gestoppt && !k.bot.pausiert).map(k => k.id);
     fs.writeFileSync(BOT_FLAG, JSON.stringify(aktiv));
     if (aktiv.length) log.info('📌 Bot-Flag geschrieben: ' + aktiv.join(', ') + ' — wird nach dem Neustart fortgesetzt');
   } catch (e) { /* egal */ }
@@ -1538,7 +1609,7 @@ function fortsetzeNachUpdate() {
       const k = konten[id];
       if (!k) continue;                                 /* Konto inzwischen gelöscht → verwerfen */
       if (k.client && k.client.verbunden) {
-        try { botErstellen(k).starte(); log.info('🔄 Bot nach Update automatisch fortgesetzt: ' + (k.info.name || id)); }
+        try { const b=botErstellen(k); if (b.gestoppt) b.starte(); log.info('🔄 Bot nach Update automatisch fortgesetzt: ' + (k.info.name || id)); }
         catch (e) { log.warn('Bot-Fortsetzung fehlgeschlagen (' + id + '): ' + e.message); }
       } else offen.push(id);                            /* noch nicht verbunden — später erneut versuchen */
     }
@@ -1560,6 +1631,7 @@ function tfTermine() {
   for (const k of Object.values(konten)) {
     if (k.bot) tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten))
       .catch(()=>log.fehler('TF-Rangliste nicht zugestellt.'));
+    try {funk.verbinden(k,apiVon(k));funk.beobachten(k,apiVon(k));} catch {log.fehler('Discord-Dienst prüfen.');}
   }
 }
 tfTermine();
@@ -1579,7 +1651,7 @@ setTimeout(() => { autoUpdatePruefe().catch(() => {}); }, 90 * 1000);
 
 process.on('SIGINT', () => {
   log.info('Beende…');
-  for (const k of Object.values(konten)) { try { if (k.bot) k.bot.stoppe(); k.client.stoppe(); } catch (e) { /* egal */ } }
+  for (const k of Object.values(konten)) { try { if (k.bot) k.bot.stoppe(true); k.client.stoppe(); } catch (e) { /* egal */ } }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000);
 });

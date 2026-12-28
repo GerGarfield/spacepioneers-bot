@@ -204,6 +204,34 @@ test('Abfangen vor Einschlag: volle Anflugstärke einrechnen, Rückruf bricht de
   }
 });
 
+test('Verbandsflug ohne Abfang: nur gegen KI und nur mit bestätigter Erstflotte und frischem Bericht',async t=>{
+  const s=szene(), beta='sys_1_1:7';
+  s.sp.planeten[beta]={...structuredClone(s.p),position:7,name:'Beta'};
+  s.bot.config.plus={...require('../lib/module').standard,verband:true};
+  s.bot.config.kiLimits={grosser_frachter:0};
+  const starts=[s.sp.aktiverPlanet,beta].map((planetKey,i)=>({planetKey,id:'plan'+i,aktiv:true,umkreis:20}));
+  for (const k of ['liste','reifeEintraege']) t.mock.method(plan,k,()=>starts);
+  t.mock.method(plan,'markiereAngegriffen',()=>{});
+  t.mock.method(s.bot,'_planetWechseln',async pk=>{s.sp.aktiverPlanet=pk;return true;});
+  await s.lauf();
+  const bericht=s.bericht();
+  await s.lauf();
+  const m=s.bot.state.kiMission;
+  assert.equal(m?.verband,true);
+  assert.equal(m.start,beta);
+  await s.bot.abfangTick();
+  assert.equal(s.befehle.length,2);
+  s.flotten.push({besitzer:'ich',zweck:'angriff',startPlanetKey:starts[0].planetKey,zielPlanetKey:m.key,
+    schiffe:s.befehle[1].schiffe,abflug:bericht.zeit,ankunft:m.gruppe.ankunft});
+  await s.bot.abfangTick();
+  assert.ok(m.wecker>bericht.zeit);
+  s.zeitSetzen(m.wecker);
+  await s.bot.abfangTick();
+  assert.deepEqual(s.befehle.map(x=>x.typ),['spionage','angriff','angriff']);
+  assert.equal(s.sp.aktiverPlanet,beta);
+  assert.equal(s.bot.state.kiMission,undefined);
+});
+
 test('Synchrone zweite Welle braucht bestätigte erste Flotte, anderen freigegebenen Start und erneute Simulation', async t=>{
   const s = abfangSzene();
   const zweite='sys_1_1:7';
