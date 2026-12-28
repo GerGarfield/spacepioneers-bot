@@ -19,6 +19,10 @@ body.hell[data-akzent="violett"] { --cyan:#643dc6 }
 #seite-plus .steuerleiste { flex-wrap:wrap; gap:10px; margin-top:16px }
 #seite-plus p,#tf-plan p { line-height:1.55; margin:12px 0 }
 #seite-plus .matrix { overflow-x:auto }
+.farm-zeile { padding:10px 0; border-bottom:1px solid var(--rand); overflow-wrap:anywhere }
+.farm-zeile p,.farm-profil { margin:6px 0; font-size:13px }
+.farm-profil summary { cursor:pointer; color:var(--cyan) }
+#gal-inaktiv select { max-width:100% }
 #seite-planung .reiter-inhalt .panel { overflow-x:auto; min-width:0 }
 .plus-felder,.plus-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px }
 .plus-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)) }

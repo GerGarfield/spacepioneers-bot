@@ -60,6 +60,75 @@ function szene() {
     } };
 }
 
+function farmSzene() {
+  const s=szene(), id='sp_fremd', key='sys_1_1:5';
+  s.bot.client.spielerMeta={[id]:{inaktiv:true,stand:Date.now()}};
+  s.bot.config.plus={...require('../lib/module').standard,farmAktiv:true};
+  s.bot.config.inaktiveZiele=[{key,besitzer:id}];
+  return {...s,id,key};
+}
+
+test('Farm-Manager: bevorzugt Freigabe vor KI, simuliert weitere erlaubte Starts, keine Freigabe durch den Bericht',async t=>{
+  const s=farmSzene(), start=s.sp.aktiverPlanet, beta='sys_1_2:2';
+  s.sp.planeten[beta]={...structuredClone(s.p),name:'Beta',sysId:'sys_1_2',position:2};
+  s.sp.planeten[beta].schiffe.spionagesonde=0;
+  s.p.schiffe={spionagesonde:10,grosser_frachter:1};
+  s.bot.config.kiNetto=90000;
+  const orte=[start,beta].map((planetKey,i)=>({planetKey,id:'plan'+i,umkreis:100,aktiv:true}));
+  for (const k of ['liste','reifeEintraege']) t.mock.method(plan,k,()=>orte);
+  t.mock.method(plan,'markiereAngegriffen',()=>{});
+  s.bot._planetWechseln=async key=>{s.sp.aktiverPlanet=key;return true;};
+  await s.lauf();
+  assert.equal(s.bot.state.kiMission?.key,s.key);
+  assert.equal(s.bot.state.kiMission?.start,start);
+  Object.assign(s.bericht(),{zielPos:5,zielBesitzer:s.id});
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(b=>b.typ),['spionage','angriff']);
+  assert.ok(s.bot.state.kiStart[beta]);
+});
+
+test('Farm-Manager: Einzelspionage verbraucht Auftrag ohne Kampfmission und respektiert Scanpause',async()=>{
+  const s=farmSzene();
+  delete s.ziele[9];
+  s.bot.config.inaktiveZiele=[];
+  s.bot.config.autoFightModus='spieler';
+  s.bot.farmSonde={key:s.key,besitzer:s.id,ich:'ich',bis:s.bot.client.jetzt()+900000};
+  await s.lauf();
+  assert.equal(s.bot.farmSonde,undefined);
+  assert.equal(s.bot.state.kiMission,undefined);
+  assert.ok(s.bot.state.gespaht[s.key]);
+  assert.deepEqual(s.bot.config.inaktiveZiele,[]);
+  Object.assign(s.bericht(),{zielPos:5,zielBesitzer:s.id});
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(b=>b.typ),['spionage']);
+});
+
+test('Farm-Manager: manuelle Sonde weicht nicht aus und prüft Inaktivität nach dem Wechsel erneut',async()=>{
+  const s=farmSzene();
+  s.bot.config.inaktiveZiele=[];
+  s.bot.farmSonde={start:'sys_2_1:2',key:s.key,besitzer:s.id,ich:'ich',bis:s.bot.client.jetzt()+900000};
+  await s.lauf();
+  assert.deepEqual(s.befehle,[]);
+  s.bot.farmSonde.start=s.sp.aktiverPlanet;
+  s.bot._planetWechseln=async()=>{s.bot.client.spielerMeta[s.id].inaktiv=false;return true;};
+  await s.lauf();
+  assert.deepEqual(s.befehle,[]);
+});
+
+test('Farm-Manager: Sperre und Nachproduktion gelten auch für den normalen Suchlauf',async()=>{
+  for (const art of ['risiko','prognose','keineFreigabe','gefahr']) {
+    const s=farmSzene(),zeit=s.bot.client.jetzt();
+    delete s.ziele[9];
+    if (art==='risiko') s.bot.state.farmRisiko={[s.key]:{id:s.id,zeit}};
+    if (art==='prognose') s.bot.chronik={ereignisse:[10000,12000].map((lager,i)=>({
+      typ:'scan',zeit:zeit-(2-i)*60000,key:s.key,besitzer:s.id,lager}))};
+    if (art==='keineFreigabe') s.bot.config.inaktiveZiele=[];
+    if (art==='gefahr') s.flotten.push({besitzer:s.id,zielPlanetKey:s.sp.aktiverPlanet,zweck:'angriff',ankunft:zeit+600000});
+    await s.lauf();
+    assert.deepEqual(s.befehle,[],art);
+  }
+});
+
 function abfangSzene() {
   const s = szene(), bot = s.bot;
   Object.assign(bot.config, { kiAbfang: true, kiAbfangSek: 10, kiLimits: { grosser_frachter: 0 } });

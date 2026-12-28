@@ -6,6 +6,7 @@
   const tab=(kopf,zeilen)=>`<div class="matrix"><table class="daten"><thead><tr>${kopf.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${zeilen.map(r=>`<tr>${r.map(w=>`<td>${esc(String(w??'–'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const post=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   const info={
+    farm:`Nur einzeln freigegebene Inaktive im KI- oder Spielermodus. Der Manager vergleicht erreichbare Starts nach geschätztem Ertrag pro Flugzeit. Jeder Angriff verlangt neue Spionage und Simulation. Die Prognose ist keine Freigabe. ${link('scanner','Galaxie')} · ${link('@angriff','Auto-Fight & Mindestmenge')} · ${link('routen','Farmrouten & Grenzen')} · ${link('@recycling','Bergung')}`,
     routen:`Nur automatische Angriffe. Sperren haben Vorrang. Einträge durch Komma oder Zeilenumbruch trennen. @ID verwendet die gemeldete Allianz. Die Positivliste erweitert keine Zielfreigabe. Wellen warten auf den Einschlag, die Scanpause und einen neuen Bericht mit eigener Simulation. ${link('@angriff','Auto-Fight & Inaktive')}`,
     einsatz:`Stationierungen bleiben am Ziel. Die Verteilung deckt bestehende Sollbestände aus freigegebenen Überschüssen. Der Ausgleich nutzt freie Frachter und lässt fest konfigurierte Lieferquellen und das Ausbauziel in Ruhe. ${link('flottenstrategie','Wunschflotte bearbeiten')}`,
     bergung:`Die Parallelgrenze für freie Felder gilt auch bei Staffelstarts. Gemeinsame Bergung reserviert nur die noch freie Ladung bestätigter Bot-Flüge. Für Bau und Verteilung zählen erreichbare Felder und die Obergrenzen. ${link('@recycling','TF-Suche und Startplaneten')} · ${link('einsatz','Einsatzorte')} · ${link('meldungen','TF-Meldungen')}`,
@@ -163,6 +164,20 @@
       melde(entfernen?'Gerät abgemeldet':'Gerät angemeldet. Push aktivieren und speichern.');
     } catch(e) {melde(e.message);}
   }
+  function farmAnzeige(d) {
+    if (!d) return panel('Farm-Manager','Kein aktueller Spielstand.');
+    const liste=d.ziele.sort((a,b)=>(b.proStunde??-Infinity)-(a.proStunde??-Infinity));
+    const status=`Auto-Fight: ${d.angriffe?esc(d.modus):'aus'} ${d.test?'· Testmodus':''} · Mindestmenge ${fmt(d.minimum)} · Kampfbergung ${d.bergung?'an':'aus'}`;
+    return panel('Farm-Ranking',`<p>${status}</p>
+      ${d.ranking?.length?tab(['Spieler','Siege / Kämpfe','Netto je Flugstunde'],d.ranking.map(x=>[x.name,`${x.siege} / ${x.anzahl}`,x.proStunde==null?'–':fmt(x.proStunde)])):'Noch keine Kämpfe mit aktuellen Spielern.'}`)+
+      panel('Freigaben & Prognose',`<button type="button" class="knopf" id="farm-scanner">Inaktive auswählen</button>
+      <p>Netto/h basiert auf Kämpfen mit bekannten Flugkosten und geschätzter Hin- und Rückflugzeit. „Ab“ berücksichtigt Scanpausen und Manager-Sperren. Flugfenster und Flotten werden beim Start geprüft.</p>
+      ${d.auftrag?`Sonde vorgemerkt: ${esc(d.auftrag)}`:''}
+      <div id="farm-liste">${liste.map(p=>`<div class="farm-zeile"><b>${esc(p.name)} · ${esc(p.key)}</b> · ${p.freigabe?(p.inaktiv?'Freigegeben':'Inaktivität nicht bestätigt'):'Historie'}
+        <p>Netto/h ${p.proStunde==null?'–':fmt(p.proStunde)} · Letzter Lagerwert ${p.lager==null?'–':fmt(p.lager)} ${p.scan?'('+fmtZeit(p.scan)+')':''}
+        · Schwelle geschätzt ${p.ab?fmtZeit(p.ab):'–'} · Ab ${p.fruehestens>Date.now()?fmtZeit(p.fruehestens):'jetzt'}</p>
+        <div class="steuerleiste">${farmAktion(p)}</div>${farmProfil(p)}</div>`).join('') || 'Noch keine Freigaben oder Kämpfe mit Spielern.'}</div>`);
+  }
   function einstellungen(key,j) {
     const feld=([k,[label,def,min,max]])=>{
       const v=j.werte[k];
@@ -171,7 +186,7 @@
       if (typeof def==='string') return `<label>${esc(label)}<textarea name="${k}" maxlength="3000">${esc(v)}</textarea></label>`;
       return `<label>${esc(label)}<input name="${k}" type="number" required min="${min}" max="${max}" value="${v}" step="${k==='panik'?10:1}"></label>`;
     };
-    const teil=key==='meldungen'?panel('Geräte und Zustellung',`Discord: ${esc(j.discord)} · Push: ${esc(j.push)}
+    const teil=key==='farm'?farmAnzeige(j.farm):key==='meldungen'?panel('Geräte und Zustellung',`Discord: ${esc(j.discord)} · Push: ${esc(j.push)}
       <p>${ios && !installiert()?'Für Push ab iOS 16.4 die App vom Home-Bildschirm starten.':sicher && 'PushManager' in window && 'Notification' in window?'<button class="knopf" id="push-an">Gerät anmelden</button> <button class="knopf" id="push-aus">Abmelden</button>':'Push ist nur über HTTPS oder localhost mit unterstütztem Browser verfügbar.'}</p>`+
       tab(['Zeit','Kategorie','Nachricht'],j.liste.map(x=>[fmtZeit(x.zeit),x.art,x.text]))):
       key==='wache'?panel('Aktuelle Verteidigungsprognose',j.prognose?.length?tab(['Planet','Angriffe','Simulation'],j.prognose.map(x=>[x.name,x.angriffe,x.halten?'100× verlustfrei':'Keine sichere Prognose'])):'Keine Bedrohung.')+link('statistik','Angreiferhistorie'):
@@ -181,6 +196,8 @@
       <div class="steuerleiste"><button class="knopf knopf-cyan">Speichern</button><span id="plus-status" role="status"></span></div></form>`+teil;
     if ($('#push-an')) { $('#push-an').onclick=()=>push(false);$('#push-aus').onclick=()=>push(true); }
     const form=$('#plus-form'),status=$('#plus-status');
+    if ($('#farm-liste')) $('#farm-liste').onclick=e=>farmKlick(e,j.konto,()=>window.kommandoSeite('farm'));
+    if ($('#farm-scanner')) $('#farm-scanner').onclick=()=>{window.kommandoSeite('scanner');$('[data-gal="inaktiv"]').click();};
     form.oninput=()=>{status.textContent='Ungespeicherte Änderungen';};
     form.onsubmit=async e=>{
       e.preventDefault();
@@ -273,18 +290,19 @@
     for (const [k,v] of Object.entries(j.truemmerfelder || {})) system(k.split(':')[0])?.tf.push([k,v]);
     ort.innerHTML=`<div class="steuerleiste"><select id="kartenfilter" aria-label="Kartenebene">
       <option value="alle">Alle Systeme</option><option value="tf">Trümmerfelder</option><option value="gewinn">Netto nach System</option>
-      <option value="npc">NPC</option><option value="ki">KI</option><option value="spieler">Spieler</option></select>
+      <option value="npc">NPC</option><option value="ki">KI</option><option value="spieler">Spieler</option><option value="inaktiv">Inaktive Spieler</option></select>
       <label><input id="linien" type="checkbox" checked> Flugrouten</label><button class="knopf" id="karte-neu">Flüge aktualisieren</button></div>
       <p>Türkis: eigene Planeten · Blau: KI · Orange: Spieler · Grau: NPC · Gelber Ring: Trümmer · Netto: Grün / Rot</p>
       <div id="sternfeld"></div><div id="system-details">System für Details auswählen.</div>`;
     const feld=$('#sternfeld'), filter=$('#kartenfilter'), linien=$('#linien');
-    let region={},fluege=[],auswahl;
+    let region={},fluege=[],auswahl,inaktive=new Map();
+    const ruht=({s,p})=>inaktive.get(`${p.sysKey}:${p.pos}`)===s.besitzer;
     const zeichne=()=>{
       const punkte=[...map.values()], typ=filter.value;
       const w=Math.max(1,...punkte.map(x=>x.x))+2,h=Math.max(1,...punkte.map(x=>x.y))+2;
       const farbe=x=>x.planeten.some(t=>t.s.besitzer===j.eigeneId)?'#37f8cd':x.planeten.some(t=>!t.s.ki)?'#ffae53':x.planeten.length?'#749eff':'#677b95';
       const sichtbar=x=>typ==='alle' || (typ==='gewinn' && Object.hasOwn(region,x.key)) || (typ==='tf' && x.tf.length) ||
-        (typ==='npc' && x.npc) || (typ==='spieler' && x.planeten.some(t=>!t.s.ki)) || (typ==='ki' && x.planeten.some(t=>t.s.ki));
+        (typ==='inaktiv' && x.planeten.some(ruht)) || (typ==='npc' && x.npc) || (typ==='spieler' && x.planeten.some(t=>!t.s.ki)) || (typ==='ki' && x.planeten.some(t=>t.s.ki));
       const max=Math.max(1,...Object.values(region).map(Math.abs));
       feld.innerHTML=`<svg viewBox="-1 -1 ${w} ${h}" aria-label="Systemkarte">${linien.checked?fluege.map(({a,b,eigen})=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${eigen?'#7fefff':'#ff829e'}" stroke-width=".09" stroke-dasharray=".22 .12"/>`).join(''):''}
       ${punkte.filter(sichtbar).map(x=>{
@@ -296,7 +314,7 @@
         const x=auswahl;
         $('#system-details').innerHTML=`<h3>${x.key} · Netto ${fmt(region[x.key] || 0)}</h3>`+
           tab(['Position','Besitzer / Art','Details'],[
-            ...x.planeten.map(({s,p})=>[p.pos,s.name,p.name]),
+            ...x.planeten.map(t=>[t.p.pos,t.s.name+(ruht(t)?' (i)':''),t.p.name]),
             ...(x.npc?[[4,'NPC','–']]:[]),
             ...x.tf.map(([k,t])=>[k.split(':')[1],'TF',`${fmt(t.metall)} M · ${fmt(t.kristall)} K`]),
             ...x.routen.map(f=>['↗',f.art,`${f.a.key} → ${f.b.key} · ${fmtZeit(f.zeit)}`])]);
@@ -306,8 +324,9 @@
     filter.onchange=linien.onchange=zeichne;
     const aktualisiere=async()=>{
       try {
-        const [s,d]=await Promise.all([api('/api/spielstand?fremd=1'),api('/api/plus/statistik')]);
+        const [s,d,z]=await Promise.all([api('/api/spielstand?fremd=1'),api('/api/plus/statistik'),api('/api/spielerziele').catch(()=>null)]);
         if (!feld.isConnected || konto!==aktivesKontoId) return;
+        inaktive=new Map((z?.ziele || []).filter(t=>t.inaktiv).map(t=>[t.key,t.besitzer]));
         region=d.region || {};
         fluege=[];
         for (const x of map.values()) x.routen=[];

@@ -5,18 +5,52 @@
 let scanDaten = null;
 let scanKonto = null;
 let inaktivAbruf=0, inaktivListe=[], inaktivStand='';
+function farmProfil(p) {
+  const b=p.bericht;
+  const werte=x=>x?Object.entries(x).filter(([,n])=>n>0).map(([k,n])=>`${esc(k)}: ${fmt(n)}`).join(' · ') || 'Keine':'Unbekannt';
+  return `<details class="farm-profil"><summary>Spionage & Kämpfe (${p.historie.length})</summary>
+    ${b?`<p>Bericht ${fmtZeit(b.zeit)} · ${werte(b.lager)}</p>Flotte: ${werte(b.flotte)}<br>Abwehr: ${werte(b.abwehr)}`:'Kein gespeicherter Spionagebericht.'}
+    ${p.historie.map(e=>`<p>${fmtZeit(e.zeit)} · ${e.sieg?'Sieg':'Kein Sieg'} · Beute ${fmt(e.beute)} · Verlust ${fmt(e.verlust)} · Netto ${fmt(e.netto)}${e.kosten==null?' (ohne Flugkosten)':''}</p>`).join('')}</details>`;
+}
+function farmAktion(p) {
+  const knopf=(art,text)=>`<button class="knopf" data-farm="${art}" data-ort-key="${esc(p.key)}" data-eigner="${esc(p.besitzer)}">${text}</button>`;
+  return (p.freigabe?knopf('entfernen','Freigabe entziehen'):p.inaktiv?knopf('freigeben','Zur Farmliste'):'')+
+    (p.inaktiv?knopf('sonde','Einmal spionieren'):'');
+}
+async function farmKlick(e,konto,neu) {
+  const b=e.target.closest('[data-farm]');
+  if (!b || konto!==aktivesKontoId) return;
+  const {farm:aktion,ortKey:key,eigner:besitzer}=b.dataset;
+  const start=aktion==='sonde' && b.closest('#gal-inaktiv')?$('#farm-start').value:undefined;
+  if (aktion==='freigeben' && !confirm(`${key} für automatische Angriffe bei bestätigter Inaktivität freigeben?`)) return;
+  if (aktion==='sonde' && !confirm(`Einzelspionage ${start?'ab '+start:'ab freigegebenem Startplanet'} auf ${key} für den nächsten zulässigen Bot-Lauf vormerken? Gültig für 15 Minuten. Der Auftrag selbst löst keinen Angriff aus.`)) return;
+  b.disabled=true;
+  try {
+    const r=await api('/api/plus/farmziel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aktion,key,besitzer,start})});
+    if (konto!==aktivesKontoId || !b.isConnected) return;
+    if (!r.ok) throw new Error('Auftrag nicht übernommen.');
+    melde(aktion==='sonde'?'Sonde vorgemerkt.':'Farmliste aktualisiert.');
+    neu();
+  } catch(err) {melde(err.message);}
+  finally {b.disabled=false;}
+}
 
 function zeigeInaktiveSpieler() {
   if (!inaktivStand || scanKonto!==aktivesKontoId) return;
   const q=$('#inaktiv-suche').value.trim().toLowerCase();
   const treffer=inaktivListe.filter(s=>!q || [s.name,s.id,...s.planeten.flatMap(p=>[p.key,p.planet])]
     .some(w=>w?.toLowerCase().includes(q)));
+  const sort=$('#farm-sort').value;
+  const wert=p=>sort==='proStunde'?-(p.proStunde??-Infinity):p[sort]??Infinity;
+  if (sort!=='name') treffer.sort((a,b)=>Math.min(...a.planeten.map(wert))-Math.min(...b.planeten.map(wert)));
   const n=treffer.reduce((sum,s)=>sum+s.planeten.length,0);
   $('#inaktiv-anzahl').textContent=`${treffer.length} Spieler · ${n} ${n===1?'Planet':'Planeten'}`;
   $('#inaktiv-stand').textContent='Spielstand abgerufen um '+inaktivStand+' · Nur bestätigte Inaktivität, ohne Urlaubsmodus.';
   $('#inaktiv-liste').innerHTML=treffer.map(s=>`<details class="scan-spieler ist-echt" open>
-    <summary><span class="scan-name">${esc(s.name)}</span> <span class="klein-text">${esc(s.id)}</span></summary>
-    <div class="scan-planeten">${s.planeten.map(p=>`<div class="scan-planet-zeile"><span>${esc(p.planet || 'Planet')}</span> <code>${esc(p.key)}</code></div>`).join('')}</div>
+    <summary><span class="scan-name">${esc(s.name)}</span> <span class="klein-text">${esc(s.id)} ${s.planeten[0].seit?'· beobachtet seit '+fmtZeit(s.planeten[0].seit):''}</span></summary>
+    <div class="scan-planeten">${[...s.planeten].sort((a,b)=>sort==='name'?0:wert(a)-wert(b)).map(p=>`<div class="farm-zeile"><b>${esc(p.planet || 'Planet')}</b> <code>${esc(p.key)}</code>
+      <p>Distanz ${fmt(p.dist)} · Sonde ${fmt(p.sek)} s · Netto/h ${p.proStunde==null?'–':fmt(p.proStunde)}</p>
+      <div class="steuerleiste">${farmAktion(p)}</div>${farmProfil(p)}</div>`).join('')}</div>
     </details>`).join('') || (q?'Keine passenden Spieler.':'Aktuell keine bestätigten inaktiven Spieler.');
 }
 
@@ -26,12 +60,16 @@ async function ladeInaktiveSpieler() {
   inaktivListe=[];
   inaktivStand='';
   $('#inaktiv-liste').replaceChildren();
+  $('#gal-wechsel').textContent='Lade Veränderungen …';
   $('#inaktiv-anzahl').textContent='';
   $('#inaktiv-stand').textContent='Lade aktuellen Spielstand …';
   try {
-    const j=await api('/api/spielerziele');
+    const j=await api('/api/plus/farmdaten?start='+encodeURIComponent($('#farm-start').value));
     if (!aktuell()) return;
     if (j.konto!==konto) throw new Error('Bitte Konto auswählen.');
+    $('#farm-start').innerHTML=j.orte.map(p=>`<option value="${esc(p.key)}" ${p.key===j.von?'selected':''}>${esc(p.name)}</option>`).join('');
+    $('#gal-wechsel').innerHTML='<h3>Veränderungen bei Spielern</h3>'+(j.wechsel.map(e=>`<p>${fmtZeit(e.zeit)} · <b>${esc(e.art)}</b> · ${e.vorher?esc(e.vorher)+' → ':''}${esc(e.name)} ${esc(e.key)}</p>`).join('') || 'Noch keine Änderungen seit Beginn der Beobachtung.');
+    $('#inaktiv-liste').onclick=e=>farmKlick(e,konto,ladeInaktiveSpieler);
     const gruppen=new Map();
     for (const p of j.ziele) {
       if (p.inaktiv!==true) continue;
@@ -42,23 +80,26 @@ async function ladeInaktiveSpieler() {
     inaktivStand=new Date().toLocaleTimeString('de-DE');
     zeigeInaktiveSpieler();
   } catch(e) {
-    if (aktuell()) $('#inaktiv-stand').textContent='Liste nicht verfügbar: '+e.message;
+    if (aktuell()) $('#gal-wechsel').textContent=$('#inaktiv-stand').textContent='Liste nicht verfügbar: '+e.message;
   }
 }
 $('#inaktiv-neu').onclick=ladeInaktiveSpieler;
+$('#farm-start').onchange=ladeInaktiveSpieler;
+$('#farm-sort').onchange=zeigeInaktiveSpieler;
 $('#inaktiv-suche').oninput=zeigeInaktiveSpieler;
 
 async function scanInit() {
   const konto = aktivesKontoId;
   if (scanKonto !== konto) {
     $('#inaktiv-suche').value='';
+    $('#farm-start').replaceChildren();
     $('#scan-spieler-liste').replaceChildren();
     $('#scan-spieler-anzahl').textContent='';
     scanKonto = konto;
     scanDaten = null;
     scanZeige({ spieler: [], truemmerfelder: {} });
   }
-  if (!$('#gal-inaktiv').hidden) ladeInaktiveSpieler();
+  if (!$('#gal-inaktiv').hidden || !$('#gal-wechsel').hidden) ladeInaktiveSpieler();
   if (!konto) return;
   /* Gespeicherten Scan zeigen, falls vorhanden */
   if (!scanDaten) {
@@ -87,7 +128,7 @@ $('#btn-scan-start').addEventListener('click', async () => {
     if (!j.ok) throw new Error(j.fehler || 'Scan fehlgeschlagen');
     scanDaten = j;
     scanZeige(j);
-    if (!$('#gal-inaktiv').hidden) ladeInaktiveSpieler();
+    if (!$('#gal-inaktiv').hidden || !$('#gal-wechsel').hidden) ladeInaktiveSpieler();
     $('#scan-info').textContent = 'Scan · ' + new Date(j.zeit).toLocaleString('de-DE') + ' · gespeichert ✔';
     melde('🔭 Universum gescannt: ' + j.spieler.length + ' Spieler, ' + j.planetenGesamt + ' Planeten');
   } catch (e) {
@@ -107,6 +148,7 @@ function scanSpielerKarte(sp, i) {
       <span class="klein-text">· ${sp.planeten.length} Planeten${sp.name === sp.besitzer ? ' · <code>' + esc(sp.besitzer) + '</code>' : ''}</span>
     </summary>
     <div class="scan-planeten">
+      ${sp.ki || istIch?'':`<button class="textlink" data-profil-id="${esc(sp.besitzer)}">Aktuelles Spielerprofil</button><div class="profil-inhalt"></div>`}
       ${sp.planeten.map(p => `<div class="scan-planet-zeile" data-koor="${esc((p.sysKey + ':' + p.pos).toLowerCase())}">
         <span>🪐 ${esc(p.name || 'Planet ' + p.pos)} <span class="klein-text">(${esc(p.sysKey)}:${p.pos})</span></span>
         ${p.truemmerfeld ? `<span class="klein-text">♻ ${fmt(p.truemmerfeld.metall)} 🪨 ${fmt(p.truemmerfeld.kristall)} 💎</span>` : ''}
@@ -114,6 +156,18 @@ function scanSpielerKarte(sp, i) {
     </div>
   </details>`;
 }
+$('#scan-spieler-liste').onclick=async e=>{
+  const b=e.target.closest('[data-profil-id]'), konto=aktivesKontoId;
+  if (!b || konto!==scanKonto) return;
+  const ziel=b.nextElementSibling;
+  ziel.textContent='Lade Profil …';
+  try {
+    const j=await api('/api/plus/farmdaten');
+    if (!b.isConnected || konto!==aktivesKontoId || j.konto!==konto) return;
+    ziel.innerHTML=j.ziele.filter(p=>!p.veraltet && p.besitzer===b.dataset.profilId).map(p=>`<div class="farm-zeile">
+      <b>${esc(p.planet || 'Planet')} · ${esc(p.key)}</b> ${p.inaktiv?'· Inaktiv':''}${farmProfil(p)}</div>`).join('') || 'Keine aktuellen Planeten.';
+  } catch(err) {ziel.textContent=err.message;}
+};
 
 let scanFilter = 'alle';   /* alle | echt | ki */
 

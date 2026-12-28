@@ -24,7 +24,7 @@
     Kommando:[['statistik','Live-Statistik'],['zeitachse','Zeitachse']],
     Aufbau:[['prognose','Imperiumsplaner']],
     Flotten:[['einsatz','Verteilung & Ausgleich']],
-    Farming:[['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
+    Farming:[['farm','Farm-Manager'],['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
     Defender:[['wache','Verstärkung & Wertschutz']],
     Verwaltung:[['meldungen','Benachrichtigungen'],['ansicht','Ansicht & App']]
   };
@@ -306,8 +306,9 @@
     const ansicht = btn.dataset.gal;
     $('#gal-karte').hidden = ansicht !== 'karte';
     $('#gal-inaktiv').hidden = ansicht !== 'inaktiv';
+    $('#gal-wechsel').hidden = ansicht !== 'wechsel';
     $('#seite-scanner .sim-gitter').style.display = ansicht === 'liste' ? '' : 'none';
-    if (ansicht === 'inaktiv') ladeInaktiveSpieler();
+    if (['inaktiv','wechsel'].includes(ansicht)) ladeInaktiveSpieler();
     $$('[data-gal]').forEach(b=>b.classList.toggle('aktiv', b === btn));
   });
   zeige(location.hash.slice(1) || 'zentrale', false);

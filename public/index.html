@@ -202,11 +202,17 @@
         <span id="scan-info" class="klein-text"></span>
       </div>
       <div id="scan-stats" class="scan-stats"></div>
-      <div class="steuerleiste"><button class="knopf aktiv" data-gal="liste">Spieler &amp; Trümmer</button><button class="knopf" data-gal="inaktiv">Inaktive Spieler</button><button class="knopf" data-gal="karte">Karte</button></div>
+      <div class="steuerleiste"><button class="knopf aktiv" data-gal="liste">Spieler &amp; Trümmer</button><button class="knopf" data-gal="inaktiv">Inaktive Spieler</button><button class="knopf" data-gal="wechsel">Veränderungen</button><button class="knopf" data-gal="karte">Karte</button></div>
       <div id="gal-karte" hidden></div>
     </div>
+    <div id="gal-wechsel" class="panel" hidden></div>
     <div id="gal-inaktiv" class="panel" hidden>
       <h3>Inaktive Spieler <span id="inaktiv-anzahl" class="zaehler"></span></h3>
+      <div class="steuerleiste">
+        <label>Sondenflug ab <select id="farm-start"></select></label>
+        <label>Sortieren <select id="farm-sort"><option value="name">Name</option><option value="sek">Kürzester Flug</option><option value="proStunde">Netto je Stunde</option><option value="seit">Am längsten inaktiv</option></select></label>
+        <button class="textlink" data-zu="farm">Farm-Manager</button>
+      </div>
       <div class="steuerleiste">
         <input id="inaktiv-suche" type="search" aria-label="Inaktive Spieler durchsuchen" placeholder="Spieler, ID, Planet oder Koordinate" style="flex:1;min-width:0" autocomplete="off">
         <button id="inaktiv-neu" class="knopf">Aktualisieren</button>

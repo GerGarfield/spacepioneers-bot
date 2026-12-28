@@ -75,6 +75,11 @@ for (const [k,schema] of Object.entries(moduleRegeln.gruppen)) api['plus/'+k]={
   konto:'demo',schema,werte:config.plus,planeten,liste:[],prognose:[],discord:'Vorschau',push:'Vorschau'
 };
 api['plus/tf-discord']={konto:'demo',aktiv:false};
+api['plus/farmdaten']={konto:'demo',orte:planeten,von:keys[0],minimum:100000,modus:'ki',angriffe:true,test:true,
+  wechsel:[{art:'Inaktiv erkannt',zeit:start-3600000,name:'Orion'}],
+  ziele:api.spielerziele.ziele.map((p,i)=>({...p,seit:start-(i+1)*3600000,dist:5+i,sek:95+i*15,
+    freigabe:i===0,proStunde:i===0?82500:null,historie:i?[]:[{zeit:start-1200000,sieg:true,beute:84000,netto:82500,kosten:1500}]}))};
+api['plus/farm'].farm=api['plus/farmdaten'];
 api['plus/suche']=Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])]));
 const reihe=Array.from({length:24},(_,i)=>({zeit:start-(23-i)*3600000,netto:i%5?30000+i*1300:-5000,verlust:i*150,
   punkte:120000+i*150,produktion:35000+100*Math.floor(i/4),bergung:i%6?0:22000}));
@@ -124,6 +129,10 @@ http.createServer((req,res)=>{
     if(req.method!=='GET' && k!=='universum/scan'){
       res.statusCode=403;
       return res.end(JSON.stringify({fehler:'Vorschau – keine Änderungen oder Spielbefehle.'}));
+    }
+    if(k==='plus/farmdaten'){
+      const i=Math.max(0,keys.indexOf(u.searchParams.get('start')));
+      return res.end(JSON.stringify({...api[k],von:keys[i],ziele:api[k].ziele.map(p=>({...p,dist:p.dist+i,sek:p.sek+15*i}))}));
     }
     if(k==='berichte'){
       const liste=u.searchParams.get('typ')==='kampf'?[{id:'k1',zeit:start-200000,typ:'kampf',titel:'Kampfbericht',zielSys:'sys_42_10',zielPos:1,eigenerAngriff:true,sieger:true,beute:planeten[2].resourcen}]:berichte;

@@ -18,6 +18,7 @@ const flottenEmpfehlung = require('./lib/flotten-empfehlung');
 const notfall = require('./lib/notfall');
 const kampfConfig = require('./lib/kampf-config');
 const spielerziele = require('./lib/spielerziele');
+const farm=require('./lib/farm');
 const flugbuch = require('./lib/flugbuch');
 const raid = require('./lib/raid');
 const angriffsplan = require('./lib/angriffsplan');
@@ -204,6 +205,7 @@ function zustandBehandeln(k, m, typ) {
     if (k.bot) k.bot.notfallTick();
     if (sp) k.flugbuch.erfasse(id, m.flotten);
     if (sp) chronik.erfasse(k,apiVon(k),m,sp,typ);
+    if (sp && typ==='voll') farm.beobachten(k);
   } catch (e) { /* Sandbox-Fehler sollen die Verbindung nicht killen */ }
 }
 
@@ -461,6 +463,50 @@ async function apiHandler(req, res, url) {
     if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
     const k=k0, gruppe=p.slice('/api/plus/'.length), bot=k.bot, sp=bot?._spieler();
     const basis={konto:k.id};
+    if (gruppe==='farmziel' && methode==='POST') {
+      const {key,besitzer,aktion,start}=await leseBody(req);
+      if (!bot || !sp || !k.client.verbunden || bot!==k.bot || k!==konten[k.id] ||
+          typeof key!=='string' || typeof besitzer!=='string') return json(res,409,{fehler:'Spielstand neu laden.'});
+      const liste=k.config.inaktiveZiele || [];
+      const vorhanden=liste.some(z=>z.key===key && z.besitzer===besitzer);
+      if (aktion!=='entfernen' && !spielerziele.inaktiv(k.client,key,besitzer))
+        return json(res,409,{fehler:'Inaktivität oder Besitzer geändert. Liste aktualisieren.'});
+      if (aktion==='sonde') {
+        if (start!==undefined && (typeof start!=='string' || !Object.hasOwn(sp.planeten,start)))
+          return json(res,400,{fehler:'Ungültiger Startplanet.'});
+        if (start) {
+          const plaene=angriffsplan.liste(k.id), quelle=bot.config.angriffsPlanet;
+          const [sys,pos]=key.split(':'), dist=apiVon(k).dist(start,sys,+pos);
+          const erlaubt=plaene.length?plaene.some(e=>e.aktiv && e.planetKey===start && dist<=e.umkreis):
+            (quelle===start || sp.planeten[start].name?.toLowerCase()===String(quelle).toLowerCase()) && dist<=bot.config.kiRadius;
+          if (!erlaubt || !moduleRegeln.filter(bot)(key,besitzer,start))
+            return json(res,409,{fehler:'Start oder Ziel nicht freigegeben. Angriffsplan, Umkreis und Farmrouten prüfen.'});
+        }
+        if (!bot.config.angreifen || bot.pausiert || bot.gestoppt ||
+            !['spieler','ki'].includes(bot._kampfModus()) || !strategie.darf(bot,'kampf'))
+          return json(res,409,{fehler:'Laufenden Auto-Fight im KI- oder Spielermodus prüfen.'});
+        const zeit=k.client.jetzt();
+        if (bot.farmSonde?.bis>zeit || bot.state.kiMission?.key===key ||
+            zeit-(bot.state.gespaht[key] || 0)<bot.config.kiScanMin*60000)
+          return json(res,409,{fehler:'Scanpause oder Auftrag aktiv.'});
+        bot.farmSonde={key,besitzer,start,ich:k.client.ich.spielerId,bis:zeit+900000};
+      } else {
+        if (!['entfernen','freigeben'].includes(aktion) || (aktion==='entfernen' && !vorhanden) ||
+            (aktion==='freigeben' && (liste.length>=500 || liste.some(z=>z.key===key))))
+          return json(res,409,{fehler:'Freigaben prüfen und aktualisieren.'});
+        const inaktiveZiele=aktion==='freigeben'?[...liste,{key,besitzer}]:liste.filter(z=>z.key!==key);
+        const config={...k.config,inaktiveZiele};
+        k.sStore.saveConfig(config);
+        k.config=config;
+        bot.config={...bot.config,inaktiveZiele};
+        if (bot.farmSonde?.key===key) delete bot.farmSonde;
+      }
+      return json(res,200,{...basis,ok:true});
+    }
+    if (gruppe==='farmdaten' && methode==='GET') {
+      if (!sp || !k.client.verbunden) return json(res,409,{fehler:'Kein aktueller Spielstand.'});
+      return json(res,200,{...basis,...farm.profil(k,apiVon(k),url.searchParams.get('start'))});
+    }
     if (gruppe==='suche' && methode==='GET')
       return json(res,200,Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])])));
     if (gruppe==='tf-discord') {
@@ -533,6 +579,10 @@ async function apiHandler(req, res, url) {
     const daten={...basis,schema,werte:Object.fromEntries(Object.keys(schema).map(key=>[key,k.config.plus[key]])),
       planeten:Object.entries(sp?.planeten || {}).map(([key,p])=>({key,name:p.name}))};
     if (gruppe==='routen' && sp) daten.verluste=moduleRegeln.verluste(bot);
+    if (gruppe==='farm' && sp && k.client.verbunden) {
+      const d=farm.profil(k,apiVon(k));
+      daten.farm={...d,ziele:d.ziele.filter(z=>z.freigabe || z.historie.length)};
+    }
     if (gruppe==='bergung' && sp) daten.bedarf=einsatz.bedarf(bot);
     if (gruppe==='wache' && sp) daten.prognose=Object.entries(bedrohungenVon(k)).map(([pk,w])=>({
       name:sp.planeten[pk]?.name,angriffe:w.filter(x=>x.zweck==='angriff').length,
