@@ -39,6 +39,36 @@ function netz(t) {
   });
   return gesendet;
 }
+test('Inaktive: nur manuell mit gespeichertem Link, keine fremden Konten, Urlaubs- oder aktiven Spieler',async t=>{
+  const hook=require('../lib/inaktiv-discord');
+  const {k,z}=daten(t), anderes=daten(t).k, sent=netz(t);
+  const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);
+  anderes.client.ich.spielerId='sp_eigen';
+  const konten=[k,anderes];
+  z.universum.systeme={
+    sys_1_1:{planeten:{3:{besitzer:'sp_ruht',inaktiv:true}}},
+    sys_7_7:{planeten:{1:{besitzer:'sp_ruht',inaktiv:true},2:{besitzer:'sp_aktiv',inaktiv:false},
+      3:{besitzer:'sp_urlaub',inaktiv:true,urlaub:true},4:{besitzer:'sp_eigen',inaktiv:true}}}
+  };
+  assert.ok((await hook.senden(k,konten)).fehler);
+  assert.ok(hook.speichern(k,url.replace('discord.com','discord.com.example')));
+  assert.equal(hook.speichern(k,url),undefined);
+  assert.equal(hook.status(anderes).eingerichtet,false);
+  assert.deepEqual(hook.status({...k}),{eingerichtet:true,sendet:false});
+  assert.equal(sent.length,0);
+  const erster=hook.senden(k,konten);
+  assert.ok((await hook.senden(k,konten)).fehler);
+  assert.equal((await erster).anzahl,1);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].daten.content,/sys_7_7:1/);
+  assert.doesNotMatch(sent[0].daten.content,/sys_1_1|sp_aktiv|sp_urlaub|sp_eigen/);
+  assert.deepEqual(sent[0].daten.allowed_mentions.parse,[]);
+  k.client.tfStand-=301000;
+  assert.ok((await hook.senden(k,konten)).fehler);
+  hook.speichern(k,null);
+  assert.equal(hook.status(k).eingerichtet,false);
+  assert.equal(sent.length,1);
+});
 test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart und keine Doppelzustellung',async t=>{
   const {k,z,g,client}=daten(t), sent=netz(t);
   const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);

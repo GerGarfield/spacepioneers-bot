@@ -208,6 +208,17 @@
     <div id="gal-wechsel" class="panel" hidden></div>
     <div id="gal-inaktiv" class="panel" hidden>
       <h3>Inaktive Spieler <span id="inaktiv-anzahl" class="zaehler"></span></h3>
+      <details class="scan-spieler" id="inaktiv-discord">
+        <summary>Discord · Inaktive Spieler <span class="klein-text" id="inaktiv-hook-info"></span></summary>
+        <p>Nur „An Discord senden“ verschickt alle aktuell bestätigten Inaktiven mit Koordinaten, unabhängig vom Suchfilter. Eigene Systeme bleiben verborgen.</p>
+        <div class="steuerleiste">
+          <input type="password" id="inaktiv-url" aria-label="Discord-Webhook für Inaktive" autocomplete="new-password" placeholder="Discord-Webhook-URL">
+          <button type="button" class="knopf" id="inaktiv-speichern" disabled>Link speichern</button>
+          <button type="button" class="knopf" id="inaktiv-loeschen" hidden>Link löschen</button>
+          <button type="button" class="knopf knopf-cyan" id="inaktiv-senden" disabled>An Discord senden</button>
+        </div>
+        <p class="klein-text" role="status" id="inaktiv-ergebnis"></p>
+      </details>
       <div class="steuerleiste">
         <label>Sondenflug ab <select id="farm-start"></select></label>
         <label>Sortieren <select id="farm-sort"><option value="name">Name</option><option value="sek">Kürzester Flug</option><option value="proStunde">Netto je Stunde</option><option value="seit">Am längsten inaktiv</option></select></label>

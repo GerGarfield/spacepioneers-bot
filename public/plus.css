@@ -23,6 +23,13 @@ body.hell[data-akzent="violett"] { --cyan:#643dc6 }
 .farm-zeile p,.farm-profil { margin:6px 0; font-size:13px }
 .farm-profil summary { cursor:pointer; color:var(--cyan) }
 #gal-inaktiv select { max-width:100% }
+#inaktiv-discord { padding:0 12px; margin:12px 0; background:transparent }
+#inaktiv-discord summary { padding:12px 0; flex-wrap:wrap }
+#inaktiv-discord summary::before { content:'▸'; color:var(--cyan) }
+#inaktiv-discord[open] summary::before { content:'▾' }
+#inaktiv-discord .steuerleiste { flex-wrap:wrap }
+#inaktiv-discord #inaktiv-url { flex:1 1 240px; min-width:0; max-width:100% }
+#inaktiv-loeschen[hidden] { display:none }
 .live-karte { width:100%;max-height:350px;color:var(--cyan);background:repeating-linear-gradient(90deg,transparent 0 39px,#829faa20 39px 40px),repeating-linear-gradient(0deg,transparent 0 39px,#829faa20 39px 40px) }
 .live-alarm { font-size:1.2em; color:#f05b62; font-weight:bold }
 @media(prefers-reduced-motion:no-preference) { .live-karte path { animation:fluss 1s linear infinite } }

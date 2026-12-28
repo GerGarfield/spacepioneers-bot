@@ -40,6 +40,7 @@ const moduleRegeln = require('./lib/module');
 const meldungen = require('./lib/meldungen');
 const einsatz = require('./lib/einsatz');
 const tfDiscord = require('./lib/tf-discord');
+const inaktivDiscord = require('./lib/inaktiv-discord');
 const wirtschaft = require('./lib/wirtschaft');
 const CONFIG_DEFAULTS = {
   plus: moduleRegeln.standard,
@@ -602,6 +603,21 @@ async function apiHandler(req, res, url) {
     }
     if (gruppe==='suche' && methode==='GET')
       return json(res,200,Object.fromEntries(Object.entries(moduleRegeln.gruppen).map(([k,g])=>[k,Object.values(g).map(v=>v[0])])));
+    if (gruppe==='inaktiv-discord') {
+      if (methode==='GET') return json(res,200,{...basis,...inaktivDiscord.status(k)});
+      const origin=`${req.socket.encrypted?'https':'http'}://${req.headers.host}`;
+      if (methode!=='POST' || req.headers.origin!==origin || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''))
+        return json(res,403,{fehler:'Bitte direkt in der Bot-Oberfläche ausführen.'});
+      const b=await leseBody(req);
+      if (konten[k.id]!==k) return json(res,409,{fehler:'Konto nicht verfügbar.'});
+      let ergebnis={};
+      if (b?.aktion==='senden') ergebnis=await inaktivDiscord.senden(k,Object.values(konten));
+      else if (b?.aktion==='loeschen') ergebnis.fehler=inaktivDiscord.speichern(k,null);
+      else if (b?.aktion==='speichern' && typeof b.url==='string') ergebnis.fehler=inaktivDiscord.speichern(k,b.url.trim());
+      else return json(res,400,{fehler:'Ungültige Aktion.'});
+      if (ergebnis.fehler) return json(res,400,ergebnis);
+      return json(res,200,{...basis,...inaktivDiscord.status(k),...ergebnis});
+    }
     if (gruppe==='tf-discord') {
       if (methode==='POST') {
         const fehler=tfDiscord.einstellen(k,await leseBody(req));

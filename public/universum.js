@@ -54,8 +54,59 @@ function zeigeInaktiveSpieler() {
     </details>`).join('') || (q?'Keine passenden Spieler.':'Aktuell keine bestätigten inaktiven Spieler.');
 }
 
+function inaktivWebhook(konto) {
+  const box=$('#inaktiv-discord'), feld=$('#inaktiv-url'), info=$('#inaktiv-hook-info');
+  const speichern=$('#inaktiv-speichern'), senden=$('#inaktiv-senden'), entfernen=$('#inaktiv-loeschen');
+  const text=$('#inaktiv-ergebnis');
+  if (box.dataset.konto===konto) return;
+  box.dataset.konto=konto || '';
+  feld.value=text.textContent=info.textContent='';
+  entfernen.hidden=true;
+  let bereit=false, aktiv=false, beschaeftigt=false;
+  function anzeigen() {
+    feld.disabled=!bereit || beschaeftigt;
+    speichern.disabled=feld.disabled || !feld.value.trim();
+    entfernen.hidden=!aktiv;
+    entfernen.disabled=beschaeftigt;
+    senden.disabled=feld.disabled || !aktiv || !!feld.value.trim();
+    feld.placeholder=aktiv?'Gespeichert · neuer Link zum Ersetzen':'Discord-Webhook-URL';
+    info.textContent=aktiv?'· Link gespeichert':'· Kein Link gespeichert';
+  }
+  async function aktion(art) {
+    if (!konto || konto!==aktivesKontoId || beschaeftigt) return;
+    if (art==='loeschen' && !confirm('Gespeicherten Webhook für Inaktive löschen?')) return;
+    beschaeftigt=true;
+    anzeigen();
+    text.textContent=art==='senden'?'Sende an Discord …':'';
+    const aktuell=()=>konto===aktivesKontoId && box.dataset.konto===konto;
+    try {
+      const j=await api('/api/plus/inaktiv-discord',art?{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({aktion:art,url:art==='speichern'?feld.value.trim():undefined})}:undefined);
+      if (!aktuell()) return;
+      if (j.konto!==konto) throw Error('Konto nicht verfügbar.');
+      bereit=!j.demo;
+      aktiv=j.eingerichtet;
+      feld.value='';
+      text.textContent=j.demo?'Vorschau · Versand deaktiviert.':art==='senden'?`${j.anzahl} inaktive Spieler an Discord gesendet.`:
+        art==='speichern'?'Link gespeichert. Noch nichts gesendet.':art==='loeschen'?'Link gelöscht.':'';
+    } catch(e) {
+      if (aktuell()) {
+        text.textContent=e.message;
+        if (!art) delete box.dataset.konto;
+      }
+    } finally {beschaeftigt=false;if (aktuell()) anzeigen();}
+  }
+  feld.oninput=anzeigen;
+  speichern.onclick=()=>aktion('speichern');
+  entfernen.onclick=()=>aktion('loeschen');
+  senden.onclick=()=>aktion('senden');
+  anzeigen();
+  aktion();
+}
+
 async function ladeInaktiveSpieler() {
   const konto=aktivesKontoId, nr=++inaktivAbruf;
+  inaktivWebhook(konto);
   const aktuell=()=>nr===inaktivAbruf && konto===aktivesKontoId;
   inaktivListe=[];
   inaktivStand='';
