@@ -202,8 +202,17 @@
         <span id="scan-info" class="klein-text"></span>
       </div>
       <div id="scan-stats" class="scan-stats"></div>
-      <div class="steuerleiste"><button class="knopf aktiv" data-gal="liste">Spieler &amp; Trümmer</button><button class="knopf" data-gal="karte">Karte</button></div>
+      <div class="steuerleiste"><button class="knopf aktiv" data-gal="liste">Spieler &amp; Trümmer</button><button class="knopf" data-gal="inaktiv">Inaktive Spieler</button><button class="knopf" data-gal="karte">Karte</button></div>
       <div id="gal-karte" hidden></div>
+    </div>
+    <div id="gal-inaktiv" class="panel" hidden>
+      <h3>Inaktive Spieler <span id="inaktiv-anzahl" class="zaehler"></span></h3>
+      <div class="steuerleiste">
+        <input id="inaktiv-suche" type="search" aria-label="Inaktive Spieler durchsuchen" placeholder="Spieler, ID, Planet oder Koordinate" style="flex:1;min-width:0" autocomplete="off">
+        <button id="inaktiv-neu" class="knopf">Aktualisieren</button>
+      </div>
+      <p class="klein-text" id="inaktiv-stand" role="status"></p>
+      <div id="inaktiv-liste" class="scan-spieler-liste"></div>
     </div>
     <div class="sim-gitter" style="margin-top:12px">
       <div class="panel">

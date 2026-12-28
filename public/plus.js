@@ -92,7 +92,7 @@
         if (!el || konto!==aktivesKontoId) return;
         const [k,,name]=liste[+el.dataset.index];
         window.kommandoSeite(k);
-        if (name) {$('#scan-suche').value=name;$('#scan-suche').dispatchEvent(new Event('input'));}
+        if (name) {$('[data-gal="liste"]').click();$('#scan-suche').value=name;$('#scan-suche').dispatchEvent(new Event('input'));}
       };
     };
     feld.oninput=anzeige;anzeige();

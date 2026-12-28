@@ -4,14 +4,62 @@
 
 let scanDaten = null;
 let scanKonto = null;
+let inaktivAbruf=0, inaktivListe=[], inaktivStand='';
+
+function zeigeInaktiveSpieler() {
+  if (!inaktivStand || scanKonto!==aktivesKontoId) return;
+  const q=$('#inaktiv-suche').value.trim().toLowerCase();
+  const treffer=inaktivListe.filter(s=>!q || [s.name,s.id,...s.planeten.flatMap(p=>[p.key,p.planet])]
+    .some(w=>w?.toLowerCase().includes(q)));
+  const n=treffer.reduce((sum,s)=>sum+s.planeten.length,0);
+  $('#inaktiv-anzahl').textContent=`${treffer.length} Spieler · ${n} ${n===1?'Planet':'Planeten'}`;
+  $('#inaktiv-stand').textContent='Spielstand abgerufen um '+inaktivStand+' · Nur bestätigte Inaktivität, ohne Urlaubsmodus.';
+  $('#inaktiv-liste').innerHTML=treffer.map(s=>`<details class="scan-spieler ist-echt" open>
+    <summary><span class="scan-name">${esc(s.name)}</span> <span class="klein-text">${esc(s.id)}</span></summary>
+    <div class="scan-planeten">${s.planeten.map(p=>`<div class="scan-planet-zeile"><span>${esc(p.planet || 'Planet')}</span> <code>${esc(p.key)}</code></div>`).join('')}</div>
+    </details>`).join('') || (q?'Keine passenden Spieler.':'Aktuell keine bestätigten inaktiven Spieler.');
+}
+
+async function ladeInaktiveSpieler() {
+  const konto=aktivesKontoId, nr=++inaktivAbruf;
+  const aktuell=()=>nr===inaktivAbruf && konto===aktivesKontoId;
+  inaktivListe=[];
+  inaktivStand='';
+  $('#inaktiv-liste').replaceChildren();
+  $('#inaktiv-anzahl').textContent='';
+  $('#inaktiv-stand').textContent='Lade aktuellen Spielstand …';
+  try {
+    const j=await api('/api/spielerziele');
+    if (!aktuell()) return;
+    if (j.konto!==konto) throw new Error('Bitte Konto auswählen.');
+    const gruppen=new Map();
+    for (const p of j.ziele) {
+      if (p.inaktiv!==true) continue;
+      if (!gruppen.has(p.besitzer)) gruppen.set(p.besitzer,{id:p.besitzer,name:p.name,planeten:[]});
+      gruppen.get(p.besitzer).planeten.push(p);
+    }
+    inaktivListe=[...gruppen.values()];
+    inaktivStand=new Date().toLocaleTimeString('de-DE');
+    zeigeInaktiveSpieler();
+  } catch(e) {
+    if (aktuell()) $('#inaktiv-stand').textContent='Liste nicht verfügbar: '+e.message;
+  }
+}
+$('#inaktiv-neu').onclick=ladeInaktiveSpieler;
+$('#inaktiv-suche').oninput=zeigeInaktiveSpieler;
 
 async function scanInit() {
   const konto = aktivesKontoId;
   if (scanKonto !== konto) {
+    $('#inaktiv-suche').value='';
+    $('#scan-spieler-liste').replaceChildren();
+    $('#scan-spieler-anzahl').textContent='';
     scanKonto = konto;
     scanDaten = null;
     scanZeige({ spieler: [], truemmerfelder: {} });
   }
+  if (!$('#gal-inaktiv').hidden) ladeInaktiveSpieler();
+  if (!konto) return;
   /* Gespeicherten Scan zeigen, falls vorhanden */
   if (!scanDaten) {
     try {
@@ -39,6 +87,7 @@ $('#btn-scan-start').addEventListener('click', async () => {
     if (!j.ok) throw new Error(j.fehler || 'Scan fehlgeschlagen');
     scanDaten = j;
     scanZeige(j);
+    if (!$('#gal-inaktiv').hidden) ladeInaktiveSpieler();
     $('#scan-info').textContent = 'Scan · ' + new Date(j.zeit).toLocaleString('de-DE') + ' · gespeichert ✔';
     melde('🔭 Universum gescannt: ' + j.spieler.length + ' Spieler, ' + j.planetenGesamt + ' Planeten');
   } catch (e) {

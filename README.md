@@ -81,6 +81,8 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 
 ### Inaktive Spieler und Farmrouten
 
+**Kommando → Galaxie → Inaktive Spieler** zeigt bestätigte inaktive Spieler mit ihren Planeten und Koordinaten. Die Liste zählt Spieler und Planeten getrennt und durchsucht Namen, IDs und Koordinaten. **Aktualisieren** liest den aktuellen Spielstand des ausgewählten Kontos, auch ohne gespeicherten Scan. Die Liste erteilt keine Angriffsfreigaben.
+
 Unter **Farming → Auto-Fight & Spionage → Inaktive Spieler (i)** einzelne Planeten freigeben. Die zusätzliche Liste gilt im KI- und Spielermodus sowie im automatischen Modus ab dem KI-Wechsel. Sie ist anfangs leer. Die Mindestmenge beträgt zunächst **100.000 Rohstoffe** (Metall + Kristall + Tritium vor Ort). Sie ist getrennt vom Mindestgewinn nach Verlusten und Treibstoff einstellbar. Der Bot verlangt eine aktuelle Inaktivitätsmarkierung, unveränderten Besitz, einen passenden vollständigen Spionagebericht und eine erfolgreiche Simulation. Minenstufen allein gelten nicht als Nachweis.
 
 **Farmrouten & Grenzen** kann die erlaubten Ziele weiter einschränken. Beispiel: `Alpha > sys_1_1, sys_2_1:4`. Pro Zeile einen eigenen Startplaneten angeben. Bei eingetragenen Routen sind für Routineangriffe nur passende Kombinationen erlaubt. Negative Listen haben Vorrang. Namen, IDs, Systeme, einzelne Planeten und `@Allianz-ID` sind möglich, soweit das Spiel die Angaben liefert.

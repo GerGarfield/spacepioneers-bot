@@ -1273,7 +1273,9 @@ function zeigePlanungWerft() {
 
 /* Die Konten- und Statusanzeigen werden beim Aufbau der Seitenleiste erzeugt. */
 document.addEventListener('DOMContentLoaded', () => {
-  ladeKontenUI();
+  ladeKontenUI().then(()=>{
+    if ($('#seite-scanner.aktiv') && scanKonto!==aktivesKontoId) scanInit();
+  });
   ladeStatus();
 });
 setInterval(ladeStatus, 2000);

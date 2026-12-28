@@ -303,9 +303,11 @@
   $('#flug-alle').onclick = () => { stunde = null; historie(); };
   $('#flug-suche').oninput = historie;
   $$('[data-gal]').forEach(btn => btn.onclick = () => {
-    const karte = btn.dataset.gal === 'karte';
-    $('#gal-karte').hidden = !karte;
-    $('#seite-scanner .sim-gitter').style.display = karte ? 'none' : '';
+    const ansicht = btn.dataset.gal;
+    $('#gal-karte').hidden = ansicht !== 'karte';
+    $('#gal-inaktiv').hidden = ansicht !== 'inaktiv';
+    $('#seite-scanner .sim-gitter').style.display = ansicht === 'liste' ? '' : 'none';
+    if (ansicht === 'inaktiv') ladeInaktiveSpieler();
     $$('[data-gal]').forEach(b=>b.classList.toggle('aktiv', b === btn));
   });
   zeige(location.hash.slice(1) || 'zentrale', false);
