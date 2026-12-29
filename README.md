@@ -69,7 +69,7 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 | **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen, Wirtschaftsminister. |
 | **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze, Verteilung & Ausgleich. |
 | **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator, Farmrouten & Grenzen, Recycler-Manager und [Discord · TF Top 10](#discord-rangliste). |
-| **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, KI-Abfangsystem mit Zweitflug, Verteidigung, Verstärkung & Wertschutz. |
+| **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, [KI-Locksystem](#ki-locksystem), KI-Abfangsystem mit Zweitflug, Verteidigung, Verstärkung & Wertschutz. |
 | **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
 | **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
 | **Verwaltung** | Konten, Zugangsdaten, Bot-Einstellungen, Wartung & Telegram, Updates, Benachrichtigungen, Discord-Kommando, System & Wiederherstellung, Ansicht & App. |
@@ -268,6 +268,20 @@ Der Bot berücksichtigt den Ökologie-Bonus und vergleicht normale Recycler, Meg
 Standardmäßig startet höchstens ein Sammelflug pro Durchlauf. Der Bot hält mindestens einen Flottenplatz frei, berücksichtigt Zeitfenster und Reserven und wartet bei Bedrohungen. Er prüft das Ziel nach dem Planetenwechsel erneut. Bereits angeflogene Felder, aktive Raid-Ziele und vorgemerkte Kampfbergungen werden übersprungen. Die Zielpause gilt auch nach einem Neustart.
 
 Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung großer Felder optional. Ein zweiter Start wartet auf die sichtbare Bestätigung des ersten und zieht dessen Laderaum von der verfügbaren Menge ab. Manuelle Flüge sperren das Ziel. Der Manager kann Recycler bis zu den gewählten Obergrenzen nachbauen und zwischen freigegebenen Einsatzorten verteilen.
+
+### KI-Locksystem
+
+**Defender → KI-Locksystem** (`/#honig`) ist pro Konto zunächst aus. Die Auswahl beschränkt sich auf eigene Planeten. „Fest“ nutzt den ersten markierten Planeten, „Größte Flotte“ den stärksten freigegebenen Standort, „Hybrid“ verlangt zusätzlich den Mindestanteil am gesamten Flottenwert inklusive fliegender Schiffe. Der Mindestanteil gilt auch bei fester Wahl.
+
+1. **Beobachten & simulieren:** Keine Spielbefehle durch das Locksystem. Erfasst KI-Sonden und Angriffe auf allen ausgewählten Planeten und ergänzt eindeutig zugeordnete Überwachungsmeldungen aus den letzten 24 Stunden. Lernt pro KI und Planet den typischen Sondenabstand und die Zeit zwischen letztem Scan und Einschlag. Bei Spionage und ausreichend Zeit erscheint ein rechnerischer Leertransport im Protokoll. Die sonstigen Bot-Funktionen laufen weiter.
+2. **Täuschung:** Kurz vor einem KI-Scan starten alle flugfähigen Schiffe ohne Fracht zu einem zweiten eigenen Planeten. Optional bleiben einige günstige Schiffe stehen. Ein normaler Saveflug würde automatisch Rohstoffe einladen. Der Bot wartet über zusammenhängende Sonden hinweg, bevor er den eindeutig zugeordneten Leertransport zurückruft. Bei eingehendem Angriff hat der Notfallschutz Vorrang.
+3. **Honigtopf:** Während eines KI-Angriffs wird die Rückkehr nach den erkannten Kontrollsonden und vor dem Einschlag geplant. Ab drei Angriffen mit Kontrollsonden berücksichtigt „Adaptiv“ deren späte Scanzeitpunkte, den Sondenrhythmus, gemessene Antwortzeiten und die Mindestreserve. Ohne passende Daten beginnt die Planung mit 15 Sekunden Vorlauf. Solange der Hinflug läuft, wird das Rückruffenster neu berechnet. Bereits eingeleitete Rückflüge lassen sich nicht mehr verschieben. Nicht sichtbare oder sehr späte Sonden können die Flotte entdecken.
+
+**Schutz:** Echte Starts benötigen laufenden Bot, aktive Saveflüge, freien Platz über der Reserve, ausreichenden Treibstoff, ein zulässiges Zeitfenster und ausgeschalteten KI-Testmodus. Die Flotte bleibt für Routineflüge reserviert. Manuelle Befehle und Raids bleiben möglich. Der Honigtopf lässt einen Angriff nur bei eindeutigem Gegner, frischen Forschungsdaten, 100 simulierten Verteidigungssiegen und eingehaltenen Verlust- und Vernichtungsgrenzen durch. Fremdanflüge und mehrere Wellen haben keine solche Freigabe. Bei Unsicherheit gilt die normale Notfallstrategie. Ein abgelehnter oder unbestätigter Rückruf wird nicht blind wiederholt. Beim Ausschalten während eines Leertransports bleibt der natürliche Rückflug bestehen. Nacht-Sammelflüge gehen vor.
+
+**Optionen im Honigtopf:** Defensive Aufklärung nutzt aktive Starts aus dem Angriffsplan, Sondenlimits und Scanpausen. Verstärkung erfordert zusätzlich die freigegebenen Einsatzorte und Verstärkung unter „Wertschutz“. Für Köderlieferungen müssen Transporte mit Quellen und Reserven eingerichtet sein. Zielmengen begrenzen den Nachschub; der Köderschutz stellt konkurrierende automatische Ausgaben zurück. Die TF-Bergung kann Recycler eines anderen Planeten für die Zeit nach dem Einschlag starten und bestätigte Restfelder nach einem Sieg erneut prüfen. Es gelten Recycler-Grenzen, Flottenplätze und Wartezeiten. Geborgene Rohstoffe landen zunächst am Startort der Recycler. Ein separater Discord-Webhook ist optional.
+
+**Auswertung:** Je Konto bleiben die letzten 1.500 Anflüge und 500 Protokolleinträge gespeichert. Die Bilanz zeigt beobachtete Verteidigungen, Verluste vor Wiederaufbau, zugeordnete Recycler-Rückflüge und Flugkosten. Eine abwesende Flotte beweist nicht, was die KI gesehen hat. Der Ködervergleich zählt den letzten passenden Scan vor dem Start eines Angriffs derselben KI innerhalb von 30 Minuten. Eine hohe Quote ist keine Garantie für weitere Angriffe oder vollständige Bergung.
 
 ### Discord-Rangliste
 

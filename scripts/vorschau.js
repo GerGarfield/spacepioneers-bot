@@ -76,6 +76,9 @@ for (const [k,schema] of Object.entries(moduleRegeln.gruppen)) api['plus/'+k]={
 };
 api['plus/tf-discord']={konto:'demo',aktiv:false};
 api['plus/inaktiv-discord']={konto:'demo',demo:true,eingerichtet:false};
+api['plus/honig']={konto:'demo',demo:true,config:{...require('../lib/honig-plan').standard,modus:'lernen',planeten:[keys[0]]},
+  orte:planeten,pk:keys[0],jetzt:start,anteil:95,stand:{text:'Vorschau · Beobachtung'},buch:[],profile:[],gruppen:[],perioden:[],
+  fluege:[{pk:keys[0],ki:'ki:Demo',an:start+23000,art:'spionage'}]};
 api.heimnetz={demo:true};
 api['plus/farmdaten']={konto:'demo',orte:planeten,von:keys[0],minimum:100000,modus:'ki',angriffe:true,test:true,
   wechsel:[{art:'Inaktiv erkannt',zeit:start-3600000,name:'Orion'}],

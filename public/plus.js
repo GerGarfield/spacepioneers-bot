@@ -304,6 +304,93 @@
       } catch(err) {aus.textContent=err.message;}
     };
   }
+  function honig(j,aktuell) {
+    const c=j.config, modi={aus:'Aus',lernen:'Beobachten & simulieren',tarnen:'Täuschung bei Spionage',falle:'Honigtopf · Hinterhalt'};
+    const select=(k,label,werte)=>`<label>${label}<select name="${k}">${Object.entries(werte).map(([v,t])=>`<option value="${v}" ${c[k]===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
+    const zahl=(k,label,min=0,max=1e12)=>`<label>${label}<input type="number" min="${min}" max="${max}" required name="${k}" value="${c[k]}"></label>`;
+    const check=(k,label)=>`<label><input type="checkbox" name="${k}" ${c[k]?'checked':''}> ${label}</label>`;
+    const uhr=t=>t?new Date(t).toLocaleTimeString('de-DE'):'–';
+    const sek=t=>t==null?'–':(t/1000).toFixed(1)+' s';
+    const neu=j.konto;
+    box.innerHTML=`<div id="lock-live"></div><form id="lock-form" autocomplete="off">`+
+      panel('KI-Locksystem · Operation Honigtopf',`<div class="plus-felder">
+      ${select('modus','Betriebsart',modi)}
+      ${select('wahl','Planetenauswahl',{fest:'Fest · erster markierter Planet',auto:'Größte Flotte der Auswahl',hybrid:'Größte Flotte mit Mindestanteil'})}
+      ${zahl('anteil','Mindestanteil am Flottenwert (%)',1,100)}</div>
+      <p>Freigegebene Lockplaneten · Beobachtung für alle markierten Planeten, nur eine aktive Falle.</p>
+      <div class="plus-felder">${j.orte.map(p=>`<label><input type="checkbox" name="planet" value="${esc(p.key)}" ${c.planeten.includes(p.key)?'checked':''}> ${esc(p.name)}</label>`).join('')}</div>
+      <p>Beobachten sendet keine Spielbefehle. Täuschung und Honigtopf reservieren die Flotte und starten echte Leertransporte zu einem zweiten eigenen Planeten. Automatische Nachtflüge und Notfallschutz haben Vorrang. Ein Rückflug lässt sich nicht mehr verschieben.</p>
+      <details><summary>Rückkehr, Simulation und Schutz</summary><div class="plus-felder">
+      ${select('tempo','Rückkehr',{adaptiv:'Adaptiv · KI-Verhalten und Latenz',sicher:'Sicher · 30 s',praezise:'Präzise · 10 s',extrem:'Spätestmöglich mit Reserve'})}
+      ${zahl('vorlauf','Start vor Sonde (s)',5,60)}${zahl('nachlauf','Puffer nach Sonde (s)',2,30)}
+      ${zahl('reserve','Mindestens vor Einschlag (s)',5,60)}${zahl('treibstoff','Tritiumreserve')}
+      ${zahl('verlust','Max. Verlustwert (%)',0,10)}${zahl('vernichtung','Min. vernichtete Schiffe (%)',0,100)}
+      ${zahl('schwach','Günstige Schiffe zurücklassen',0,1000)}
+      ${check('aufklaerung','Defensive Aufklärung ab freigegebenen Starts')}
+      ${check('hilfe','Verstärkung gemäß Einsatzorten & Wertschutz')}</div>
+      <p>Nur Honigtopf: Angriff nur bei frischer Aufklärung und 100 simulierten Siegen annehmen. Ohne sichere Rückkehr keine neue Täuschung. ${link('wache','Verstärkung')} · ${link('@savefluege','Notfallschutz')}</p></details>
+      <details><summary>Köderlager und Recycling</summary><div class="plus-felder">
+      ${check('schuetzen','Köder vor automatischen Ausgaben schützen')}${check('liefern','Köder aus aktiven Transportquellen auffüllen')}
+      ${zahl('metall','Ziel Metall')}${zahl('kristall','Ziel Kristall')}${zahl('tritium','Ziel Tritium')}
+      ${check('bergung','TF-Bergung und Restfelder')}${zahl('extra','Zusätzliche Kapazität (%)',0,100)}${zahl('tfNachlauf','Bergung nach Einschlag (s)',3,60)}</div>
+      <p>Nur Honigtopf. Es gelten die Quellen und Grenzen aus ${link('@transport','Transport')} und ${link('bergung','Recycling')}. Von anderen Planeten geborgene Rohstoffe landen zunächst am Recycler-Startort.</p></details>
+      <details><summary>Discord · eigener Kanal</summary><div class="plus-felder">${check('discord','Fallenmeldungen ohne Koordinaten')}
+      <label>Webhook<input type="password" name="url" autocomplete="new-password" placeholder="${j.hook?'Gespeichert · leer lassen':'Discord-Webhook-URL'}"></label>
+      <label><input type="checkbox" name="loeschen"> Link löschen</label></div></details>
+      <div class="steuerleiste"><button class="knopf knopf-cyan" ${j.demo?'disabled':''}>Einstellungen speichern</button>
+      <button type="button" class="knopf" id="lock-stop" ${j.demo?'disabled':''}>Ausschalten</button><span role="status"></span></div>`)+
+      '</form><div id="lock-daten"></div>';
+    const f=$('#lock-form');
+    let schreibt=false;
+    function render(r) {
+      const s=r.stand || {}, p=s.plan || {}, k=s.kampf, fl=r.flug, lager=r.lager;
+      const name=key=>r.orte.find(o=>o.key===key)?.name || '–';
+      $('#lock-live').innerHTML=panel(`${name(r.pk)} · ${modi[r.config.modus]}`,
+        `<p><b>${esc(r.block || fl?.phase || s.text || 'Warte auf Spielstand')}</b> · Flottenwert vor Ort ${fmt(r.anteil)} %</p>
+        ${r.config.modus==='lernen' && s.text?`<p>Simulation: ${esc(s.text)}</p>`:''}
+        ${lager?`<p>Metall ${fmt(lager.metall)} · Kristall ${fmt(lager.kristall)} · Tritium ${fmt(lager.tritium)} · Recycler vor Ort: ${fmt(r.kapazitaet)} Kapazität</p>`:''}
+        ${fl || p.letzte?`<p>Letzte Sonde ${uhr(p.letzte)} · Rückruf ${uhr(fl?.rueckruf || p.rueckruf)} · Landung ${uhr(fl?.landung || p.landung)} · Reserve ${sek(p.reserve)}</p>`:''}
+        ${k?`<p>${esc(k.grund)}${k.siege==null?'':` · ${k.siege}/100 Siege · ${fmt(k.vernichtung)} % vernichtet · Verlust ${fmt(k.verlust)} · TF geschätzt ${fmt(k.tf)}`}</p>`:''}`+
+        tab(['KI','Anflug','Ankunft','In'],r.fluege.filter(e=>!e.ende).map(e=>[e.ki,e.art,uhr(e.an),sek(e.an-r.jetzt)])));
+      $('#lock-daten').innerHTML=panel('Lernprofile nach Lockplanet',
+        '<p>Ab drei beobachteten Angriffen mit Kontrollsonden fließt das Muster in die adaptive Planung ein. Späte Sonden verkürzen die sichtbare Zeit, nie die Sicherheitsreserve.</p>'+
+        tab(['Planet','KI','Sonden','Angriffe','Mit Kontrollscan','Später Scan vor Einschlag','Typischer Abstand','Siege'],
+          r.profile.map(e=>[name(e.pk),e.ki,e.sonden,e.angriffe,e.n,sek(e.spaet),sek(e.takt),e.siege])))+
+        panel('Bilanz · alle Lockplaneten',tab(['Zeitraum','Sonden','Flotte abwesend','Angriffe','Siege','Komplett vernichtet','Schiffe zerstört','Geborgen','Verlust','Tritium','Netto'],
+          r.perioden.map(e=>[e.tage?e.tage+' T.':'Gespeichert',e.sonden,e.leer,e.angriffe,e.siege,e.komplett,e.zerstoert,fmt(e.geborgen),fmt(e.verlust),fmt(e.kosten),fmt(e.netto)]))+
+        '<p>Beobachtete Ereignisse, keine Garantie für Täuschung. Verlust vor Wiederaufbau. Nur zugeordnete Bergungen und Kosten des Locksystems.</p>'+
+        tab(['Köder ab','Scans','Anschließende Angriffe (30 Min.)','Anteil'],r.gruppen.map(g=>[fmt(g.min),g.n,g.folgen,g.n?fmt(100*g.folgen/g.n)+' %':'–']))+
+        (r.empfehlung?`<p>Höchste beobachtete Angriffsquote: Gruppe ab ${fmt(r.empfehlung.min)} Ressourcen (${r.empfehlung.n} Scans).</p>`:'<p>Für einen Ködervergleich fehlen noch Beobachtungen (ab 10 Scans je Gruppe).</p>'))+
+        panel('Letzte Anflüge',tab(['Ankunft','Planet','KI','Art','Verlauf','Lager'],r.fluege.map(e=>[fmtZeit(e.an),name(e.pk),e.ki,e.art,e.ende || 'Unterwegs',e.lager==null?'–':fmt(e.lager)])))+
+        panel('Fallenprotokoll',tab(['Zeit','Meldung'],r.buch.map(e=>[fmtZeit(e.zeit),e.text])));
+    }
+    render(j);
+    async function speichern(aus) {
+      if (schreibt || !aktuell() || neu!==aktivesKontoId) return;
+      const data=new FormData(f), config={...c};
+      if (aus) config.modus='aus';
+      else for (const [k,v] of Object.entries(c)) config[k]=k==='planeten'?data.getAll('planet'):
+        typeof v==='boolean'?data.has(k):typeof v==='number'?Number(data.get(k)):data.get(k);
+      if (['tarnen','falle'].includes(config.modus) && !confirm('Echte Flüge und Flottenreservierung für dieses Konto freigeben?')) return;
+      schreibt=true;
+      try {
+        const r=await api('/api/plus/honig',post({config,ich:j.ich,version:j.version,url:aus?'':data.get('url').trim(),loeschen:!aus && data.has('loeschen')}));
+        if (aktuell() && neu===aktivesKontoId) {clearTimeout(timer);honig(r,aktuell);melde('Locksystem gespeichert');}
+      } catch(e) {f.querySelector('[role=status]').textContent=e.message;}
+      finally {schreibt=false;}
+    }
+    f.onsubmit=e=>{e.preventDefault();speichern(false);};
+    $('#lock-stop').onclick=()=>speichern(true);
+    const refresh=async()=>{
+      if (!aktuell() || !f.isConnected || neu!==aktivesKontoId) return;
+      try {
+        const r=await api('/api/plus/honig');
+        if (aktuell() && f.isConnected && neu===aktivesKontoId && !schreibt) render(r);
+      } catch(e) {if (f.isConnected) $('#lock-live').textContent=e.message;}
+      if (aktuell() && f.isConnected) timer=setTimeout(refresh,2000);
+    };
+    if (!j.demo) timer=setTimeout(refresh,2000);
+  }
   function discord(j) {
     box.innerHTML=panel('Trümmerfelder · alle vier Stunden',`<p>Dieser Webhook erhält ausschließlich eine Rangliste nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in eigenen Systemen bleiben verborgen.</p>
       <form id="tf-hook" autocomplete="off"><div class="plus-felder">
@@ -410,6 +497,7 @@
         else if (key==='prognose') prognose(j,kat);
         else if (key==='zeitachse') zeitachse(j);
         else if (key==='statistik') statistik(j);
+        else if (key==='honig') honig(j,aktuell);
         else if (key==='tf-discord') discord(j);
         else einstellungen(key,j);
       } catch(e) {if (aktuell()) box.textContent=e.message;}

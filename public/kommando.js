@@ -26,7 +26,7 @@
     Wirtschaft:[['minister','Wirtschaftsminister']],
     Flotten:[['einsatz','Verteilung & Ausgleich']],
     Farming:[['farm','Farm-Manager'],['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
-    Defender:[['wache','Verstärkung & Wertschutz']],
+    Defender:[['honig','KI-Locksystem'],['wache','Verstärkung & Wertschutz']],
     Verwaltung:[['meldungen','Benachrichtigungen'],['funk','Discord-Kommando'],['technik','System & Wiederherstellung'],['ansicht','Ansicht & App']]
   };
   for (const [name,,links] of gruppen) links.push(...(extra[name] || []));

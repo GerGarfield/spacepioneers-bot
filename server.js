@@ -41,6 +41,7 @@ const meldungen = require('./lib/meldungen');
 const einsatz = require('./lib/einsatz');
 const tfDiscord = require('./lib/tf-discord');
 const inaktivDiscord = require('./lib/inaktiv-discord');
+const honigBuch = require('./lib/honig-buch');
 const wirtschaft = require('./lib/wirtschaft');
 const CONFIG_DEFAULTS = {
   plus: moduleRegeln.standard,
@@ -174,7 +175,8 @@ function apiProxyVon(k) {
     flugzeit: (s, d, p, h) => g().flugzeit(s, d, p, h),
     ladekapazitaet: s => g().ladekapazitaet(s),
     tfSicht: tf => g().tfSicht(tf),
-    transportKosten: (s, d) => g().transportKosten(s, d),
+    transportKosten: (s, d, p) => g().transportKosten(s, d, p),
+    verteidigungKosten: (k,n)=>g().verteidigungKosten(k,n),
     postenDaten: () => g().postenDaten(),
     simulieren: (e, d) => g().simulieren(e, d),
     ausSpionage: m => g().ausSpionage(m),
@@ -191,6 +193,7 @@ function botErstellen(k) {
     api: apiProxyVon(k), berichte: k.berichte, kontoId: k.id
   });
   k.bot.onReport = zeilen => { for (const z of zeilen) log.aktion(z); };
+  require('./lib/honig').verbinden(k.bot,k.client);
   k.bot.ereignis=(art,text)=>meldungen.ereignis(k,art,text);
   k.bot.merkeBetrieb=()=>{
     const b=k.bot;
@@ -214,7 +217,13 @@ function zustandBehandeln(k, m, typ) {
       k.berichte.addNeu(sp.nachrichten);
       angriffsplan.migriere(sp, k.id);   /* alte Ziel-Koordinaten-Einträge → Planeten-Auswahl (einmalig, billig) */
     }
-    if (k.bot) k.bot.notfallTick();
+    if (k.bot) {
+      k.bot.lockPaket=k.client.jetzt();
+      if (sp && k.bot.state.honig) {
+        try {honigBuch.beobachten(k.bot);} catch {log.fehler('KI-Beobachtung: Daten konnten nicht erfasst werden.');}
+      }
+      k.bot.notfallTick();
+    }
     if (sp) k.flugbuch.erfasse(id, m.flotten);
     if (sp) chronik.erfasse(k,apiVon(k),m,sp,typ);
     if (sp && typ==='voll') farm.beobachten(k);
@@ -510,6 +519,21 @@ async function apiHandler(req, res, url) {
     if (!k0 || url.searchParams.get('konto')!==k0.id) return json(res,400,{fehler:'Konto wählen.'});
     const k=k0, gruppe=p.slice('/api/plus/'.length), bot=k.bot, sp=bot?._spieler();
     const basis={konto:k.id};
+    if (gruppe==='honig') {
+      if (!sp || !k.client.verbunden) return json(res,409,{fehler:'Kein aktueller Spielstand.'});
+      if (methode==='POST') {
+        const origin=`${req.socket.encrypted?'https':'http'}://${req.headers.host}`;
+        if (req.headers.origin!==origin || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''))
+          return json(res,403,{fehler:'Bitte direkt in der Bot-Oberfläche speichern.'});
+        const x=await leseBody(req);
+        if (konten[k.id]!==k || bot!==k.bot || x?.ich!==k.client.ich?.spielerId)
+          return json(res,409,{fehler:'Konto gewechselt.'});
+        if (x.url && tfDiscord.belegt(k,x.url)) return json(res,400,{fehler:'Der TF-Webhook ist für die Rangliste reserviert.'});
+        const fehler=honigBuch.einstellen(bot,x);
+        if (fehler) return json(res,400,{fehler});
+      }
+      return json(res,200,{...basis,ich:k.client.ich.spielerId,...honigBuch.status(bot)});
+    }
     if (gruppe==='technik') {
       if (methode==='POST') {
         const x=await leseBody(req);
