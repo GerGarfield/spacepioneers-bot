@@ -45,6 +45,24 @@ function daten(t,modus='lernen') {
   }
   return {b,sp,p,q,fl,feind,zeit,tick,sends,config,unterwegs};
 }
+test('Lockplatz zusätzlich zur Notfallreserve: 7/8 blockiert, 6/8 erlaubt nur den Lockflug',async t=>{
+  const {b,fl,feind,tick,sends}=daten(t,'tarnen');
+  const {reserve}=require('../lib/strategie');
+  b.config.flotteReserve=1;
+  b._freieFlottenplaetze=()=>8-b._eigeneFlotten().length;
+  for(let i=0;i<7;i++) fl.push({id:'flug'+i,besitzer:'sp_a',zweck:'transport'});
+  fl.push(feind(1,10000));
+  await tick(0);
+  await tick(500);
+  assert.equal(sends.length,0);
+  assert.equal(b.state.honig.buch.filter(e=>e.text.includes('Lockflug blockiert')).length,1);
+  fl.shift();
+  for(const art of ['Kampf','Transport','Recycling']) assert.equal(reserve(b,art),2);
+  await tick(1000);
+  assert.equal(sends.length,1);
+  assert.equal(sends[0].d.modus,'transport');
+  assert.equal(reserve(b,'Transport'),1);
+});
 test('Lernen: mehrere Kontrollscans je Angriff deduplizieren, Konto und Mensch ausschließen',async t=>{
   const {b,fl,feind,tick,sends,zeit}=daten(t);
   for (let i=0;i<3;i++) {
@@ -95,6 +113,16 @@ test('Lockflug: modusabhängige Jet-Stream-Formeln berechnen einen leeren Transp
   const faktoren={transport:0.3,stationieren:0.5};
   ctx.jetStreamFlugzeit=(zeit,modus)=>zeit*faktoren[modus];
   ctx.jetStreamTritium=(kosten,modus)=>Math.ceil(kosten*faktoren[modus]);
+  ctx.jetStreamAktiv=(_,modus)=>Object.hasOwn(faktoren,modus);
+  ctx.berechneFlugzeitMitProzent=(_,speed,tempo,opt)=>opt.istRecyclen?330:400;
+  ctx.flottenTritiumVerbrauch=()=>1000;
+  const flotte={grosser_frachter:10};
+  const angriff=api.flugzeit(flotte,5,100,true);
+  const hilfe=api.flugzeit(flotte,5,100,false,'stationieren');
+  const bergung=api.flugzeit({recycler:1},5,100,true,'recyclen');
+  assert.deepEqual([angriff.flugzeit,angriff.tritium],[400,2000]);
+  assert.deepEqual([hilfe.flugzeit,hilfe.tritium],[200,500]);
+  assert.deepEqual([bergung.flugzeit,bergung.tritium],[330,2000]);
   const {b,fl,tick,sends,feind}=daten(t,'tarnen');
   b.api.transportKosten=api.transportKosten.bind({flugzeit:()=>({flugzeit:400,tritium:2000})});
   fl.push(feind(1,10000));

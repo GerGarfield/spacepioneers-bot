@@ -546,6 +546,39 @@ test('keine Sonden bei fehlenden Mitteln, Forschung, Werft oder laufendem Auftra
   }
 });
 
+test('Flottenplätze: Verleih-Rückflug und Spionage belegen keinen normalen Platz',()=>{
+  const s=szene();
+  s.sp.forschung.navigationstechnik=8;
+  for(const zweck of ['verleih-rueckflug','recyclen','recyclen','transport','recyclen','transport','recyclen-rueckflug','spionage'])
+    s.flotten.push({besitzer:'ich',zweck});
+  assert.equal(s.bot._freieFlottenplaetze(s.sp),2);
+  s.flotten.push({besitzer:'ich',zweck:'transport'});
+  assert.equal(s.bot._freieFlottenplaetze(s.sp),1);
+});
+
+test('KI: geänderte Flugzeit oder Kosten nach dem Planetenwechsel verhindern den Angriff',async t=>{
+  for (const feld of ['flugzeit','tritium']) {
+    const s=szene();
+    await s.lauf();
+    s.bericht();
+    let geprueft=false;
+    const original=g.flugzeit;
+    const wechsel=t.mock.method(s.bot,'_planetWechseln',async ()=>{
+      g.flugzeit=(...args)=>{
+        geprueft=true;
+        const f=original(...args);
+        f[feld]++;
+        return f;
+      };
+      return true;
+    });
+    try { await s.lauf(); }
+    finally { g.flugzeit=original; wechsel.mock.restore(); }
+    assert.ok(geprueft);
+    assert.deepEqual(s.befehle.map(x=>x.typ),['spionage']);
+  }
+});
+
 test('KI: genau ein Scan, nach Neustart nur mit zugehörigem Bericht und echtem Simulator angreifen', async () => {
   const s = szene();
   await s.lauf();

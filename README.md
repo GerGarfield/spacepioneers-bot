@@ -271,6 +271,10 @@ Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung 
 
 ### KI-Locksystem
 
+Bei einsatzbereiter Lockflotte halten automatische Routineflüge zusätzlich zur Notfallreserve einen Platz für den Leertransport frei. Fehlt im Startfenster ein Platz, zeigt das Lockbuch die freien und reservierten Plätze. Bereits gestartete Flüge werden dafür nicht zurückgerufen.
+
+Jetstream gilt bei eigenen Transporten und Stationierungen gemäß den geladenen Spielformeln. KI-Angriffe erhalten keinen Jetstream-Bonus. Der Bot prüft vor dem Angriff Flugzeit und Tritium erneut und plant Recycler mit ihrer eigenen Startphase.
+
 **Defender → KI-Locksystem** (`/#honig`) ist pro Konto zunächst aus. Die Auswahl beschränkt sich auf eigene Planeten. „Fest“ nutzt den ersten markierten Planeten, „Größte Flotte“ den stärksten freigegebenen Standort, „Hybrid“ verlangt zusätzlich den Mindestanteil am gesamten Flottenwert inklusive fliegender Schiffe. Der Mindestanteil gilt auch bei fester Wahl.
 
 1. **Beobachten & simulieren:** Keine Spielbefehle durch das Locksystem. Erfasst KI-Sonden und Angriffe auf allen ausgewählten Planeten und ergänzt eindeutig zugeordnete Überwachungsmeldungen aus den letzten 24 Stunden. Lernt pro KI und Planet den typischen Sondenabstand und die Zeit zwischen letztem Scan und Einschlag. Bei Spionage und ausreichend Zeit erscheint ein rechnerischer Leertransport im Protokoll. Die sonstigen Bot-Funktionen laufen weiter.
