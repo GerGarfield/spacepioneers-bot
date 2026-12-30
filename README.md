@@ -334,7 +334,8 @@ Der Versandtermin übersteht Neustarts. Die Adresse bleibt lokal in `daten/<Kont
 ## Wichtige Hinweise
 
 - Der Bot ist eine **zweite Sitzung** — die Browser-Anmeldung kann dadurch abgemeldet werden (einfach neu anmelden).
-- Raid-Ziele: Bot-Start erfordert manuelles Starten jedes Raids (keine Auto-Schleichschleifen auf Spieler).
+- Raids sind einmalige Aufträge. Manuell oder zum eingetragenen Termin starten. Nach dem letzten bestätigten Start verschwindet der Auftrag aus der Liste und der Startplanet ist wieder für das Locksystem frei. Bereits fliegende Schiffe bleiben im Flugbuch sichtbar. Keine automatische Wiederholung, auch nicht nach einem Neustart. Bei fehlender Bestätigung zuerst das Flugbuch prüfen.
+- Die Spielverbindung gilt erst mit aktuellem vollständigem Spielstand als bereit. Nach 45 Sekunden ohne Spieldaten wird sie neu aufgebaut. Alte Verbindungen dürfen keine Daten mehr überschreiben. Bei ungültiger Sitzung ist eine erneute Anmeldung erforderlich.
 
 ## Dateien
 

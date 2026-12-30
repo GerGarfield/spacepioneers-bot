@@ -420,7 +420,7 @@ $('#btn-raid-aus-sim').addEventListener('click', () => {
         <label>Wochentag<select id="raid-zp-tag">${RAID_TAGE.map(([k, n]) => `<option value="${k}"${k === heute ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Uhrzeit<input type="time" id="raid-zp-uhr" value="18:00"></label>
       </div>
-      <label class="check-zeile"><input type="checkbox" id="raid-zp-wieder"> Wöchentlich wiederholen</label>
+      <p class="hinweis">Einmaliger Raid. Nach dem letzten bestätigten Start wird der Planet wieder freigegeben.</p>
     </fieldset>
     <div class="steuerleiste" style="margin-top:12px">
       <button class="knopf knopf-violett" id="btn-raid-speichern">💾 Speichern</button>
@@ -461,7 +461,7 @@ $('#btn-raid-aus-sim').addEventListener('click', () => {
           aktiv: $('#raid-zp-aktiv').checked,
           wochentag: $('#raid-zp-tag').value,
           uhrzeit: $('#raid-zp-uhr').value || '18:00',
-          wiederholen: $('#raid-zp-wieder').checked ? 'woechentlich' : 'einmal'
+          wiederholen: 'einmal'
         }
       }) });
       melde('💾 Raid gespeichert — auf ☄ Raids zum Planen/Starten');
@@ -497,8 +497,10 @@ function raidPhaseZeile(r) {
 }
 async function ladeRaids() {
   try {
+    const konto=aktivesKontoId;
     const j = await api('/api/raid');
-    const raids = (j.raids || []).slice().reverse();
+    if (konto!==aktivesKontoId) return;
+    const raids = (j.raids || []).filter(r=>r.status!=='fertig').reverse();
     $('#raid-liste').innerHTML = raids.length ? raids.map(r => {
       const p = r.planUebersicht || {};
       const z = r.zeitplan || {};
@@ -525,18 +527,17 @@ async function ladeRaids() {
         ${r.status === 'aktiv' && p.recyclerAnkunft ? `<div class="raid-zeit">Recycler-Ankunft ${fmtZeit(p.recyclerAnkunft)} · Angriff ${fmtZeit(p.angriffAnkunft)}</div>` : ''}
         ${phZeile}
         ${r.hinweis && !phZeile ? `<div class="bau-info">⚠ ${esc(r.hinweis)}</div>` : ''}
-        <fieldset class="raid-zp-feld">
-          <legend>⏰ Zeitplan</legend>
+        <fieldset class="raid-zp-feld" ${r.status==='aktiv'?'hidden disabled':''}>
+          <legend>⏰ Einmaliger Zeitplan</legend>
           <div class="raid-zp-zeilen">
             <label class="check-zeile"><input type="checkbox" data-zp="aktiv" ${z.aktiv ? 'checked' : ''}> Auto-Start</label>
             <label>Tag<select data-zp="wochentag">${RAID_TAG_UI.map(([k, n]) => `<option value="${k}"${k === z.wochentag ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
             <label>Uhrzeit<input type="time" data-zp="uhrzeit" value="${esc(z.uhrzeit || '18:00')}"></label>
-            <label class="check-zeile"><input type="checkbox" data-zp="wieder" ${z.wiederholen === 'woechentlich' ? 'checked' : ''}> Wöchentlich</label>
           </div>
           ${ztpZeile}
         </fieldset>
         <div class="steuerleiste" style="margin:8px 0 0">
-          <button class="knopf knopf-gruen" data-zp-speichern="${esc(r.id)}">💾 Zeitplan übernehmen</button>
+          ${r.status!=='aktiv'?`<button class="knopf knopf-gruen" data-zp-speichern="${esc(r.id)}">💾 Zeitplan übernehmen</button>`:''}
           ${r.status === 'aktiv' ? `<button class="knopf" data-stopp="${esc(r.id)}" title="Weitere Phasen abbrechen; gesendete Schiffe fliegen weiter">⏹ Stoppen</button>` : ''}
           ${r.status !== 'aktiv' ? `<button class="knopf" data-start="${esc(r.id)}">▶ Sofort starten</button>` : ''}
           ${r.status !== 'aktiv' ? `<button class="knopf knopf-rot" data-loesche="${esc(r.id)}">🗑</button>` : ''}
@@ -555,7 +556,7 @@ async function ladeRaids() {
             aktiv: !!wert('aktiv'),
             wochentag: wert('wochentag') || 'mo',
             uhrzeit: wert('uhrzeit') || '18:00',
-            wiederholen: wert('wieder') ? 'woechentlich' : 'einmal'
+            wiederholen: 'einmal'
           }
         }) });
         melde('⏰ Zeitplan übernommen');

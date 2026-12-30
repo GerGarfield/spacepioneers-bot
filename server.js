@@ -1148,7 +1148,7 @@ async function apiHandler(req, res, url) {
   /* --- Raids (je Konto) --- */
   if (p === '/api/raid' && methode === 'GET' && k0) {
     const raids = raid.lade()
-      .filter(r => (r.konto || null) === k0.id)
+      .filter(r => (r.konto || null) === k0.id && r.status!=='fertig')
       .map(r => {
         /* Zeitplan-Info: nächster Start + ob der Raid ins aktuelle Fenster passt */
         let zeitplanInfo = { passt: null };
@@ -1175,6 +1175,7 @@ async function apiHandler(req, res, url) {
   const raidMatch = p.match(/^\/api\/raid\/([\w]+)\/?(.*)$/);
   if (raidMatch) {
     const id = raidMatch[1], sub = raidMatch[2];
+    if (!k0 || raid.hole(id)?.konto!==k0.id) return json(res,404,{fehler:'Raid nicht gefunden'});
     if (sub === 'starten' && methode === 'POST' && k0) {
       try { return json(res, 200, { ok: true, raid: raid.starte(id, apiVon(k0)) }); }
       catch (e) { return json(res, 400, { fehler: e.message }); }

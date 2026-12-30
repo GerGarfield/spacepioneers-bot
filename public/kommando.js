@@ -122,6 +122,7 @@
     const c = s.config || {}, bot = s.bot || {}, aus = !s.verbunden || !s.bot || bot.gestoppt;
     $('#btn-bot-start').style.display = aus ? '' : 'none';
     $('#btn-bot-stop').style.display = aus ? 'none' : '';
+    if (seite==='raids' && Number($('#nav-raids').textContent)!==(s.raidAktiv || 0)) ladeRaids();
     $('#nav-raids').textContent = s.raidAktiv || '';
     $$('[data-licht]').forEach(el => {
       const an = !!c[el.dataset.licht];
