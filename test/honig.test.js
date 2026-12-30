@@ -84,6 +84,25 @@ test('Überwachungsmeldung ergänzt verpasste Sonden und bestätigt bereits gez�
   assert.equal(buch.status(b).profile[0].sonden,2);
   assert.equal(b.state.honig.fluege.at(-1).scan,zeit+5100);
 });
+test('Lockflug: modusabhängige Jet-Stream-Formeln berechnen einen leeren Transport',async t=>{
+  const {EventEmitter}=require('node:events');
+  t.mock.method(require('node:https'),'get',()=>{
+    const req=new EventEmitter();
+    queueMicrotask(()=>req.emit('error',Error('offline')));
+    return req;
+  });
+  const {ctx,api}=await require('../lib/game-data').init();
+  const faktoren={transport:0.3,stationieren:0.5};
+  ctx.jetStreamFlugzeit=(zeit,modus)=>zeit*faktoren[modus];
+  ctx.jetStreamTritium=(kosten,modus)=>Math.ceil(kosten*faktoren[modus]);
+  const {b,fl,tick,sends,feind}=daten(t,'tarnen');
+  b.api.transportKosten=api.transportKosten.bind({flugzeit:()=>({flugzeit:400,tritium:2000})});
+  fl.push(feind(1,10000));
+  await tick(0);
+  assert.equal(sends[0].d.modus,'transport');
+  assert.equal(b.state.honig.flug.dauer,120000);
+  assert.equal(b.state.honig.buch.at(-1).kosten,600);
+});
 test('Leertransport, zusammenhängende Sonden, eindeutiger Rückruf genau einmal nach Neustart',async t=>{
   const {b,fl,tick,sends,feind,unterwegs}=daten(t,'tarnen');
   fl.push(feind(1,10000));await tick(0);
