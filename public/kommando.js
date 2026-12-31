@@ -25,7 +25,7 @@
     Aufbau:[['mission','Missionsplaner'],['kolonien','Kolonie-Manager'],['prognose','Imperiumsplaner']],
     Wirtschaft:[['minister','Wirtschaftsminister']],
     Flotten:[['einsatz','Verteilung & Ausgleich']],
-    Farming:[['farm','Farm-Manager'],['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 10']],
+    Farming:[['farm','Farm-Manager'],['routen','Farmrouten & Grenzen'],['bergung','Recycler-Manager'],['tf-discord','Discord · TF Top 20']],
     Defender:[['honig','KI-Locksystem'],['wache','Verstärkung & Wertschutz']],
     Verwaltung:[['meldungen','Benachrichtigungen'],['funk','Discord-Kommando'],['technik','System & Wiederherstellung'],['ansicht','Ansicht & App']]
   };

@@ -8,7 +8,7 @@
   const info={
     pilot:`Das Standardprofil passt sich an Flotte, Tritium, Missionsbedarf und Bedrohungen an. Der Wochenplan hat Vorrang. Bestehende Freigaben bleiben erforderlich. Freundesliste: eine ID, ein Name oder @Allianz je Zeile. Verbandsflug nur bei freiem Platz und zwei passenden Startplaneten. ${link('live','Live-Kommandocenter')} · ${link('routen','Lernfunktion')}`,
     minister:`Nur markierte Planeten und Zielstufen. Baupläne haben Vorrang. Auto-Bau und bei Bedarf Auto-Kraftwerke einschalten. Versorgung und Überschussabfuhr nutzen die aktiven Transportquellen und Reserven. ${link('@transport','Transport')} · ${link('mission','Missionen')}`,
-    funk:`Für Meldungen den allgemeinen Webhook konfigurieren und Discord unter ${link('meldungen','Benachrichtigungen')} einschalten. Der Kanal für TF Top 10 bleibt separat. Für Befehle Bot-Token und IDs am Server setzen (siehe README).`,
+    funk:`Für Meldungen den allgemeinen Webhook konfigurieren und Discord unter ${link('meldungen','Benachrichtigungen')} einschalten. Der Kanal für TF Top 20 bleibt separat. Für Befehle Bot-Token und IDs am Server setzen (siehe README).`,
     farm:`Nur einzeln freigegebene Inaktive im KI- oder Spielermodus. Der Manager vergleicht erreichbare Starts nach geschätztem Ertrag pro Flugzeit. Jeder Angriff verlangt neue Spionage und Simulation. Die Prognose ist keine Freigabe. ${link('scanner','Galaxie')} · ${link('@angriff','Auto-Fight & Mindestmenge')} · ${link('routen','Farmrouten & Grenzen')} · ${link('@recycling','Bergung')}`,
     routen:`Nur automatische Angriffe. Sperren haben Vorrang. Einträge durch Komma oder Zeilenumbruch trennen. @ID verwendet die gemeldete Allianz. Die Positivliste erweitert keine Zielfreigabe. Wellen warten auf den Einschlag, die Scanpause und einen neuen Bericht mit eigener Simulation. ${link('@angriff','Auto-Fight & Inaktive')}`,
     einsatz:`Stationierungen bleiben am Ziel. Die Verteilung deckt bestehende Sollbestände aus freigegebenen Überschüssen. Der Ausgleich nutzt freie Frachter und lässt fest konfigurierte Lieferquellen und das Ausbauziel in Ruhe. ${link('flottenstrategie','Wunschflotte bearbeiten')}`,
@@ -392,7 +392,7 @@
     if (!j.demo) timer=setTimeout(refresh,2000);
   }
   function discord(j) {
-    box.innerHTML=panel('Trümmerfelder · alle vier Stunden',`<p>Dieser Webhook erhält ausschließlich eine Rangliste nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in eigenen Systemen bleiben verborgen.</p>
+    box.innerHTML=panel('Top 20 Trümmerfelder · alle vier Stunden',`<p>Dieser Webhook erhält ausschließlich eine Rangliste nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in eigenen Systemen bleiben verborgen.</p>
       <form id="tf-hook" autocomplete="off"><div class="plus-felder">
       <label>Discord-Webhook für den Zielkanal<input type="password" autocomplete="new-password" name="url" placeholder="${j.eingerichtet?'Gespeichert · leer lassen zum Behalten':'https://discord.com/api/webhooks/…'}"></label>
       <label><input type="checkbox" name="aktiv" ${j.aktiv?'checked':''}> Automatisch alle 4 Stunden posten</label></div>

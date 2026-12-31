@@ -657,7 +657,7 @@ async function recyclingForm(f) {
     Object.assign(f.querySelector(`[data-k="${k}"]`),{min,max,required:true});
   const gruppe=(key,text)=>f.querySelector(`[data-k="${key}"]`).parentElement
     .insertAdjacentHTML('beforebegin',`<div class="kampf-gruppe">${text}</div>`);
-  gruppe('autoRecyceln','<b>Freie Trümmerfelder</b> Die Automatik vergleicht Recycler, Megarecycler und gemischte Flotten. <button type="button" class="textlink" data-zu="bergung">Recycler-Manager</button> · <button type="button" class="textlink" data-zu="tf-discord">Discord · TF Top 10</button>');
+  gruppe('autoRecyceln','<b>Freie Trümmerfelder</b> Die Automatik vergleicht Recycler, Megarecycler und gemischte Flotten. <button type="button" class="textlink" data-zu="bergung">Recycler-Manager</button> · <button type="button" class="textlink" data-zu="tf-discord">Discord · TF Top 20</button>');
   gruppe('recyclerAnzahl','<b>Gemeinsame Grenzen</b> Gelten auch für Kampf-Recycling. Das globale Fluglimit hat Vorrang.');
   gruppe('strategie.recycling','<b>Kampf-Recycling</b> Separater Schalter für geplante Ankünfte nach eigenen Bot-Angriffen. Startorte laut Angriffsplan.');
   $('#config-zusatz').innerHTML='<div id="tf-plan">Lade Trümmerfelder …</div>';

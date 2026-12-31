@@ -645,7 +645,12 @@ async function apiHandler(req, res, url) {
     }
     if (gruppe==='tf-discord') {
       if (methode==='POST') {
-        const fehler=tfDiscord.einstellen(k,await leseBody(req));
+        const body=await leseBody(req);
+        if (body?.aktion==='senden') {
+          const ok=await tfDiscord.tick(k,apiVon(k),Date.now(),Object.values(konten),true);
+          return json(res,ok?200:409,{...basis,...tfDiscord.offen(k),ok:!!ok});
+        }
+        const fehler=tfDiscord.einstellen(k,body);
         if (fehler) return json(res,400,{fehler});
       }
       return json(res,200,{...basis,...tfDiscord.offen(k)});

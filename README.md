@@ -68,7 +68,7 @@ Die Strategie gilt für das gewählte Konto. Standardmäßig ist das Profil **St
 | **Aufbau** | Gebäude & Bauplan, Forschung, Raumschiffwerft, Warteschlange, Minen & Energie, Kolonisation, Missionsplaner, Kolonie-Manager und Imperiumsplaner. |
 | **Wirtschaft** | Ausbau & Kolonieziele, Rohstofftransport inklusive Liefermodus, Handelsposten mit Kursen, Wirtschaftsminister. |
 | **Flotten** | Aktuelle Flüge, Flugbuch, Schiffe & Sonden, Wunschflotte & Plätze, Verteilung & Ausgleich. |
-| **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator, Farmrouten & Grenzen, Recycler-Manager und [Discord · TF Top 10](#discord-rangliste). |
+| **Farming** | Angriffsplan, Auto-Fight & Spionage, [Recycler & Trümmerfelder](#trümmerfelder-automatisch-sammeln), Zielauswertung, Raids, Kampfsimulator, Farmrouten & Grenzen, Recycler-Manager und [Discord · TF Top 20](#discord-rangliste). |
 | **Defender** | Bedrohungen, Saveflüge mit Notfallstrategie, [KI-Locksystem](#ki-locksystem), KI-Abfangsystem mit Zweitflug, Verteidigung, Verstärkung & Wertschutz. |
 | **Zeitplanung** | Flugzeiten & Nachtruhe sowie Profile & Wochenplan. |
 | **Auswertung** | Berichte, KI & Abfanghistorie und Live-Protokoll. |
@@ -97,7 +97,7 @@ Das Kommandocenter aktualisiert alle fünf Sekunden Planeten, gemeldete Flugbewe
 
 ### Discord-Kommando
 
-Für allgemeine Meldungen `NEBULA_DISCORD_KONTO_1` setzen und **Benachrichtigungen → Discord** einschalten. **Discord-Kommando** bietet farbige Berichte um 08:00 und 22:00 Uhr (Serverzeit) und Schwellwerte für Großbeute und neu erkannte große Trümmerfelder. Bestehende Felder beim Start bilden die Vergleichsbasis. Der separate Top-10-Webhook bleibt ausschließlich der Rangliste vorbehalten.
+Für allgemeine Meldungen `NEBULA_DISCORD_KONTO_1` setzen und **Benachrichtigungen → Discord** einschalten. **Discord-Kommando** bietet farbige Berichte um 08:00 und 22:00 Uhr (Serverzeit) und Schwellwerte für Großbeute und neu erkannte große Trümmerfelder. Bestehende Felder beim Start bilden die Vergleichsbasis. Der separate Top-20-Webhook bleibt ausschließlich der Rangliste vorbehalten.
 
 Für Slash-Befehle eine eigene Discord-Anwendung mit Bot je Konto anlegen und mit `bot` und `applications.commands` einladen. Die Anwendung benötigt keine privilegierten Gateway-Intents. Folgende Umgebungsvariablen am Bot-Server setzen und die EXE neu starten; für weitere Konten den Suffix anpassen:
 
@@ -271,6 +271,8 @@ Im **Recycler-Manager** sind mehrere Starts pro Lauf und die gemeinsame Bergung 
 
 ### KI-Locksystem
 
+Im **Tarnmodus** darf der KI-Planer zwischen Lockflügen von einem freigegebenen Lockplaneten aus spionieren und nach passendem Bericht und erfolgreicher Simulation angreifen. Bei eingehender Spionage, Angriffen, laufenden Lockflügen oder einem manuellen Raid am Startplanet wartet er. Lokal blockierte Sonden lösen keine Scanpause aus. Im Modus **Falle** bleibt die Flotte reserviert.
+
 Bei einsatzbereiter Lockflotte halten automatische Routineflüge zusätzlich zur Notfallreserve einen Platz für den Leertransport frei. Fehlt im Startfenster ein Platz, zeigt das Lockbuch die freien und reservierten Plätze. Bereits gestartete Flüge werden dafür nicht zurückgerufen.
 
 Jetstream gilt bei eigenen Transporten und Stationierungen gemäß den geladenen Spielformeln. KI-Angriffe erhalten keinen Jetstream-Bonus. Der Bot prüft vor dem Angriff Flugzeit und Tritium erneut und plant Recycler mit ihrer eigenen Startphase.
@@ -290,8 +292,8 @@ Jetstream gilt bei eigenen Transporten und Stationierungen gemäß den geladenen
 ### Discord-Rangliste
 
 1. In Discord im gewünschten Kanal unter **Integrationen → Webhooks** einen eigenen Webhook erstellen und dessen URL kopieren.
-2. Unter **Farming → Discord · TF Top 10** beim gewünschten Konto die URL eintragen, automatisches Posten einschalten und speichern.
-3. **Um 00:00, 04:00, 08:00, 12:00, 16:00 und 20:00 Uhr (Serverzeit)** erscheint eine Nachricht mit höchstens zehn aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Der Versand beginnt zum nächsten festen Termin. Verpasste Termine oder Termine ohne aktuelle Daten entfallen.
+2. Unter **Farming → Discord · TF Top 20** beim gewünschten Konto die URL eintragen, automatisches Posten einschalten und speichern.
+3. **Um 00:00, 04:00, 08:00, 12:00, 16:00 und 20:00 Uhr (Serverzeit)** erscheint eine Nachricht mit höchstens 20 aktuellen Trümmerfeldern, absteigend nach Metall + Kristall, unabhängig von den Fluggrenzen. Positionen in bekannten eigenen Systemen bleiben verborgen. Der Versand beginnt zum nächsten festen Termin. Verpasste Termine oder Termine ohne aktuelle Daten entfallen.
 
 15 Sekunden vor dem Termin ruft der Bot über eine kurzzeitige, nur lesende Spielverbindung frische Trümmerfelder ab. Bei einem Fehler oder Neustart versucht er es direkt zum Termin erneut. Er nutzt den neuesten Stand aus Abruf und laufender Verbindung, nur wenn er weniger als fünf Minuten alt ist. Im Versandstatus steht der Datenstand des letzten zugestellten Reports.
 

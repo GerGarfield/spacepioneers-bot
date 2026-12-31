@@ -69,7 +69,7 @@ test('Inaktive: nur manuell mit gespeichertem Link, keine fremden Konten, Urlaub
   assert.equal(hook.status(k).eingerichtet,false);
   assert.equal(sent.length,1);
 });
-test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart und keine Doppelzustellung',async t=>{
+test('Discord: nur zwanzig größte Felder, Privatsphäre, vier Stunden, Neustart und keine Doppelzustellung',async t=>{
   const {k,z,g,client}=daten(t), sent=netz(t);
   const url='https://discord.com/api/webhooks/123456789012345678/'+'x'.repeat(60);
   const jetzt=new Date(2026,11,28,0).getTime(), vier=4*3600000;
@@ -78,7 +78,7 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   assert.equal(discord.einstellen(k,{aktiv:true,url},jetzt-47*60000),undefined);
   assert.equal(discord.offen(k).naechster,jetzt);
   assert.ok(!JSON.stringify(discord.offen(k)).includes('xxxx'));
-  for (let i=1;i<=15;i++) z.universum.truemmerfelder[`sys_${i}_1:1`]={metall:(16-i)*1000,kristall:10};
+  for (let i=1;i<=25;i++) z.universum.truemmerfelder[`sys_${i}_1:1`]={metall:(26-i)*1000,kristall:10};
   client.tfStand=jetzt-1;
   await discord.tick(k,g,client.tfStand);
   assert.equal(sent.length,0);
@@ -86,9 +86,9 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   await Promise.all([discord.tick(k,g,client.tfStand),discord.tick(k,g,client.tfStand)]);
   assert.equal(sent.length,1);
   const text=sent[0].daten.content;
-  assert.equal(text.split('\n').length,11);
-  assert.match(text.split('\n')[1],/15\.010/);
-  assert.ok(!text.includes(a) && !text.includes(b) && !text.includes('sys_11_1'));
+  assert.equal(text.split('\n').length,21);
+  assert.match(text.split('\n')[1],/25\.010/);
+  assert.ok(!text.includes(a) && !text.includes(b) && !text.includes('sys_21_1'));
   assert.deepEqual(sent[0].daten.allowed_mentions.parse,[]);
   delete k.tfDiscord;
   discord.einstellen(k,{aktiv:true,url:''},jetzt+2000);
@@ -103,6 +103,9 @@ test('Discord: nur zehn größte Felder, Privatsphäre, vier Stunden, Neustart u
   discord.einstellen(k,{aktiv:true,url:''},client.tfStand+1);
   await discord.tick(k,g,client.tfStand+1);
   assert.equal(sent.length,2);
+  assert.equal(discord.offen(k).naechster,jetzt+2*vier);
+  assert.ok(await discord.tick(k,g,client.tfStand+2000,[k],true));
+  assert.equal(sent.length,3);
   assert.equal(discord.offen(k).naechster,jetzt+2*vier);
   discord.einstellen(k,{aktiv:false,url:'',loeschen:true});
   assert.equal(discord.offen(k).eingerichtet,false);

@@ -546,6 +546,28 @@ test('keine Sonden bei fehlenden Mitteln, Forschung, Werft oder laufendem Auftra
   }
 });
 
+test('Tarnmodus: KI-Scan und simulierter Angriff nur zwischen Lockflügen, keine falsche Scanpause',async()=>{
+  const s=szene(), b=s.bot, pk=s.sp.aktiverPlanet;
+  b.config.savefluege=true;
+  b.state.honig={ich:'ich',config:{...require('../lib/honig-plan').standard,modus:'tarnen',planeten:[pk],anteil:1}};
+  require('../lib/honig').verbinden(b,b.client);
+  b.lockPaket=b.client.jetzt();
+  s.flotten.push({besitzer:'ki:ki_1',zweck:'spionage',zielPlanetKey:pk,id:'an',abflug:b.lockPaket,ankunft:b.lockPaket+20000});
+  await s.lauf();
+  assert.deepEqual(b.state.gespaht,{});
+  assert.equal(s.befehle.length,0);
+  s.flotten.pop();
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(x=>x.typ),['spionage']);
+  s.bericht();
+  b.lockPaket=b.client.jetzt();
+  b.state.honig.flug={pk};
+  await s.lauf();
+  assert.equal(s.befehle.length,1);
+  delete b.state.honig.flug;
+  await s.lauf();
+  assert.deepEqual(s.befehle.map(x=>x.typ),['spionage','angriff']);
+});
 test('Flottenplätze: Verleih-Rückflug und Spionage belegen keinen normalen Platz',()=>{
   const s=szene();
   s.sp.forschung.navigationstechnik=8;
