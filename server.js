@@ -812,6 +812,8 @@ async function apiHandler(req, res, url) {
       bot: k.bot ? { gestoppt: k.bot.gestoppt, pausiert: k.bot.pausiert, laeuft: k.bot.laeuft, letzterLauf: k.bot.state.letzterLauf, nachtflug: k.bot.state.nachtflug } : null,
       raidAktiv: raid.lade().filter(r => r.status === 'aktiv' && (r.konto || null) === k.id).length,
       kampfModus: k.bot?._kampfModus() || null,
+      kiOperation:k.bot && {plan:k.bot.state.kiKalkulation,bilanz:k.bot.state.kiBilanz,
+        abschlag:require('./lib/ki-operation').abschlag(k.bot),aktiv:k.bot.state.kiFluege?.length||0},
       scanZiel: k.bot?.state.kiMission?.key || null,
       sondenStatus: k.config.autoSonden ? k.bot?.sondenStatus : null,
       transportStatus: k.config.transport?.aktiv ? k.bot?.transportStatus : null,
@@ -1535,6 +1537,8 @@ async function apiHandler(req, res, url) {
       if (methode === 'GET') return json(res, 200, configOffen(k0));
       const b = await leseBody(req);
       const kampfFehler = kampfConfig.pruefe(b, apiVon(k0).angriffsTypen());
+      if ((b.kiFrachtMin ?? k0.config.kiFrachtMin)>(b.kiFrachtMax ?? k0.config.kiFrachtMax))
+        return json(res,400,{fehler:'Frachterminimum liegt über dem Maximum.'});
       if (['tf','autoRecyceln','recyclerAnzahl','recyclerMaxMinuten'].some(key=>Object.hasOwn(b,key)) &&
           (url.searchParams.get('konto')!==k0.id || !recycling.gueltig({...k0.config,...b},
             k0.client.zustand?.spieler?.[k0.client.ich?.spielerId]?.planeten)))

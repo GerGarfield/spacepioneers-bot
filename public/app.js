@@ -215,6 +215,12 @@ async function ladeStatus() {
     $('#spieler-info').textContent = s.spielerName ? s.spielerName + (s.punkte != null ? '\n' + fmt(s.punkte) + ' Punkte' : '') : 'Nicht verbunden';
     $('#bot-status').textContent = b.gestoppt ? 'Bot gestoppt' : (b.pausiert ? 'Bot pausiert' : 'Bot aktiv · letzter Lauf ' + (b.letzterLauf ? new Date(b.letzterLauf).toLocaleTimeString('de-DE') : '—'));
     $('#btn-bot-weiter').style.display = b.pausiert ? '' : 'none';
+    const op=$('#ki-bilanz');
+    if (op && s.aktivesKonto===aktivesKontoId && s.kiOperation) {
+      const {plan,bilanz,abschlag,aktiv}=s.kiOperation;
+      op.textContent=[`Laufend: ${aktiv} · Effektiver TF-Abschlag: ${abschlag} %`,...[plan,bilanz].filter(Boolean)
+        .map(x=>new Date(x.zeit).toLocaleString('de-DE')+' · '+x.text)].join(' | ');
+    }
     $('#btn-bot-pause').style.display = b.pausiert || b.gestoppt ? 'none' : '';
     /* aktives Konto aus der Server-Antwort nachziehen (nur wenn wir keins gesetzt haben) */
     if (!aktivesKontoId && s.aktivesKonto) { aktivesKontoId = s.aktivesKonto; }
@@ -478,7 +484,7 @@ const CONFIG_SECTIONS = [
     ['tf.parallel','Max. gleichzeitige Sammelflüge','number'],
     ['tf.pause','Zielpause nach Ankunft (Min.)','number'],
     ['recyclerAnzahl', 'Max. Recycler pro Flug', 'number'],
-    ['recyclerMaxMinuten', 'Max. Hinflug (1–150 Min.)', 'number'],
+    ['recyclerMaxMinuten', 'Max. Hinflug (1–360 Min.)', 'number'],
     ['strategie.recycling','Recycler zu bestätigten Bot-Angriffen schicken','bool'],
     ['strategie.nachlauf','Ankunft nach Einschlag (3–600 Sekunden)','number']
   ] },
@@ -614,7 +620,7 @@ function zeigeKampfFormular(f) {
     feld('strategie.farmer','Ziele nach Ertrag und geschätzter Lagerfüllung priorisieren') +
     '<div class="kampf-gruppe" id="spieler-ziele" hidden></div>' +
     zahlen('kiAbPunkte', 'flotteReserve') +
-    zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 150 Min.)', 1, 9000]) +
+    zahl('maxFlugzeitSekunden', ['Max. Hinflug (Sek., bis 360 Min.)', 1, 21600]) +
     gruppe('Inaktive Spieler (i)','Zusätzlich im KI- und Spielermodus. Nur bei bestätigter Inaktivität und frischem Bericht. Metall + Kristall + Tritium vor Ort; Gewinn- und Simulationsgrenzen gelten zusätzlich.') +
     zahl('inaktivMinimum',['Mindestbestand an Rohstoffen',1,1e12]) +
     '<div class="kampf-gruppe" id="inaktive-ziele"></div>' +
@@ -624,6 +630,16 @@ function zeigeKampfFormular(f) {
     zahlen('kiBerichtMin', 'kiScanMin', 'kiPuffer') +
     gruppe('KI & Spieler · Kampfentscheidung', 'Alle Grenzen müssen erfüllt sein. RS = Ressourcen. Der Nettogewinn berücksichtigt Verluste und Flugkosten.') +
     zahlen('kiSieg', 'kiLaeufe', 'kiNetto', 'kiVerlust', 'kiTritium', 'kiReserve', 'kiAnzahl', 'kiParallel') +
+    gruppe('KI · Frachter & Trümmerfeld-Angriffe','Nur KI-Ziele. Der Testmodus startet nur Aufklärung. Die Flotte wird inklusive Frachtern simuliert. Flugfenster und Reserven bleiben bindend.') +
+    feld('kiOperation','Frachter mitführen und Gesamtbilanz prüfen') +
+    feld('kiProMinute','Gewinn pro Flugminute bevorzugen') +
+    feld('kiNachschub','Fehlende mittlere Frachter anfordern (nur mit freigegebener Verlegung oder Nachbau)') +
+    zahlen('kiFrachtMin','kiFrachtMax','kiFrachtReserve','kiDeckung','kiFrachtPuffer','kiWertverlust') +
+    feld('kiTf','TF einrechnen · nur mit bestätigtem Recycler-Vorflug') +
+    feld('kiTfAndere','Weitere freigegebene Recycler-Startplaneten') +
+    feld('kiKontrolle','Kontrollsonde vor Einschlag und Rückruf bei Gefahr') +
+    zahlen('kiTfSieg','kiTfNetto','kiTfAbzug','kiTfDeckung','kiTfNachlauf') +
+    '<div class="kampf-gruppe" id="ki-bilanz" role="status"></div>' +
     gruppe('KI & Spieler · Schiffslimits pro Angriff', 'Leer = verfügbarer Bestand, 0 = ausgeschlossen. Die Simulation wählt den Mix.') +
     typen.map(([k, d]) => zahl('kiLimits.' + k, [d.name, 0, 100000, null])).join('') +
     gruppe('NPC & Kampagne', 'NPC-Angriffe sind ab 35.000 Punkten gesperrt. Die separate NPC-Spionage ist unabhängig von Auto-Fight.') +
@@ -652,7 +668,7 @@ async function recyclingForm(f) {
   const konto=aktivesKontoId;
   const grenzen={'tf.minimum':[1,1e12],'tf.netto':[1,1e12],'tf.reserve':[0,1e12],
     'tf.radius':[0,1000],'tf.parallel':[1,100],'tf.pause':[1,1440],
-    recyclerAnzahl:[1,100000],recyclerMaxMinuten:[1,150],'strategie.nachlauf':[3,600]};
+    recyclerAnzahl:[1,100000],recyclerMaxMinuten:[1,360],'strategie.nachlauf':[3,600]};
   for (const [k,[min,max]] of Object.entries(grenzen))
     Object.assign(f.querySelector(`[data-k="${k}"]`),{min,max,required:true});
   const gruppe=(key,text)=>f.querySelector(`[data-k="${key}"]`).parentElement

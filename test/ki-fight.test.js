@@ -568,6 +568,62 @@ test('Tarnmodus: KI-Scan und simulierter Angriff nur zwischen Lockflügen, keine
   await s.lauf();
   assert.deepEqual(s.befehle.map(x=>x.typ),['spionage','angriff']);
 });
+test('KI-Operation: echter Simulator, 200 Durchläufe, Frachterpflicht und Logistikreserve',async()=>{
+  for (const reserve of [0,10]) {
+    const s=szene();
+    Object.assign(s.bot.config,{kiOperation:true,kiLaeufe:200,kiFrachtReserve:reserve});
+    await s.lauf();
+    s.bericht();
+    await s.lauf();
+    const angriff=s.befehle.find(x=>x.typ==='angriff');
+    if (reserve) assert.equal(angriff,undefined);
+    else {
+      assert.ok(angriff?.schiffe.grosser_frachter>0,s.bot.state.kiKalkulation?.text);
+      assert.ok(g.ladekapazitaet(angriff.schiffe)>=300000*g.beuteRate()*1.1-1);
+      assert.equal(s.bot.state.kiFluege.length,1);
+    }
+  }
+});
+
+test('KI-Operation: nur bestätigter Vorflug erlaubt TF-Gewinn und zeitlich passenden Angriff',async t=>{
+  for(const fall of ['ok','fehlt','test','abgelehnt','fremd','zu klein','zu spät']) {
+    const s=szene(),b=s.bot;
+    Object.assign(b.config,{kiOperation:true,kiTf:true,kiTfNetto:1000,kiNurTest:fall==='test',kiLaeufe:10,
+      kiNetto:1000,kiWertverlust:100,autoRecyceln:true,tf:{...require('../lib/recycling').standard,reserve:0},
+      recyclerMaxMinuten:360,recyclerAnzahl:10,maxFlugzeitSekunden:21600});
+    s.sp.forschung.navigationstechnik=8;
+    s.p.schiffe.recycler=fall==='zu klein'?0:10;
+    b.api=Object.create(g);
+    b.api.flugzeit=(_,dist,tempo,hin,typ)=>({flugzeit:typ==='recyclen'?10020:10000,tritium:10});
+    b.api.simulieren=({angreifer},n)=>({ok:true,durchlaeufe:n,quoten:{angreifer:1},bilanz:-5000,
+      wertVerlustAngreifer:{metall:5000},angreiferUeberlebt:angreifer.schiffe,truemmerfeld:{metall:50000}});
+    await s.lauf();
+    const scan=s.bericht();
+    const zeit=scan.zeit;
+    const senden=b.client.befehl.bind(b.client);
+    b.client.befehl=async(typ,d)=>{
+      if (typ!=='recyclen') return senden(typ,d);
+      s.befehle.push({typ,...d});
+      return {ok:fall!=='abgelehnt',flotteId:'rec'};
+    };
+    await s.lauf();
+    const rec=s.befehle.find(x=>x.typ==='recyclen');
+    if (['test','zu klein'].includes(fall)) {
+      assert.deepEqual(s.befehle.map(x=>x.typ),['spionage']);
+      continue;
+    }
+    assert.ok(rec,fall+': '+b.state.kiKalkulation?.text);
+    assert.equal(s.befehle.length,2);
+    if (fall!=='fehlt') s.flotten.push({id:fall==='fremd'?'anderer':'rec',besitzer:'ich',zweck:'recyclen',
+      zielPlanetKey:'sys_1_1:9',startPlanetKey:s.sp.aktiverPlanet,schiffe:rec.schiffe,abflug:zeit,ankunft:zeit+10020000});
+    s.zeitSetzen(zeit+(fall==='zu spät'?19000:15000));
+    await b.abfangTick();
+    await b.abfangTick();
+    assert.equal(s.befehle.filter(x=>x.typ==='angriff').length,fall==='ok'?1:0,fall);
+    assert.equal(s.befehle.filter(x=>x.typ==='recyclen').length,1);
+  }
+});
+
 test('Flottenplätze: Verleih-Rückflug und Spionage belegen keinen normalen Platz',()=>{
   const s=szene();
   s.sp.forschung.navigationstechnik=8;
@@ -685,7 +741,8 @@ test('Konfiguration unterscheidet leere Limits von Null und weist ungültige Wer
   const { pruefe, standard } = require('../lib/kampf-config');
   const typen = g.angriffsTypen();
   assert.equal(pruefe({ ...standard, kiLimits: { zerstoerer: 0 }, kiVerlust: 0 }, typen), undefined);
-  for (const b of [{ kiSieg: 0 }, { kiLaeufe: 101 }, { kiNetto: null }, { flotteReserve: 0 },
+  assert.equal(pruefe({kiLaeufe:200,maxFlugzeitSekunden:21600},typen),undefined);
+  for (const b of [{ kiSieg: 0 }, { kiLaeufe: 201 }, {maxFlugzeitSekunden:21601}, { kiNetto: null }, { flotteReserve: 0 },
     { kiAbPunkte: 35001 }, { kiLimits: { spionagesonde: 3 } }, { kiLimits: { zerstoerer: -1 } }]) {
     assert.ok(pruefe(b, typen));
   }
